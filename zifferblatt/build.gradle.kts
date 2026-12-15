@@ -23,6 +23,9 @@ android {
         create("zahlen") { dimension = "stil"; applicationIdSuffix = ".zahlen" }
         create("ringe") { dimension = "stil"; applicationIdSuffix = ".ringe" }
         create("karten") { dimension = "stil"; applicationIdSuffix = ".karten" }
+        create("analog") { dimension = "stil"; applicationIdSuffix = ".analog" }
+        create("minimal") { dimension = "stil"; applicationIdSuffix = ".minimal" }
+        create("tacho") { dimension = "stil"; applicationIdSuffix = ".tacho" }
     }
     buildTypes {
         release { isMinifyEnabled = true; signingConfig = signingConfigs.getByName("release") }

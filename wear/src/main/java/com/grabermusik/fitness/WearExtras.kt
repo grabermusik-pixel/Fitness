@@ -129,7 +129,7 @@ fun SummaryScreen(s: WatchState, go: (String) -> Unit) {
     val tts = remember { arrayOfNulls<android.speech.tts.TextToSpeech>(1) }
     fun say(t: String) { if (s.voice) try { tts[0]?.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "coach") } catch (_: Exception) { } }
     DisposableEffect(Unit) {
-        tts[0] = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) { tts[0]?.language = java.util.Locale.GERMAN; say(lines.joinToString(" ")) } }
+        tts[0] = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) { tts[0]?.let { Speech.setup(ctx, it) }; say(Speech.greeting() + " " + lines.joinToString(" ")) } }
         onDispose { try { tts[0]?.stop(); tts[0]?.shutdown() } catch (_: Exception) { } }
     }
     val speech = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -157,6 +157,7 @@ fun SummaryScreen(s: WatchState, go: (String) -> Unit) {
             try { speech.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "de-DE")) } catch (_: Exception) { question = "Sprache"; answer = "Spracheingabe ist auf dieser Uhr nicht verfügbar." }
         } }
         item { CapButton(if (s.journalToday == null) "Tagebuch" else "Tagebuch ✓", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("tagebuch") } }
+        item { CapButton("Stimme wählen", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("stimme") } }
     }
 }
 
@@ -175,6 +176,38 @@ fun JournalWatch(s: WatchState, done: () -> Unit) {
         item { CapButton("Speichern", p.blue, p.onAccent, Modifier.fillMaxWidth(0.7f).padding(top = 6.dp)) {
             scope.launch { Link.send(ctx, "/journal", (listOf(java.time.LocalDate.now().toString()) + sel).joinToString("\n")) }
             vibrate(ctx); done()
+        } }
+    }
+}
+
+/** Stimme des Coachs auswählen: antippen spielt eine Hörprobe. */
+@Composable
+fun VoiceScreen() {
+    val p = LocalW.current; val ctx = LocalContext.current
+    var list by remember { mutableStateOf(listOf<android.speech.tts.Voice>()) }
+    var name by remember { mutableStateOf(Speech.chosen(ctx)) }
+    var rate by remember { mutableStateOf(Speech.rate(ctx)) }
+    var pitch by remember { mutableStateOf(Speech.pitch(ctx)) }
+    val tts = remember { arrayOfNulls<android.speech.tts.TextToSpeech>(1) }
+    fun sample() { tts[0]?.let { Speech.setup(ctx, it); it.speak("${Speech.greeting()} Ich bin dein Coach. Deine Tagesform ist heute gut.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe") } }
+    DisposableEffect(Unit) {
+        tts[0] = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) tts[0]?.let { Speech.setup(ctx, it); list = Speech.voices(ctx, it); if (name == null) name = it.voice?.name } }
+        onDispose { try { tts[0]?.stop(); tts[0]?.shutdown() } catch (_: Exception) { } }
+    }
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        item { WText("Stimme des Coachs", 13, FontWeight.SemiBold, p.accentText) }
+        if (list.isEmpty()) item { WText("Keine deutsche Stimme gefunden. Installiere auf der Uhr „Sprachausgabe von Google“ mit Deutsch.", 12, color = p.muted, modifier = Modifier.fillMaxWidth(0.8f), maxLines = 5) }
+        list.forEachIndexed { i, v -> item {
+            val on = v.name == name
+            CapButton(Speech.label(i, v), if (on) p.accent else p.card, if (on) p.onAccent else p.text, Modifier.fillMaxWidth(0.86f).padding(vertical = 2.dp)) { name = v.name; Speech.save(ctx, name = v.name); sample() }
+        } }
+        item { WText("Tempo", 12, color = p.muted, modifier = Modifier.padding(top = 6.dp)) }
+        item { Row(Modifier.fillMaxWidth(0.9f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Ruhig" to 0.88f, "Normal" to 0.96f, "Zügig" to 1.08f).forEach { (l, r) -> CapButton(l, if (rate == r) p.accent else p.card, if (rate == r) p.onAccent else p.text, Modifier.weight(1f)) { rate = r; Speech.save(ctx, rate = r); sample() } }
+        } }
+        item { WText("Tonhöhe", 12, color = p.muted, modifier = Modifier.padding(top = 6.dp)) }
+        item { Row(Modifier.fillMaxWidth(0.9f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Tief" to 0.9f, "Normal" to 1.0f, "Hoch" to 1.1f).forEach { (l, r) -> CapButton(l, if (pitch == r) p.accent else p.card, if (pitch == r) p.onAccent else p.text, Modifier.weight(1f)) { pitch = r; Speech.save(ctx, pitch = r); sample() } }
         } }
     }
 }

@@ -199,6 +199,7 @@ fun WearApp(s: WatchState) {
                         "atem" -> BreathWatch { screen = "pager" }
                         "summary" -> SummaryScreen(s) { screen = it }
                         "tagebuch" -> JournalWatch(s) { screen = "pager" }
+                        "stimme" -> VoiceScreen()
                         else -> Pages(s) { screen = it }
                     }
                 }

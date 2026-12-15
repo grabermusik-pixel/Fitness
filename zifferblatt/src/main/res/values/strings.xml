@@ -44,4 +44,12 @@
     <string name="s_k2">Karte oben rechts</string>
     <string name="s_k3">Karte unten links</string>
     <string name="s_k4">Karte unten rechts</string>
+    <string name="s_d1">Anzeige links</string>
+    <string name="s_d2">Anzeige rechts</string>
+    <string name="s_d3">Anzeige unten</string>
+    <string name="s_balken">Balken</string>
+    <string name="s_tacho">Tacho</string>
+    <string name="s_p1">Feld links</string>
+    <string name="s_p2">Feld Mitte</string>
+    <string name="s_p3">Feld rechts</string>
 </resources>
