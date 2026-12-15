@@ -72,6 +72,28 @@ class HealthRepo(private val ctx: Context) {
         return out.mapValues { it.value.toList() }
     }
 
+    /** Fragt Health Connect, ob seit dem letzten Mal etwas dazugekommen ist (Änderungs-Token). Im Zweifel: ja. */
+    suspend fun hasChanges(ctx: Context): Boolean {
+        if (!available) return false
+        val prefs = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE)
+        return try {
+            var token = prefs.getString("token", null)
+            var changed = token == null
+            if (token != null) {
+                var more = true
+                while (more) {
+                    val r = client.getChanges(token!!)
+                    if (r.changesTokenExpired) { changed = true; token = null; break }
+                    if (r.changes.isNotEmpty()) changed = true
+                    token = r.nextChangesToken; more = r.hasMore
+                }
+            }
+            if (token == null) token = client.getChangesToken(androidx.health.connect.client.request.ChangesTokenRequest(TYPES.toSet()))
+            prefs.edit().putString("token", token).apply()
+            changed
+        } catch (e: Exception) { true }
+    }
+
     /** Schnell: Schritte, Kalorien, Etagen und aktive Minuten von heute und die Schritte der letzten Stunde. */
     suspend fun quick(store: Store): Long? {
         if (!available) return null

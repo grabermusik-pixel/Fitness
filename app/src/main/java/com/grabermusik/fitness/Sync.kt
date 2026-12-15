@@ -55,7 +55,8 @@ object Engine {
         val errs = mutableListOf<String>()
         errs += HealthRepo(ctx).sync(store)
         Oura.sync(store)?.let { errs += it }
-        store.update { Scores.recomputeAll(it).copy(lastError = errs.firstOrNull()) }
+        // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
+        store.update { (if (it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
@@ -70,8 +71,10 @@ object Engine {
     /** Schneller Abgleich für heute und gestern: neue Werte holen, alle Scores neu rechnen, Uhr und Widget aktualisieren. */
     suspend fun syncToday(ctx: Context) {
         val store = Store.get(ctx)
-        HealthRepo(ctx).sync(store, 2)
-        store.update { Scores.recomputeAll(it) }
+        // Health Connect nur lesen, wenn es dort wirklich Neues gibt – spart Akku
+        val repo = HealthRepo(ctx)
+        if (repo.hasChanges(ctx)) repo.sync(store, 2)
+        store.update { Scores.recomputeRecent(it, 3) }
         WearSync.push(ctx)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
         try { FitnessWidget.refresh(ctx) } catch (_: Exception) { }

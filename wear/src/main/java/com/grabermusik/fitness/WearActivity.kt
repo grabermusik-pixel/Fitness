@@ -102,7 +102,7 @@ val LocalW = staticCompositionLocalOf { wpal(WatchState()) }
 
 object Link {
     private fun prefs(c: Context) = c.getSharedPreferences("fitness", Context.MODE_PRIVATE)
-    fun load(c: Context): WatchState = try { J.decodeFromString(WatchState.serializer(), prefs(c).getString("state", null) ?: "{}") } catch (e: Exception) { WatchState() }
+    fun load(c: Context): WatchState = PassiveService.merge(c, try { J.decodeFromString(WatchState.serializer(), prefs(c).getString("state", null) ?: "{}") } catch (e: Exception) { WatchState() })
     fun save(c: Context, json: String) { prefs(c).edit().putString("state", json).apply(); Surfaces.refresh(c) }
     fun flag(c: Context, k: String) = prefs(c).getBoolean(k, false)
     fun setFlag(c: Context, k: String) = prefs(c).edit().putBoolean(k, true).apply()
@@ -142,13 +142,17 @@ class WearActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = Link.load(this)
+        if (checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION), 1) } catch (_: Exception) { }
         setContent { WearApp(state) }
     }
 
     override fun onResume() {
         super.onResume()
         Wearable.getDataClient(this).addListener(listener)
-        lifecycleScopeLaunch { Link.fetch(this)?.let { state = it }; Link.send(this, "/sync", "{}") }
+        PassiveService.register(this)
+        state = Link.load(this)
+        lifecycleScopeLaunch { Link.fetch(this)?.let { state = PassiveService.merge(this, it) }; Link.send(this, "/sync", "{}") }
     }
 
     override fun onPause() { super.onPause(); Wearable.getDataClient(this).removeListener(listener) }
@@ -483,13 +487,14 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
     LaunchedEffect(Unit) {
         val age = if (s.birthYear > 1900) LocalDate.now().year - s.birthYear else 35
         tr.maxHrUser = (220 - age).toDouble()
+        WorkoutService.start(ctx)
         tr.start(sport, s.autoPause)
         while (true) { tr.tick(); if (restLeft > 0) { restLeft--; if (restLeft == 0) vibrate(ctx, 400) }; delay(1000) }
     }
     BackHandler { }
     fun finish() {
         scope.launch {
-            tr.end(); finished = true; vibrate(ctx, 300)
+            tr.end(); WorkoutService.stop(ctx); finished = true; vibrate(ctx, 300)
             val w = Workout("w-" + UUID.randomUUID(), sport, if (tr.startedAt > 0) tr.startedAt else System.currentTimeMillis(), tr.activeMs / 60000.0,
                 (tr.dist / 1000).takeIf { it > 0.01 }, tr.kcal.takeIf { it > 0 }, tr.avgHr, tr.maxHr.takeIf { it > 0 }, "Uhr-App", zoneMin = tr.zoneMs.map { it / 60000.0 }, sets = sets.takeIf { it > 0 })
             Link.send(ctx, "/workout", J.encodeToString(Workout.serializer(), w))

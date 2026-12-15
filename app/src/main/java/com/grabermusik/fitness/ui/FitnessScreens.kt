@@ -127,7 +127,7 @@ fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         if (device == "Uhr") {
             CardBox(pad = 14.dp) { T("Auf der Uhr starten", 15, FontWeight.SemiBold); Lbl("Öffne die Fitness-App auf der Pixel Watch und wische zu „Training“. Puls, GPS und Zonen misst die Uhr; das Training landet danach automatisch hier.") }
         } else {
-            Lbl(if (sport in GPS_SPORTS) "Das Handy misst Zeit und Strecke per GPS. Lass den Bildschirm an." else "Das Handy misst die Zeit. Puls gibt es nur mit der Uhr.")
+            Lbl(if (sport in GPS_SPORTS) "Das Handy misst Zeit und Strecke per GPS – auch mit Bildschirm aus." else "Das Handy misst die Zeit. Puls gibt es nur mit der Uhr.")
             BigButton("$sport starten") {
                 if (sport in GPS_SPORTS) act.requestPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 nav.go("live:$sport")
@@ -143,41 +143,15 @@ fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
 fun LiveTraining(vm: MainVm, d: AppData, sport: String, nav: Nav) {
     val p = LocalPal.current
     val ctx = LocalContext.current
-    val view = LocalView.current
-    var running by remember { mutableStateOf(true) }
-    var activeMs by remember { mutableLongStateOf(0L) }
-    var meters by remember { mutableDoubleStateOf(0.0) }
-    var last by remember { mutableStateOf<Location?>(null) }
-    var sets by remember { mutableIntStateOf(0) }
-    val startedAt = remember { System.currentTimeMillis() }
-    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
-    LaunchedEffect(running) { while (running) { delay(1000); activeMs += 1000 } }
-    DisposableEffect(sport) {
-        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val l = LocationListener { loc ->
-            if (running && loc.accuracy < 30f) { last?.let { prev -> val dd = prev.distanceTo(loc); if (dd in 2f..100f) meters += dd }; last = loc }
-        }
-        val ok = sport in GPS_SPORTS && ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (ok) try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, l, Looper.getMainLooper()) } catch (_: Exception) { }
-        onDispose { lm.removeUpdates(l) }
-    }
+    // Zustand liegt in LiveRun: läuft als Vordergrunddienst weiter, auch mit Bildschirm aus
+    val run = LiveRun
+    LaunchedEffect(sport) { if (run.sport != sport) run.start(ctx, sport, d) }
+    val activeMs = run.tick; val meters = run.meters; val sets = run.sets; val running = run.running; val startedAt = run.startedAt
     val km = meters / 1000
     val pace = if (km > 0.05) (activeMs / 60000.0) / km else null
-    // Sprach-Coach: jeden Kilometer bzw. alle 5 Minuten, Bestmarke, Halbzeit des Plans
-    val voice = remember { if (d.settings.voice) Voice(ctx) else null }
-    DisposableEffect(Unit) { onDispose { voice?.stop() } }
-    var lastKm by remember { mutableIntStateOf(0) }
-    var lastMin by remember { mutableIntStateOf(0) }
-    var bestSaid by remember { mutableStateOf(false) }
-    val best = remember { d.workouts.filter { it.sport == sport }.maxOfOrNull { it.distanceKm ?: 0.0 } ?: 0.0 }
-    LaunchedEffect(km.toInt(), (activeMs / 300_000).toInt()) {
-        val v = voice ?: return@LaunchedEffect
-        if (sport in GPS_SPORTS && km.toInt() > lastKm) { lastKm = km.toInt(); v.say("Kilometer $lastKm. Zeit ${Voice.timeWords(activeMs / 1000)}." + (pace?.let { " Tempo ${Voice.paceWords(it)}." } ?: "")) }
-        else if (sport !in GPS_SPORTS && (activeMs / 300_000).toInt() > lastMin) { lastMin = (activeMs / 300_000).toInt(); v.say("${lastMin * 5} Minuten." + if (sets > 0) " $sets Sätze." else "") }
-        if (!bestSaid && best > 1 && km > best) { bestSaid = true; v.say("Neue Bestmarke: deine längste Strecke beim $sport!") }
-    }
     Page {
-        BackRow("Abbrechen", nav.back)
+        BackRow("Abbrechen") { run.stop(ctx); nav.back() }
+        if (sport in GPS_SPORTS) Lbl("Läuft weiter, wenn du den Bildschirm ausschaltest.")
         T(sport + if (running) " · läuft" else " · Pause", 14, FontWeight.SemiBold, if (running) p.accentText else p.warn)
         Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
             Ring(((activeMs / 1000) % 60) / 60f, p.accent, 240.dp, 10.dp) {
@@ -196,15 +170,16 @@ fun LiveTraining(vm: MainVm, d: AppData, sport: String, nav: Nav) {
                     Column(Modifier.weight(1f)) { T(pace?.let { if (kmh) (60 / it).de(1) else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–", 24, FontWeight.Bold); Lbl(if (kmh) "km/h" else "min/km") }
                 } else {
                     Column(Modifier.weight(1f)) { T("$sets", 24, FontWeight.Bold); Lbl(when (sportDef(sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
-                    RoundBtn("+") { sets++ }
+                    RoundBtn("+") { run.sets++ }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton(if (running) "Pause" else "Weiter", Modifier.weight(1f)) { running = !running }
+            OutlineButton(if (running) "Pause" else "Weiter", Modifier.weight(1f)) { run.toggle() }
             BigButton("Beenden", Modifier.weight(1f)) {
                 val w = Workout(id = "ph-" + UUID.randomUUID(), sport = sport, start = startedAt, durationMin = activeMs / 60000.0, distanceKm = km.takeIf { it > 0.05 },
                     kcal = estimateKcal(sport, activeMs / 60000.0, currentWeight(d)), source = "Handy", sets = sets.takeIf { it > 0 })
+                run.stop(ctx)
                 vm.update { it.copy(workouts = (listOf(w) + it.workouts).sortedByDescending { x -> x.start }) }
                 nav.back(); nav.go("workout:${w.id}")
             }

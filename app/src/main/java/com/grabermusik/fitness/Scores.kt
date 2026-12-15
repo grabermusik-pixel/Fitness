@@ -130,6 +130,18 @@ object Scores {
     private fun effScore(eff: Double) = clamp(when { eff >= 95 -> 100.0; eff >= 85 -> 85 + 1.5 * (eff - 85); else -> 85 - 3 * (85 - eff) })
     private fun restScore(ups: Int) = clamp(100.0 - ups * 9)
 
+    /** Nur die letzten Tage neu rechnen – ältere Werte ändern sich nicht mehr. */
+    fun recomputeRecent(data: AppData, n: Long = 3): AppData {
+        val days = data.days.toMutableMap()
+        var cur = data
+        ((n - 1) downTo 0L).map { dateMinus(today(), it) }.filter { it in data.days }.forEach { k ->
+            val r = compute(cur, k)
+            val old = days[k]!!
+            if (old.form != r.form || old.sleepScore != r.sleep || old.energy != r.energy) { days[k] = old.copy(form = r.form, sleepScore = r.sleep, energy = r.energy); cur = cur.copy(days = days.toMap()) }
+        }
+        return cur
+    }
+
     fun recomputeAll(data: AppData): AppData {
         val days = data.days.toMutableMap()
         var cur = data

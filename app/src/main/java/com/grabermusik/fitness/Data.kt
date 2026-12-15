@@ -192,28 +192,66 @@ const val MANUAL = "manual"
 
 val J = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+/**
+ * Speicher: Kerndaten in einer Datei, Tageswerte in einer Datei je Monat.
+ * Geschrieben wird nur, was sich geändert hat – auf dem Hauptthread im Hintergrund, sonst sofort.
+ */
 class Store private constructor(private val ctx: Context) {
-    private val file = File(ctx.filesDir, "daten.json")
+    private val dir = File(ctx.filesDir, "db").apply { mkdirs() }
+    private val legacy = File(ctx.filesDir, "daten.json")
+    private val daySer = kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), Day.serializer())
+    private var writtenCore: AppData? = null
+    private var writtenMonths: Map<String, Map<String, Day>> = emptyMap()
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data
     val value get() = _data.value
 
-    private fun load(): AppData = try {
-        if (file.exists()) J.decodeFromString(AppData.serializer(), file.readText()) else AppData()
-    } catch (e: Exception) {
-        AppData()
+    private fun months(d: AppData) = d.days.entries.groupBy({ it.key.take(7) }, { it.key to it.value }).mapValues { it.value.toMap() }
+
+    private fun load(): AppData {
+        val core = File(dir, "kern.json")
+        try {
+            if (core.exists()) {
+                val base = J.decodeFromString(AppData.serializer(), core.readText())
+                val days = mutableMapOf<String, Day>()
+                dir.listFiles { f -> f.name.startsWith("tage-") && f.name.endsWith(".json") }?.forEach { f ->
+                    try { days += J.decodeFromString(daySer, f.readText()) } catch (_: Exception) { }
+                }
+                val d = base.copy(days = days)
+                writtenCore = d.copy(days = emptyMap()); writtenMonths = months(d)
+                return d
+            }
+            if (legacy.exists()) return J.decodeFromString(AppData.serializer(), legacy.readText()).also { write(it) }
+        } catch (_: Exception) { }
+        return AppData()
+    }
+
+    private fun put(name: String, text: String) { val tmp = File(dir, "$name.tmp"); tmp.writeText(text); tmp.renameTo(File(dir, name)) }
+
+    @Synchronized
+    private fun write(n: AppData) {
+        try {
+            val core = n.copy(days = emptyMap())
+            if (core != writtenCore) { put("kern.json", J.encodeToString(AppData.serializer(), core)); writtenCore = core }
+            val ms = months(n)
+            ms.forEach { (m, days) -> if (writtenMonths[m] != days) put("tage-$m.json", J.encodeToString(daySer, days)) }
+            (writtenMonths.keys - ms.keys).forEach { File(dir, "tage-$it.json").delete() }
+            writtenMonths = ms
+        } catch (_: Exception) { }
     }
 
     @Synchronized
     fun update(f: (AppData) -> AppData) {
         val n = f(_data.value)
+        if (n == _data.value) return
         _data.value = n
-        val tmp = File(ctx.filesDir, "daten.tmp")
-        tmp.writeText(J.encodeToString(AppData.serializer(), n))
-        tmp.renameTo(file)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) io.execute { write(_data.value) } else write(n)
     }
 
     fun exportJson(): String = J.encodeToString(AppData.serializer(), _data.value)
+    /** Sicherung zurückspielen. */
+    fun restore(json: String): Boolean = try { val d = J.decodeFromString(AppData.serializer(), json); update { d }; true } catch (e: Exception) { false }
 
     companion object {
         @Volatile private var inst: Store? = null
