@@ -150,6 +150,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "woche" -> WeekScreen(d, nav)
         "rhythmus" -> RhythmScreen(d, nav)
         "schlaf" -> SleepScreen(d, nav)
+        "laufcoach" -> RunCoachScreen(vm, d, nav)
         else -> HealthTab(vm, d, nav)
     }
 }

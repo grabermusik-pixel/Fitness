@@ -75,6 +75,7 @@ data class WatchState(
     val restingHr: Double? = null, val hrv: Double? = null,
     val weight: Double? = null, val weightGoal: Double? = null,
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
+    val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
     val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
@@ -177,7 +178,7 @@ fun WearApp(s: WatchState) {
                 AnimatedContent(screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320), 0.92f)) togetherWith fadeOut(tween(120)) }, label = "w") { sc ->
                     when (sc) {
                         "sports" -> SportList(s) { sport = it; screen = "run" }
-                        "run" -> RunScreen(s, sport) { screen = "pager" }
+                        "run" -> RunScreen(s, sport.removePrefix("coach:"), if (sport.startsWith("coach:")) s.runToday else null) { screen = "pager" }
                         "atem" -> BreathWatch { screen = "pager" }
                         else -> Pages(s) { screen = it }
                     }
@@ -408,6 +409,11 @@ fun SportList(s: WatchState, pick: (String) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { chosen?.let(pick) }
     ScalingLazyColumn(Modifier.fillMaxSize(), state = ls, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("Training starten", 13, FontWeight.SemiBold, p.muted) }
+        s.runToday?.let { rs -> item {
+            Box(Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(26.dp)).background(p.accent).clickable { chosen = "coach:Laufen"; launcher.launch(perms.toTypedArray()) }.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { WText("Lauf-Coach", 11, FontWeight.SemiBold, p.onAccent); WText(rs.title, 15, FontWeight.Bold, p.onAccent) }
+            }
+        } }
         items(SPORTS) { sp ->
             Box(Modifier.fillMaxWidth(0.86f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.card).clickable { chosen = sp; launcher.launch(perms.toTypedArray()) }, contentAlignment = Alignment.Center) {
                 WText(sp, 16, FontWeight.SemiBold)
@@ -417,7 +423,7 @@ fun SportList(s: WatchState, pick: (String) -> Unit) {
 }
 
 @Composable
-fun RunScreen(s: WatchState, sport: String, done: () -> Unit) {
+fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: () -> Unit) {
     val p = LocalW.current
     val ctx = LocalContext.current
     val view = LocalView.current
@@ -427,7 +433,47 @@ fun RunScreen(s: WatchState, sport: String, done: () -> Unit) {
     var sets by remember { mutableIntStateOf(0) }
     var reps by remember { mutableIntStateOf(10) }
     var restLeft by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    val voice = remember { if (s.voice) Voice(ctx) else null }
+    val guide = remember { session?.let { Guide(it) } }
+    var stepIdx by remember { mutableIntStateOf(0) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; voice?.stop() } }
+    // Sprach-Coach und geführte Einheit
+    LaunchedEffect(Unit) {
+        delay(3000)
+        guide?.let { voice?.say("${it.s.title}. " + it.announce()) }
+        var lastKm = 0; var lastMin = 0; var bestSaid = false; var halfSaid = false
+        val best = s.bestDist[sport] ?: 0.0
+        val hist = ArrayDeque<Pair<Long, Double>>()
+        var lastFb = 0L
+        while (true) {
+            delay(1000)
+            if (tr.paused || !tr.running) continue
+            val km = tr.dist / 1000
+            hist.addLast(tr.activeMs to tr.dist); while (hist.size > 40) hist.removeFirst()
+            val cur = if (hist.size >= 20) { val (t0, d0) = hist.first(); val dd = tr.dist - d0; if (dd > 20) (tr.activeMs - t0) / 60000.0 / (dd / 1000) else null } else null
+            if (guide != null) {
+                if (guide.done(tr.dist, tr.activeMs)) {
+                    guide.next(tr.dist, tr.activeMs); stepIdx = guide.idx; vibrate(ctx, 500)
+                    voice?.say(guide.announce())
+                    if (!halfSaid && guide.idx >= guide.s.steps.size / 2 && guide.s.steps.size > 3) { halfSaid = true; voice?.say("Halbzeit. Weiter so.") }
+                }
+                val st = guide.step
+                if (st?.paceMin != null && st.paceMax != null && cur != null && tr.activeMs - lastFb > 60_000) {
+                    feedback = when { cur < st.paceMin - 0.08 -> "Langsamer"; cur > st.paceMax + 0.08 -> "Schneller"; else -> "Im Ziel" }
+                    if (feedback != "Im Ziel") { lastFb = tr.activeMs; voice?.say("Etwas ${feedback!!.lowercase()}. Aktuell ${Voice.pace(cur)}."); vibrate(ctx, 120) }
+                }
+            }
+            if (sport in setOf("Laufen", "Gehen", "Radfahren", "Wandern") && km.toInt() > lastKm) {
+                lastKm = km.toInt()
+                val pace = if (km > 0.05) tr.activeMs / 60000.0 / km else null
+                voice?.say("Kilometer $lastKm. Zeit ${Voice.time(tr.activeMs / 1000)}." + (pace?.let { " Schnitt ${Voice.pace(it)}." } ?: "") + if (tr.hr > 0) " Puls ${tr.hr.roundToInt()}, Zone ${tr.zone(tr.hr) + 1}." else "")
+            } else if (sport !in setOf("Laufen", "Gehen", "Radfahren", "Wandern") && (tr.activeMs / 300_000).toInt() > lastMin) {
+                lastMin = (tr.activeMs / 300_000).toInt(); voice?.say("${lastMin * 5} Minuten." + if (tr.hr > 0) " Puls ${tr.hr.roundToInt()}." else "")
+            }
+            if (!bestSaid && best > 1 && km > best) { bestSaid = true; vibrate(ctx, 600); voice?.say("Neue Bestmarke! So weit warst du beim $sport noch nie.") }
+        }
+    }
     LaunchedEffect(Unit) {
         val age = if (s.birthYear > 1900) LocalDate.now().year - s.birthYear else 35
         tr.maxHrUser = (220 - age).toDouble()
@@ -452,6 +498,14 @@ fun RunScreen(s: WatchState, sport: String, done: () -> Unit) {
         }
         Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             WText(tr.error ?: (sport + if (zone >= 0) " · Zone ${zone + 1}" else ""), 12, FontWeight.SemiBold, if (tr.error != null) p.warn else p.accentText)
+            guide?.let { g -> key(stepIdx) {
+                val st = g.step
+                if (st != null) {
+                    val (m, t) = g.remaining(tr.dist, tr.activeMs)
+                    WText(st.label + " · " + (m?.let { "${it.coerceAtLeast(0.0).roundToInt()} m" } ?: t?.let { "%d:%02d".format(it.coerceAtLeast(0) / 60, it.coerceAtLeast(0) % 60) } ?: ""), 12, FontWeight.SemiBold)
+                    if (st.paceMin != null && st.paceMax != null) WText("Ziel ${fmtPace(st.paceMin)}–${fmtPace(st.paceMax)}" + (feedback?.let { " · $it" } ?: ""), 11, color = if (feedback == "Im Ziel" || feedback == null) p.muted else p.warn)
+                } else WText("Einheit geschafft", 12, FontWeight.SemiBold, p.accentText)
+            } }
             val sec = tr.activeMs / 1000
             WText(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), 44, FontWeight.Bold)
             if (sport == "Krafttraining") {

@@ -75,6 +75,7 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
             CircleBtn(Icons.Filled.Add, true, "Training nachtragen") { nav.go("nachtragen:Training") }
         }
         StrainCard(d, nav, Modifier.rise(0))
+        RunCoachCard(d, nav)
         if (week.isNotEmpty()) CardBox(Modifier.rise(0)) {
             Lbl("Letzte 7 Tage")
             Spacer(Modifier.height(8.dp))
@@ -175,6 +176,19 @@ fun LiveTraining(vm: MainVm, d: AppData, sport: String, nav: Nav) {
     }
     val km = meters / 1000
     val pace = if (km > 0.05) (activeMs / 60000.0) / km else null
+    // Sprach-Coach: jeden Kilometer bzw. alle 5 Minuten, Bestmarke, Halbzeit des Plans
+    val voice = remember { if (d.settings.voice) Voice(ctx) else null }
+    DisposableEffect(Unit) { onDispose { voice?.stop() } }
+    var lastKm by remember { mutableIntStateOf(0) }
+    var lastMin by remember { mutableIntStateOf(0) }
+    var bestSaid by remember { mutableStateOf(false) }
+    val best = remember { d.workouts.filter { it.sport == sport }.maxOfOrNull { it.distanceKm ?: 0.0 } ?: 0.0 }
+    LaunchedEffect(km.toInt(), (activeMs / 300_000).toInt()) {
+        val v = voice ?: return@LaunchedEffect
+        if (sport in GPS_SPORTS && km.toInt() > lastKm) { lastKm = km.toInt(); v.say("Kilometer $lastKm. Zeit ${Voice.timeWords(activeMs / 1000)}." + (pace?.let { " Tempo ${Voice.paceWords(it)}." } ?: "")) }
+        else if (sport !in GPS_SPORTS && (activeMs / 300_000).toInt() > lastMin) { lastMin = (activeMs / 300_000).toInt(); v.say("${lastMin * 5} Minuten." + if (sets > 0) " $sets Sätze." else "") }
+        if (!bestSaid && best > 1 && km > best) { bestSaid = true; v.say("Neue Bestmarke: deine längste Strecke beim $sport!") }
+    }
     Page {
         BackRow("Abbrechen", nav.back)
         T(sport + if (running) " · läuft" else " · Pause", 14, FontWeight.SemiBold, if (running) p.accentText else p.warn)

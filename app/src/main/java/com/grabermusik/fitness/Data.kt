@@ -132,6 +132,11 @@ data class Settings(
     val focus: List<String> = emptyList(),
     val favorites: List<String> = listOf("Laufen", "Radfahren", "Krafttraining", "Schwimmen", "Gehen", "Intervalle"),
     val customSports: List<String> = emptyList(),
+    val runGoal: String = "",
+    val runDays: Int = 3,
+    val runStart: String = "",
+    val voice: Boolean = true,
+    val lastZone: String = "",
 )
 
 @Serializable
