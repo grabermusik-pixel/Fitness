@@ -281,11 +281,12 @@ class HealthRepo(private val ctx: Context) {
                 val night = nights[k]
                 var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
+                val hLoad = DoubleArray(24); val hStress = DoubleArray(24); val hRec = DoubleArray(24)
                 for (i in smp.indices) {
                     val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble()
                     val dt = if (i + 1 < smp.size) minOf(5.0, Duration.between(t, smp[i + 1].time).seconds / 60.0) else 1.0
                     val pct = ((hr - rhr) / (hrMax - rhr)).coerceIn(0.0, 1.2)
-                    if (pct > 0.3) trimp += dt * pct * 0.64 * kotlin.math.exp(1.92 * pct)
+                    if (pct > 0.3) { val x = dt * pct * 0.64 * kotlin.math.exp(1.92 * pct); trimp += x; hLoad[t.atZone(zone).hour] += x }
                     when { pct >= 0.9 -> z[4] += dt; pct >= 0.8 -> z[3] += dt; pct >= 0.7 -> z[2] += dt; pct >= 0.6 -> z[1] += dt; pct >= 0.5 -> z[0] += dt }
                     val h = t.atZone(zone).hour
                     val asleep = night != null && !t.isBefore(night.first) && t.isBefore(night.second)
@@ -293,11 +294,11 @@ class HealthRepo(private val ctx: Context) {
                     if (asleep) { nightSum += hr; nightN++ }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) { daySum += hr; dayN++ }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
-                        if (hr >= rhr + maxOf(15.0, 0.22 * (hrMax - rhr)) && pct < 0.6) stress += dt
-                        else if (hr <= rhr + 8) rec += dt
+                        if (hr >= rhr + maxOf(15.0, 0.22 * (hrMax - rhr)) && pct < 0.6) { stress += dt; hStress[h] += dt }
+                        else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
                     }
                 }
-                upd(k) { it.copy(trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
+                upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
             }
         }

@@ -109,11 +109,23 @@ object Scores {
             val hours = if (date == today()) max(0.0, LocalTime.now().hour + LocalTime.now().minute / 60.0 - wake) else 16.0
             val time = hours * 1.8
             val napGain = nap * 0.2
+            val bank = Insights.energyBank(d, start, date == today())
+            if (bank != null) {
+                // Energie-Konto aus dem Tagespuls: Belastung und Stress zehren, Erholung und Nickerchen laden
+                energy = bank.now.roundToInt()
+                en += Contrib("Start am Morgen", 0, start.roundToInt(), "${start.roundToInt()} %")
+                en += Contrib("Belastung", 0, bank.load.roundToInt(), "−${bank.load.roundToInt()}")
+                en += Contrib("Stress", 0, bank.stress.roundToInt(), "−${bank.stress.roundToInt()}")
+                en += Contrib("Wachzeit", 0, bank.base.roundToInt(), "−${bank.base.roundToInt()}")
+                if (bank.rec >= 0.5) en += Contrib("Erholung tagsüber", 0, bank.rec.roundToInt(), "+${bank.rec.roundToInt()}")
+                if (bank.nap > 0) en += Contrib("Nickerchen", 0, bank.nap.roundToInt(), "+${bank.nap.roundToInt()}")
+            } else {
             energy = clamp(start - act - time + napGain).roundToInt()
             en += Contrib("Start am Morgen", 0, start.roundToInt(), "${start.roundToInt()} %")
             en += Contrib("Aktivität", 0, act.roundToInt(), "−${act.roundToInt()}")
             en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
             if (nap > 0) en += Contrib("Nickerchen", 0, napGain.roundToInt(), "+${napGain.roundToInt()}")
+            }
         }
         return ScoreResult(form, sleep, energy, f, s, en)
     }

@@ -46,6 +46,8 @@ object Nudges {
 
         weekly(ctx, store)
         Badges.update(store).forEach { b -> Engine.notify(ctx, 4700 + b.id.hashCode() % 90, "Neues Abzeichen: ${b.title}", b.text, "abzeichen") }
+        checkIns(ctx, store, h)
+        d = store.value
         if (d.settings.notif["Bewegungshinweise"] == false) return
         // Wache Zeit aus deinem Rhythmus statt fester Uhrzeiten
         val (wake, bed) = Rhythm.wakeBed(d)
@@ -94,6 +96,35 @@ object Nudges {
             .maxByOrNull { it.second }?.first ?: return
         Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route)
         store.update { it.copy(nudges = (it.nudges + NudgeLog(nowMs, pick.type, steps, if (pick.type == "geschafft") true else null)).takeLast(300)) }
+    }
+
+    /** Der Coach meldet sich von selbst: morgens mit dem Plan, mittags mit dem Zwischenstand, abends zum Abschluss. */
+    private fun checkIns(ctx: Context, store: Store, h: Int) {
+        val d = store.value
+        if (d.settings.notif["Coach-Check-ins"] == false) return
+        val t = d.day(today())
+        fun once(key: String, title: String, text: String, route: String) {
+            val k = "$key-${today()}"
+            if (k in store.value.notified) return
+            Engine.notify(ctx, 4600 + key.hashCode() % 90, title, text, route)
+            store.update { it.copy(notified = (it.notified + k).takeLast(60)) }
+        }
+        val wake = (t.wakeH ?: 7.0)
+        val bed = Insights.bedtime(d)
+        val tg = Insights.strainTarget(t.form)
+        if (t.form != null && h >= wake.toInt() + 1 && h < 12) {
+            val b = Coach.briefing(d)
+            once("ci-morgen", b.title, b.text, b.route ?: "health")
+        } else if (h in 13..14 && t.form != null) {
+            val steps = t.steps ?: 0; val exp = Rhythm.expectedNow(d)
+            val s = Insights.strain(t.trimp) ?: 0.0
+            val move = if (exp != null) (if (steps >= exp) "Du liegst ${(steps - exp).roundToInt().de()} Schritte vor deinem üblichen Stand." else "Dir fehlen ${(exp - steps).roundToInt().de()} Schritte zu deinem üblichen Stand.") else "${steps.toInt().de()} Schritte bisher."
+            once("ci-mittag", "Zwischenstand: Energie ${t.energy ?: "–"} %", "$move Belastung ${s.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}." + if ((t.stressMin ?: 0.0) > 60) " Schon ${t.stressMin!!.roundToInt()} min Stress – plane eine Pause ein." else "", "health")
+        } else if (bed != null && h >= ((if (bed.from < 12) bed.from + 24 else bed.from) - 2.2).toInt() && h >= 19) {
+            val s = Insights.strain(t.trimp) ?: 0.0
+            val verdict = when { s > tg.high + 1 -> "Viel geleistet – heute zählt die Erholung."; s >= tg.low -> "Belastungsziel erreicht."; else -> "Ruhiger Tag bei der Belastung." }
+            once("ci-abend", "Abend-Check-in", "$verdict Ideal schlafen: ${Insights.clock(bed.from)}–${Insights.clock(bed.to)}." + if (d.journal[today()] == null) " Tippe, um kurz dein Tagebuch auszufüllen – so lerne ich dazu." else "", if (d.journal[today()] == null) "tagebuch" else "schlaf")
+        }
     }
 
     /** Sonntagabend Wochenrückblick, Montagmorgen wachsen die Ziele mit. */

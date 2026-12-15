@@ -77,7 +77,7 @@ data class WatchState(
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
     val favorites: List<String> = emptyList(),
     val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
-    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null,
+    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
@@ -195,7 +195,7 @@ fun WearApp(s: WatchState) {
 
 @Composable
 fun Pages(s: WatchState, go: (String) -> Unit) {
-    val pages = buildList { if (s.question != null) add("frage"); add("form"); add("ziele"); add("belastung"); add("plan"); add("gewicht") }
+    val pages = buildList { if (s.question != null) add("frage"); add("form"); if (s.coachTitle != null) add("coach"); add("ziele"); add("belastung"); add("plan"); add("gewicht") }
     val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(st, Modifier.fillMaxSize()) { i ->
@@ -204,6 +204,7 @@ fun Pages(s: WatchState, go: (String) -> Unit) {
                 "ziele" -> GoalsFace(s)
                 "form" -> FormFace(s)
                 "plan" -> PlanFace(s, go)
+                "coach" -> CoachFace(s)
                 "belastung" -> StrainFace(s, go)
                 else -> WeightFace(s)
             }

@@ -59,6 +59,9 @@ data class Day(
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     val hourSteps: List<Int> = emptyList(),
+    val hourLoad: List<Double> = emptyList(),    // Belastung (TRIMP) je Stunde
+    val hourStress: List<Double> = emptyList(),  // Stressminuten je Stunde
+    val hourRec: List<Double> = emptyList(),     // Erholungsminuten je Stunde
     val hrDay: Double? = null,      // Ø Puls wach in Ruhe (7–21 Uhr, ohne Bewegung)
     val hrNight: Double? = null,    // Ø Puls im Schlaf      // Schritte je Stunde 0–23 (Tagesrhythmus)
     // berechnet
@@ -142,6 +145,7 @@ data class Settings(
     val voice: Boolean = true,
     val lastZone: String = "",
     val bikeAs: String = "Radfahren",   // als was Radfahrten der Uhr gezählt werden
+    val focus: String = "",              // worauf der Coach achten soll
     val calib: Map<String, List<Double>> = emptyMap(),  // Abgleich mit Oura: Schlüssel → [a, b, Tage, Abweichung vorher, nachher]
     val backupUri: String = "",          // Ordner für die tägliche Sicherung
     val lastBackup: String = "",

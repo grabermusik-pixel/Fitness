@@ -41,7 +41,7 @@ data class WatchState(
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
     val favorites: List<String> = emptyList(),
     val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
-    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null,
+    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
@@ -135,6 +135,7 @@ object WearSync {
         val next = plan.firstOrNull { it.day.value > dow.value } ?: plan.firstOrNull()
         val wk = Plan.weekKey()
         val weight = (0L..30L).firstNotNullOfOrNull { e.weight(d.day(dateMinus(today(), it))) }
+        val brief = try { Coach.briefing(d) } catch (e: Exception) { null }
         return WatchState(
             date = today(), steps = t.steps ?: 0, stepsGoal = (g["Schritte"] ?: 10000.0) * adapt,
             kcal = t.activeKcal ?: 0.0, kcalGoal = (g["Aktive Kalorien"] ?: 650.0) * adapt,
@@ -147,7 +148,7 @@ object WearSync {
             favorites = (d.settings.favorites + d.workouts.take(30).map { it.sport }).distinct().filter { sportDef(it) != null }.take(10),
             runToday = RunCoach.today(d), bestDist = d.workouts.groupBy { it.sport }.mapValues { e -> e.value.maxOf { it.distanceKm ?: 0.0 } }, voice = d.settings.voice,
             strain = Insights.strain(t.trimp), strainLow = Insights.strainTarget(t.form).low, strainHigh = Insights.strainTarget(t.form).high,
-            stressMin = t.stressMin, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age,
+            stressMin = t.stressMin, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text,
             accent = accentFor(d), mode = d.settings.mode,
             question = q, questionText = q?.let { "${Engine.tagName(it)} war ungewöhnlich" },
             planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },

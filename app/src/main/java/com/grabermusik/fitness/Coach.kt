@@ -182,7 +182,8 @@ object Coach {
     fun kind(r: Rec) = r.id.substringBefore('-')
     fun score(data: AppData, r: Rec): Double {
         val fb = (data.recFeedback[kind(r)] ?: 0).toDouble()
-        return r.base * (2 / (1 + exp(-fb * 0.6)))
+        val boost = if (kind(r) in (FOCUS[data.settings.focus] ?: emptySet())) 1.5 else 1.0
+        return r.base * boost * (2 / (1 + exp(-fb * 0.6)))
     }
 
     // ---------------- Briefing: das Wichtigste für genau jetzt
@@ -241,5 +242,53 @@ object Coach {
         // 5. Sonst: die wichtigste Empfehlung oder ein ruhiges „alles im Plan“
         recommendations(d).firstOrNull { score(d, it) >= 0.7 }?.let { return Brief("Empfehlung", it.title, it.text, if (it.route != null) "Öffnen" else null, it.route, 1) }
         return Brief("Heute", "Alles im Plan", "${steps.roundToInt().de()} von ${goal.roundToInt().de()} Schritten" + (if (trained) ", Training erledigt." else ", Belastung ${strain.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}."), null, null, 0)
+    }
+
+    /** Dein Fokus bestimmt, welche Empfehlungen der Coach nach vorn holt. */
+    val FOCUS = linkedMapOf(
+        "Besser schlafen" to setOf("bett", "schlaf", "frueher", "gewohnheit", "tagebuch"),
+        "Fitter werden" to setOf("ziel", "zone2", "mehrtraining", "ruhetag", "bio"),
+        "Abnehmen" to setOf("gewicht", "viszeral", "eiweiss", "muskeln", "ziel"),
+        "Stress senken" to setOf("atmen", "erholungswoche", "bett", "schlaf"),
+        "Länger gesund" to setOf("bio", "viszeral", "zone2", "schlaf"),
+    )
+
+    // ---------------- Tagesplan: der Coach legt den Tag zurecht
+    data class PlanItem(val hour: Double, val title: String, val text: String, val route: String? = null)
+    fun dayPlan(d: AppData): List<PlanItem> {
+        val out = mutableListOf<PlanItem>()
+        val t = d.day(today())
+        val (wake, usualBed) = Rhythm.wakeBed(d)
+        val bed = Insights.bedtime(d)
+        val bedH = (bed?.from ?: usualBed).let { if (it < 12) it + 24 else it }
+        val form = t.form
+        val tg = Insights.strainTarget(form)
+        val run = RunCoach.today(d)
+        val rest = java.time.LocalDate.now().dayOfWeek.value == d.settings.restDay
+        val prof = Rhythm.profileFor(d)
+        prof?.let { p -> Rhythm.sitting(p, wake, usualBed)?.let { out += PlanItem(it.from + 0.5, "Bewegungspause", "Zwischen ${it.from} und ${it.to} Uhr sitzt du meist lange. Steh einmal pro Stunde auf.", "rhythmus") } }
+        // Trainingszeit: später Nachmittag, mindestens 3 Stunden vor dem Schlafen
+        val trainH = minOf(17.5, bedH - 4)
+        if (form != null && form < 55) out += PlanItem(trainH, "Erholung statt Training", "Tagesform $form. 30 Minuten spazieren, mehr nicht.", "form")
+        else if (rest) out += PlanItem(trainH, "Ruhetag", "Heute ist dein Ruhetag. Lockere Bewegung ist willkommen.")
+        else out += PlanItem(trainH, run?.title ?: "Training", (run?.text ?: "Belastungsziel ${tg.low.roundToInt()}–${tg.high.roundToInt()}. ${tg.text}.") + " Start auf der Uhr.", if (run != null) "laufcoach" else "training")
+        out += PlanItem(bedH - 9, "Letzter Kaffee", "Koffein wirkt bis zu 9 Stunden nach.")
+        out += PlanItem(bedH - 3, "Letzte große Mahlzeit", "Danach nur noch leicht essen – das hilft dem Tiefschlaf.")
+        out += PlanItem(bedH - 1, "Runterfahren", "Licht dimmen, Handy weglegen" + if (d.journal[today()] == null) ", vorher kurz das Tagebuch ausfüllen." else ".", "tagebuch")
+        out += PlanItem(bedH, "Schlafen", bed?.let { "Zwischen ${Insights.clock(it.from)} und ${Insights.clock(it.to)} für ${hm(it.need)} Std. bis ${Insights.clock(it.wake)}." } ?: "Zur gewohnten Zeit ins Bett.", "schlaf")
+        return out.filter { it.hour > wake }.sortedBy { it.hour }
+    }
+
+    /** Was dir heute hilft und was dich bremst – aus den Bausteinen deiner Werte und deinem Tagebuch. */
+    data class Factor(val name: String, val text: String, val good: Boolean)
+    fun factors(d: AppData): List<Factor> {
+        val r = Scores.compute(d, today())
+        val out = mutableListOf<Factor>()
+        (r.formParts + r.sleepParts).filter { it.weight > 0 }.distinctBy { it.name }.forEach {
+            if (it.score >= 85) out += Factor(it.name, it.value, true) else if (it.score < 60) out += Factor(it.name, it.value, false)
+        }
+        Insights.effects(d).forEach { e -> val v = e.sleep ?: e.form ?: return@forEach
+            if (abs(v) >= 3) out += Factor(e.habit, "${if (v > 0) "+" else "−"}${abs(v).roundToInt()} Punkte an Tagen damit", v > 0) }
+        return out
     }
 }

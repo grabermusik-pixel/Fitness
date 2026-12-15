@@ -297,6 +297,7 @@ fun NotifScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         if (Build.VERSION.SDK_INT >= 33) OutlineButton("Benachrichtigungen erlauben") { act.requestPerms(listOf(Manifest.permission.POST_NOTIFICATIONS)) }
         CardBox(pad = 12.dp) {
             listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung", "Schlafenszeit" to "45 Minuten vor deiner idealen Schlafenszeit",
+                "Coach-Check-ins" to "Der Coach meldet sich morgens, mittags und abends von selbst",
                 "Bewegungshinweise" to "Tagsüber: Bewegungspause, Schrittziel, Trainingsfenster, Atempause – lernt, was bei dir wirkt",
                 "Wochenrückblick" to "Sonntagabend: deine Woche im Vergleich", "Ziele wachsen mit" to "Montags passen sich Schritte, Minuten und Kalorien an").forEach { (k, sub) ->
                 Toggle(k, sub, d.settings.notif[k] != false) { v -> vm.update { it.copy(settings = it.settings.copy(notif = it.settings.notif + (k to v))) } }

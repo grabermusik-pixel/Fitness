@@ -77,6 +77,14 @@ fun CoachSheet(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
                     if (it.action != null && it.route != null) { Spacer(Modifier.height(10.dp)); BigButton(it.action) { close(); nav.go(it.route) } }
                 }
             }
+            // Fokus: worauf der Coach achten soll
+            Lbl("Mein Fokus")
+            Pills(Coach.FOCUS.keys.toList(), { it == d.settings.focus }) { f -> vm.update { x -> x.copy(settings = x.settings.copy(focus = if (x.settings.focus == f) "" else f)) } }
+            val fac = rememberAsync(d) { Coach.factors(d) }.orEmpty()
+            if (fac.isNotEmpty()) CardBox(pad = 14.dp) {
+                fac.filter { it.good }.take(3).let { g -> if (g.isNotEmpty()) { Lbl("Hilft dir heute", p.accentText); g.forEach { T("▲ ${it.name} · ${it.text}", 13) } } }
+                fac.filter { !it.good }.take(3).let { g -> if (g.isNotEmpty()) { Spacer(Modifier.height(6.dp)); Lbl("Bremst dich heute", p.warn); g.forEach { T("▼ ${it.name} · ${it.text}", 13) } } }
+            }
             // Fragen direkt hier
             Field("Frag deine Daten …", q, { q = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,6 +141,49 @@ fun TileGrid(d: AppData, nav: Nav, hidden: List<String>, cols: Int = 2) {
                     }
                 }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+// ================= Energie-Konto: Verlauf über den Tag
+@Composable
+fun EnergyBankCard(d: AppData) {
+    val p = LocalPal.current; val open = LocalOpen.current
+    val t = d.day(today())
+    val bank = rememberAsync(d) { val r = Scores.compute(d, today()); r.energyParts.firstOrNull { it.name == "Start am Morgen" }?.let { Insights.energyBank(t, it.score.toDouble(), true) } } ?: return
+    val pts = bank.curve.filterNotNull()
+    if (pts.size < 2) return
+    CardBox(pad = 16.dp, onClick = { open("Energie") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Lbl("Energie-Konto"); T("${bank.now.roundToInt()} %", 22, FontWeight.Bold, p.warn) }
+            Lbl("Start ${bank.start.roundToInt()} % ›")
+        }
+        Spark(pts, p.warn, Modifier.fillMaxWidth().height(56.dp))
+        val big = listOf("Belastung" to bank.load, "Stress" to bank.stress, "Wachzeit" to bank.base).maxByOrNull { it.second }!!
+        Lbl("Größter Verbrauch: ${big.first} (−${big.second.roundToInt()})" + (if (bank.rec + bank.nap >= 1) " · zurückgeholt +${(bank.rec + bank.nap).roundToInt()}" else ""))
+    }
+}
+
+// ================= Tagesplan des Coachs
+@Composable
+fun DayPlanCard(d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    val plan = rememberAsync(d) { Coach.dayPlan(d) }.orEmpty()
+    if (plan.isEmpty()) return
+    val now = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
+    val next = plan.firstOrNull { it.hour >= now - 0.5 }
+    CardBox(pad = 16.dp) {
+        Lbl("Dein Tag mit dem Coach" + if (d.settings.focus.isNotEmpty()) " · Fokus: ${d.settings.focus}" else "")
+        Spacer(Modifier.height(6.dp))
+        plan.forEach { it2 ->
+            val past = it2.hour < now - 0.5; val isNext = it2 === next
+            Row(Modifier.fillMaxWidth().then(if (it2.route != null) Modifier.clickable { nav.go(it2.route) } else Modifier).padding(vertical = 5.dp)) {
+                T(Insights.clock(it2.hour), 13, FontWeight.SemiBold, if (isNext) p.accentText else p.muted, Modifier.width(52.dp))
+                Column(Modifier.weight(1f)) {
+                    T(it2.title, 14, if (isNext) FontWeight.Bold else FontWeight.Normal, if (past) p.muted else p.text)
+                    if (isNext) T(it2.text, 13, color = p.muted)
+                }
             }
         }
     }

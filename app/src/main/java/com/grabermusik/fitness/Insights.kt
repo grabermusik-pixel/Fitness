@@ -195,4 +195,27 @@ object Insights {
         (def.high != null && v > def.high) || (def.low != null && v < def.low) -> 1
         else -> 0
     }
+
+    // ---------------- Energie-Konto (wie Bevel Energy Bank): lädt über Nacht, leert sich über den Tag
+    data class Bank(val curve: List<Double?>, val start: Double, val now: Double, val load: Double, val stress: Double, val base: Double, val rec: Double, val nap: Double)
+    fun energyBank(d: Day, start: Double, isToday: Boolean): Bank? {
+        if (d.hourLoad.size != 24) return null
+        val wake = (d.wakeH ?: 7.0).toInt().coerceIn(3, 12)
+        val t = java.time.LocalTime.now()
+        val end = if (isToday) t.hour else 23
+        val napHour = d.napText?.substringAfterLast('–')?.substringBefore(':')?.toIntOrNull()
+        val napGain = (d.napMin ?: 0.0) * 0.2
+        var e = start; var load = 0.0; var stress = 0.0; var base = 0.0; var rec = 0.0; var nap = 0.0
+        val curve = MutableList<Double?>(24) { null }
+        for (h in wake..end) {
+            val frac = if (isToday && h == end) t.minute / 60.0 else 1.0
+            val b = 1.3 * frac; val l = d.hourLoad[h] * 0.22; val s = d.hourStress.getOrElse(h) { 0.0 } * 0.08; val r = d.hourRec.getOrElse(h) { 0.0 } * 0.03
+            base += b; load += l; stress += s; rec += r
+            e = e - b - l - s + r
+            if (napHour == h) { e += napGain; nap = napGain }
+            e = e.coerceIn(0.0, 100.0)
+            curve[h] = e
+        }
+        return Bank(curve, start, e, load, stress, base, rec, nap)
+    }
 }

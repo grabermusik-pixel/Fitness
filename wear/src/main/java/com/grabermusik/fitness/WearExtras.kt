@@ -99,3 +99,19 @@ fun BreathWatch(done: () -> Unit) {
         }
     }
 }
+
+/** Der Coach auf der Uhr: derselbe Satz wie auf dem Handy. */
+@Composable
+fun CoachFace(s: WatchState) {
+    val p = LocalW.current
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth(0.74f), horizontalAlignment = Alignment.CenterHorizontally) {
+            WText("✦ Coach", 11, FontWeight.SemiBold, p.accentText)
+            Spacer(Modifier.height(2.dp))
+            WText(s.coachTitle ?: "", 15, FontWeight.Bold, maxLines = 2)
+            Spacer(Modifier.height(3.dp))
+            WText(s.coachText ?: "", 11, color = p.muted, maxLines = 5)
+            s.energy?.let { Spacer(Modifier.height(4.dp)); WText("Energie $it %", 12, FontWeight.SemiBold, p.warn) }
+        }
+    }
+}
