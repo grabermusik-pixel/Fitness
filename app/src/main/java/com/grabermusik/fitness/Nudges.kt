@@ -29,6 +29,7 @@ object Nudges {
     suspend fun run(ctx: Context) {
         val store = Store.get(ctx)
         val lastHour = HealthRepo(ctx).quick(store) ?: return
+        store.update { Scores.recomputeAll(it) }
         var d = store.value
         val now = LocalDateTime.now(); val h = now.hour
         val t = d.day(today()); val steps = t.steps ?: 0

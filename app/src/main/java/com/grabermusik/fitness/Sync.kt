@@ -67,6 +67,16 @@ object Engine {
         return errs
     }
 
+    /** Schneller Abgleich für heute und gestern: neue Werte holen, alle Scores neu rechnen, Uhr und Widget aktualisieren. */
+    suspend fun syncToday(ctx: Context) {
+        val store = Store.get(ctx)
+        HealthRepo(ctx).sync(store, 2)
+        store.update { Scores.recomputeAll(it) }
+        WearSync.push(ctx)
+        try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
+        try { FitnessWidget.refresh(ctx) } catch (_: Exception) { }
+    }
+
     fun notifyIfNeeded(ctx: Context) {
         val store = Store.get(ctx); val d = store.value
         val q = Scores.pendingQuestion(d) ?: return
@@ -95,9 +105,16 @@ object Engine {
     fun schedule(ctx: Context) {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).build())
+        // alle 15 Minuten (kürzer erlaubt Android nicht): Tageswerte und abhängige Scores auffrischen
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("live", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<LiveWorker>(15, TimeUnit.MINUTES).build())
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("hinweise", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<NudgeWorker>(1, TimeUnit.HOURS).build())
     }
+}
+
+class LiveWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result = try { Engine.syncToday(applicationContext); Result.success() } catch (e: Exception) { Result.success() }
 }
 
 class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {

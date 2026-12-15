@@ -31,6 +31,19 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var route by mutableStateOf<String?>(null)
     var detail by mutableStateOf<String?>(null)
 
+    /** Solange die App offen ist: alle 2 Minuten heute neu laden und alles neu berechnen. */
+    private var liveStarted = false
+    fun live() {
+        if (liveStarted) return; liveStarted = true
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(120_000)
+                if (!syncing && foreground) try { Engine.syncToday(getApplication()) } catch (_: Exception) { }
+            }
+        }
+    }
+    var foreground = false
+
     fun sync() {
         if (syncing) return
         viewModelScope.launch {
@@ -106,6 +119,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handle(intent)
         Engine.schedule(this)
+        vm.live()
         val actions = Actions(
             requestHealth = {
                 if (vm.health.available) hcLauncher.launch(HealthRepo.PERMISSIONS)
@@ -135,5 +149,6 @@ class MainActivity : ComponentActivity() {
         i?.getStringExtra("route")?.let { vm.route = it }
     }
 
-    override fun onResume() { super.onResume(); vm.sync() }
+    override fun onResume() { super.onResume(); vm.foreground = true; vm.sync() }
+    override fun onPause() { super.onPause(); vm.foreground = false }
 }
