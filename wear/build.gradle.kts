@@ -7,7 +7,7 @@ plugins {
 val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 android {
     namespace = "com.grabermusik.fitness"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.grabermusik.fitness"
         minSdk = 30
@@ -30,6 +30,9 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    packaging {
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}"; excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF" }
+    }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
@@ -49,4 +52,9 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
     implementation("com.google.guava:guava:33.3.1-android")
+    // Zifferblätter aus der App auf die Uhr legen (wie im Zifferblatt Studio)
+    implementation("androidx.wear.watchfacepush:watchfacepush:1.0.0")
+    implementation("com.google.android.wearable.watchface.validator:validator-push-android:1.0.0-alpha09") { exclude(group = "com.google.guava", module = "listenablefuture") }
+    implementation("com.android.tools.build:apksig:9.2.1")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.84")
 }

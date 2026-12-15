@@ -191,7 +191,7 @@ fun WearApp(s: WatchState) {
     CompositionLocalProvider(LocalW provides pal) {
         MaterialTheme {
             Box(Modifier.fillMaxSize().background(pal.bg)) {
-                BackHandler(enabled = screen != "pager" && screen != "run") { screen = "pager" }
+                BackHandler(enabled = screen != "pager" && screen != "run") { screen = if (screen.startsWith("zb:")) "zifferblaetter" else "pager" }
                 AnimatedContent(screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320), 0.92f)) togetherWith fadeOut(tween(120)) }, label = "w") { sc ->
                     when (sc) {
                         "sports" -> SportList(s) { sport = it; screen = "run" }
@@ -200,7 +200,8 @@ fun WearApp(s: WatchState) {
                         "summary" -> SummaryScreen(s) { screen = it }
                         "tagebuch" -> JournalWatch(s) { screen = "pager" }
                         "stimme" -> VoiceScreen()
-                        else -> Pages(s) { screen = it }
+                        "zifferblaetter" -> FaceGallery { screen = "zb:$it" }
+                        else -> if (sc.startsWith("zb:")) FaceEditor(sc.substringAfter(':')) else Pages(s) { screen = it }
                     }
                 }
             }
@@ -210,7 +211,7 @@ fun WearApp(s: WatchState) {
 
 @Composable
 fun Pages(s: WatchState, go: (String) -> Unit) {
-    val pages = buildList { if (s.question != null) add("frage"); add("form"); if (s.coachTitle != null) add("coach"); add("ziele"); add("belastung"); add("plan"); add("gewicht") }
+    val pages = buildList { if (s.question != null) add("frage"); add("form"); if (s.coachTitle != null) add("coach"); add("ziele"); add("belastung"); add("plan"); add("gewicht"); add("zb") }
     val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(st, Modifier.fillMaxSize()) { i ->
@@ -219,6 +220,10 @@ fun Pages(s: WatchState, go: (String) -> Unit) {
                 "ziele" -> GoalsFace(s)
                 "form" -> FormFace(s)
                 "plan" -> PlanFace(s, go)
+                "zb" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    WText("Zifferblätter", 14, FontWeight.SemiBold); Spacer(Modifier.height(6.dp))
+                    CapButton("Auswählen", LocalW.current.accent, LocalW.current.onAccent, Modifier.fillMaxWidth(0.6f)) { go("zifferblaetter") }
+                } }
                 "coach" -> CoachFace(s)
                 "belastung" -> StrainFace(s, go)
                 else -> WeightFace(s)

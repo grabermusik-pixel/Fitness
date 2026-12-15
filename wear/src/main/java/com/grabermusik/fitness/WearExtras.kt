@@ -158,6 +158,7 @@ fun SummaryScreen(s: WatchState, go: (String) -> Unit) {
         } }
         item { CapButton(if (s.journalToday == null) "Tagebuch" else "Tagebuch ✓", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("tagebuch") } }
         item { CapButton("Stimme wählen", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("stimme") } }
+        item { CapButton("Zifferblätter", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("zifferblaetter") } }
     }
 }
 

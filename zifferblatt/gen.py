@@ -340,6 +340,112 @@ def face_f():
     </ComplicationSlot>
 {date(125,140,200,"CENTER")}
 {clocks(line_clock(158,104,92/136))}{coachline(75,266,300,16)}{pill(1,"s_p1",75,"EnergyComplication",BLUE)}{pill(2,"s_p2",179,"StrainComplication",ORANGE)}{pill(3,"s_p3",283,"NowComplication","#FFFFFFFF")}{ask(203,364,44,False)}'''+TAIL
+
+# ================= G: Balken
+def face_g():
+    def barslot(slot,name,cx,prov,color):
+        track='<RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle>'
+        def fill(c): return f'<PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp({FR}, 0.25, 1) * 140" /><Fill color="{c}" /></RoundRectangle></PartDraw>'
+        lab=txt(0,144,72,28,21,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")+"\n          "+txt(0,171,72,16,11,GREY,"[COMPLICATION.TITLE]")
+        return f'''
+    <ComplicationSlot slotId="{slot}" displayName="{name}" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="{cx-36}" y="182" width="72" height="190" isCustomizable="TRUE">
+      {policy(prov,"RANGED_VALUE")}
+      <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="72" height="140">{track}</PartDraw>
+          {cond(fill) if color is None else fill(color)}
+          {lab}
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="72" height="140">{track}</PartDraw>
+          {lab}
+      </Complication>
+    </ComplicationSlot>'''
+    return head(4)+f'''
+{date(125,36,200,"CENTER")}
+{clocks(line_clock(52,92,86/136))}{coachline(72,148,306,16)}{barslot(1,"s_b1",117,"FormComplication",None)}{barslot(2,"s_b2",189,"EnergyComplication",BLUE)}{barslot(3,"s_b3",261,"StrainComplication",ORANGE)}{barslot(4,"s_b4",333,"StepsComplication","#FF4DD8E6")}{ask(205,384,40,False)}'''+TAIL
+# ================= H: Orbit
+ORBITS=[(212,"s_r1","FormComplication",None,150),(192,"s_r2","EnergyComplication",BLUE,225),(172,"s_r3","StrainComplication",ORANGE,300)]
+def face_h():
+    def orbit(i,r,name,prov,color,lx):
+        def draw(c): return f'''<PartDraw x="0" y="0" width="450" height="450">
+            <Arc centerX="225" centerY="225" width="{2*r}" height="{2*r}" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{c}" thickness="3" cap="ROUND" /></Arc>
+          </PartDraw>
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="0">
+            <Transform target="angle" value="{FRC} * 360" />
+            <Ellipse x="216" y="{225-r-9}" width="18" height="18"><Fill color="{c}" /></Ellipse>
+          </PartDraw>
+          <PartDraw x="{lx-24}" y="299" width="12" height="12"><Ellipse x="0" y="0" width="12" height="12"><Fill color="{c}" /></Ellipse></PartDraw>'''
+        lab=txt(lx-8,292,56,26,21,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold","START")+"\n          "+txt(lx-36,317,72,16,11,GREY,"[COMPLICATION.TITLE]")
+        return f'''
+    <ComplicationSlot slotId="{i}" displayName="{name}" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
+      {policy(prov,"RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
+      <BoundingArc centerX="225" centerY="225" width="{2*r}" height="{2*r}" thickness="16" startAngle="0" endAngle="360" />
+      <Complication type="RANGED_VALUE">
+          {cond(draw) if color is None else draw(color)}
+          {lab}
+      </Complication>
+    </ComplicationSlot>'''
+    tracks="\n".join(f'      <Arc centerX="225" centerY="225" width="{2*r}" height="{2*r}" startAngle="0" endAngle="360"><Stroke color="#24FFFFFF" thickness="2" /></Arc>' for r,*_ in ORBITS)
+    return head(0)+f'''
+    <PartDraw x="0" y="0" width="450" height="450">
+{tracks}
+    </PartDraw>
+{date(125,104,200,"CENTER")}
+{clocks(line_clock(122,108,98/136))}
+{"".join(orbit(i,*x) for i,x in enumerate(ORBITS))}
+    <ComplicationSlot slotId="5" displayName="s_coach" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" x="85" y="228" width="280" height="48" isCustomizable="TRUE">
+      {policy("CoachComplication","LONG_TEXT","NEXT_EVENT","LONG_TEXT")}
+      <BoundingRoundBox x="0" y="0" width="280" height="48" cornerRadius="14" />
+      <Complication type="LONG_TEXT">
+          {txt(0,0,280,24,17,"#FFFFFFFF","[COMPLICATION.TITLE]","outfit_semibold")}
+          {txt(0,24,280,22,14,GREY,"[COMPLICATION.TEXT]")}
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          {txt(0,10,280,28,19,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")}
+      </Complication>
+    </ComplicationSlot>{small(4,"s_oben",170,62,110,"NowComplication")}{ask(203,346,44,False)}'''+TAIL
+# ================= I: Segmente
+def face_i():
+    DASH='dashIntervals="14.2 7.58"'
+    def seg(c): return f'<PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{c}" thickness="20" {DASH} /></Arc></PartDraw>'
+    def pill(slot,name,x,prov,color):
+        body=f'<PartDraw x="0" y="0" width="92" height="52"><RoundRectangle x="0" y="0" width="92" height="52" cornerRadiusX="18" cornerRadiusY="18"><Fill color="#17FFFFFF" /></RoundRectangle><Ellipse x="12" y="10" width="8" height="8"><Fill color="{color}" /></Ellipse></PartDraw>'+"\n          "+txt(24,5,62,18,12,GREY,"[COMPLICATION.TITLE]","outfit_medium","START")+"\n          "+txt(6,22,80,28,22,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")
+        return f'''
+    <ComplicationSlot slotId="{slot}" displayName="{name}" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" x="{x}" y="316" width="92" height="52" isCustomizable="TRUE">
+      {policy(prov,"SHORT_TEXT")}
+      <BoundingRoundBox x="0" y="0" width="92" height="52" cornerRadius="18" />
+      <Complication type="SHORT_TEXT">
+          {body}
+      </Complication>
+      <Complication type="RANGED_VALUE">
+          {body}
+      </Complication>
+    </ComplicationSlot>'''
+    return head(1)+f'''
+    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Stroke color="#20FFFFFF" thickness="20" {DASH} /></Arc></PartDraw>
+    <ComplicationSlot slotId="0" displayName="s_ring" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
+      {policy("FormComplication","RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
+      <BoundingRoundBox x="170" y="52" width="110" height="66" cornerRadius="16" />
+      <Complication type="RANGED_VALUE">
+          {cond(seg)}
+          {txt(170,52,110,44,38,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")}
+          {txt(170,96,110,18,13,GREY,"[COMPLICATION.TITLE]")}
+      </Complication>
+    </ComplicationSlot>
+{date(125,124,200,"CENTER")}
+{clocks(line_clock(142,108,100/136))}
+    <ComplicationSlot slotId="5" displayName="s_coach" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" x="80" y="254" width="290" height="48" isCustomizable="TRUE">
+      {policy("CoachComplication","LONG_TEXT","NEXT_EVENT","LONG_TEXT")}
+      <BoundingRoundBox x="0" y="0" width="290" height="48" cornerRadius="14" />
+      <Complication type="LONG_TEXT">
+          {txt(0,0,290,24,17,"#FFFFFFFF","[COMPLICATION.TITLE]","outfit_semibold")}
+          {txt(0,24,290,22,14,GREY,"[COMPLICATION.TEXT]")}
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          {txt(0,10,290,28,19,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")}
+      </Complication>
+    </ComplicationSlot>{pill(1,"s_p1",127,"EnergyComplication",BLUE)}{pill(2,"s_p3",231,"StrainComplication",ORANGE)}{ask(205,372,36,False)}'''+TAIL
 # Zeiger
 def hands():
     d0='zifferblatt/src/main/res/drawable-nodpi'; os.makedirs(d0,exist_ok=True)
@@ -419,11 +525,45 @@ def prev_f():
     for x,l,v,c in ((75,'Energie','71',Bc),(179,'Last','9,4',Oc),(283,'fehlen','3,2k',Wc)):
         d.rounded_rectangle([x*K,304*K,(x+92)*K,356*K],radius=18*K,fill=(255,255,255,23)); d.ellipse([(x+12)*K,314*K,(x+20)*K,322*K],fill=c); T(d,x+24,318,l,'medium',12,G,'lm'); T(d,x+46,340,v,'semibold',22,Wc)
     spark(d,225,386,13,A); return fin(im,'tacho')
-out=Image.new('RGB',(490,1500),(18,18,18)); dd=ImageDraw.Draw(out); ff=ImageFont.truetype('zifferblatt/src/main/res/font/outfit_semibold.ttf',26)
-for i,(name,title,xml,pv) in enumerate((('analog','Analog',face_d(),prev_d),('minimal','Minimal',face_e(),prev_e),('tacho','Tacho',face_f(),prev_f),('zahlen','Zahlen',face_a(),prev_a),('ringe','Ringe',face_b(),prev_b),('karten','Karten',face_c(),prev_c))):
+def prev_g():
+    im,d=canvas((28,16,48)); T(d,225,47,'Di 15. Dez','medium',15,G); T(d,220,98,'10','semibold',86,Wc,'rm'); T(d,230,98,'08','light',86,A,'lm'); T(d,225,162,'Guter Tag fürs Training','medium',16,Wc)
+    for cx,fr,c,v,l in ((117,.84,A,'84','Form'),(189,.71,Bc,'71','Energie'),(261,.45,Oc,'9,4','Belastung'),(333,.68,Tq,'6,8k','Schritte')):
+        d.rounded_rectangle([(cx-17)*K,182*K,(cx+17)*K,322*K],radius=17*K,fill=(255,255,255,23)); d.rounded_rectangle([(cx-17)*K,(322-140*fr)*K,(cx+17)*K,322*K],radius=17*K,fill=c)
+        T(d,cx,340,v,'semibold',21,Wc); T(d,cx,361,l,'medium',11,G)
+    spark(d,225,404,12,A); return fin(im,'balken')
+def prev_h():
+    im,d=canvas((10,22,34))
+    for (r,_,_,_,lx),fr,c,v,l in zip(ORBITS,(.84,.71,.45),(A,Bc,Oc),('84','71','9,4'),('Form','Energie','Belastung')):
+        arc(d,r,0,360,(255,255,255,36),2,False); arc(d,r,0,360*fr,c,3,False)
+        x=225+r*math.sin(math.radians(360*fr)); y=225-r*math.cos(math.radians(360*fr)); d.ellipse([(x-9)*K,(y-9)*K,(x+9)*K,(y+9)*K],fill=c)
+        d.ellipse([(lx-24)*K,299*K,(lx-12)*K,311*K],fill=c); T(d,lx-8,305,v,'semibold',21,Wc,'lm'); T(d,lx,325,l,'medium',11,G)
+    T(d,225,70,'fehlen','medium',12,G); T(d,225,89,'3,2k','semibold',20,Wc); T(d,225,115,'Di 15. Dez','medium',15,G); T(d,220,176,'10','semibold',98,Wc,'rm'); T(d,230,176,'08','light',98,A,'lm')
+    T(d,225,240,'Guter Tag fürs Training','semibold',17,Wc); T(d,225,263,'Belastungsziel 10–14','medium',14,G); spark(d,225,368,13,A); return fin(im,'orbit')
+def prev_i():
+    im,d=canvas((0,0,0))
+    for i in range(60):
+        a0=i*6; col=A if i<50 else (255,255,255,32); arc(d,208,a0,a0+3.9,col,20,False)
+    T(d,225,74,'84','semibold',38,Wc); T(d,225,105,'Form','medium',13,G); T(d,225,135,'Di 15. Dez','medium',15,G); T(d,220,196,'10','semibold',100,Wc,'rm'); T(d,230,196,'08','light',100,A,'lm')
+    T(d,225,266,'Guter Tag fürs Training','semibold',17,Wc); T(d,225,289,'Belastungsziel 10–14','medium',14,G)
+    for x,l,v,c in ((127,'Energie','71',Bc),(231,'Last','9,4',Oc)):
+        d.rounded_rectangle([x*K,316*K,(x+92)*K,368*K],radius=18*K,fill=(255,255,255,23)); d.ellipse([(x+12)*K,326*K,(x+20)*K,334*K],fill=c); T(d,x+24,330,l,'medium',12,G,'lm'); T(d,x+46,352,v,'semibold',22,Wc)
+    spark(d,225,390,11,A); return fin(im,'segmente')
+import json, re, shutil
+FACES=(('zahlen','Zahlen',face_a(),prev_a),('ringe','Ringe',face_b(),prev_b),('karten','Karten',face_c(),prev_c),('analog','Analog',face_d(),prev_d),('minimal','Minimal',face_e(),prev_e),('tacho','Tacho',face_f(),prev_f),('balken','Balken',face_g(),prev_g),('orbit','Orbit',face_h(),prev_h),('segmente','Segmente',face_i(),prev_i))
+strs=open('zifferblatt/src/main/res/values/strings.xml').read(); names=dict(re.findall(r'<string name="(\w+)">(.*?)</string>',strs))
+AS='wear/src/main/assets/faces'; shutil.rmtree(AS,ignore_errors=True); os.makedirs(AS+'/font'); os.makedirs(AS+'/img')
+for fn in os.listdir('zifferblatt/src/main/res/font'): shutil.copy('zifferblatt/src/main/res/font/'+fn,AS+'/font/'+fn)
+for fn in ('hand_hour','hand_minute','hand_second'): shutil.copy(f'zifferblatt/src/main/res/drawable-nodpi/{fn}.png',AS+'/img/'+fn+'.png')
+open(AS+'/strings.xml','w').write(strs)
+sheet=Image.new('RGB',(3*310+10,3*350+10),(18,18,18)); sd=ImageDraw.Draw(sheet); sf=ImageFont.truetype('zifferblatt/src/main/res/font/outfit_semibold.ttf',22); meta=[]
+for i,(name,title,xml,pv) in enumerate(FACES):
     os.makedirs(f'zifferblatt/src/{name}/res/raw',exist_ok=True); os.makedirs(f'zifferblatt/src/{name}/res/values',exist_ok=True)
     open(f'zifferblatt/src/{name}/res/raw/watchface.xml','w').write(xml)
     open(f'zifferblatt/src/{name}/res/values/name.xml','w').write(f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Fitness Coach {title}</string>\n</resources>\n')
-    im0=pv()
-    if i<3: dd.text((20,12+i*500),title,font=ff,fill='white'); out.paste(im0,(20,46+i*500))
-out.save('/home/claude/apk/Zifferblatt-Vorschau.png')
+    im0=pv(); open(AS+f'/{name}.xml','w').write(xml); im0.save(AS+f'/{name}.png')
+    slots=[{"id":int(a),"label":names.get(b,b),"prov":c} for a,b,c in re.findall(r'<ComplicationSlot slotId="(\d+)" displayName="(\w+)"[^>]*>\s*<DefaultProviderPolicy[^>]*primaryProvider="[^"]*\.(\w+)"',xml) if c not in ("CoachComplication","AskComplication")]
+    bg=int(re.search(r'id="hintergrund" displayName="hintergrund" defaultValue="(\d+)"',xml).group(1))
+    meta.append({"id":name,"title":title,"fonts":'id="schrift"' in xml,"bg":bg,"slots":slots})
+    x=10+(i%3)*310; y=10+(i//3)*350; sd.text((x+4,y),title,font=sf,fill='white'); sheet.paste(im0.resize((300,300),Image.LANCZOS),(x,y+34))
+json.dump({"faces":meta,"accents":[names[n] for n,_ in ACCS],"accentColors":[c for _,c in ACCS],"backgrounds":[names[n] for n,_ in BGS],"bgColors":[c for _,c in BGS],"fonts":[names[f[0]] for f in FONTS]},open(AS+'/faces.json','w'),ensure_ascii=False,indent=1)
+sheet.save('/home/claude/apk/Zifferblatt-Vorschau.png')

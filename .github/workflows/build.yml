@@ -17,7 +17,7 @@ jobs:
       - name: Bauen
         run: |
           set -o pipefail
-          gradle --no-daemon :app:assembleRelease :wear:assembleRelease :zifferblatt:assembleRelease 2>&1 | tee build.log
+          gradle --no-daemon :app:assembleRelease :wear:assembleRelease 2>&1 | tee build.log
       - name: Protokoll ablegen
         if: always()
         run: |
@@ -26,12 +26,6 @@ jobs:
           echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/out/status.txt
           cp app/build/outputs/apk/release/app-release.apk /tmp/out/Fitness.apk 2>/dev/null || true
           cp wear/build/outputs/apk/release/wear-release.apk /tmp/out/Fitness-Uhr.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/zahlen/release/zifferblatt-zahlen-release.apk /tmp/out/Zifferblatt-Zahlen.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/ringe/release/zifferblatt-ringe-release.apk /tmp/out/Zifferblatt-Ringe.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/karten/release/zifferblatt-karten-release.apk /tmp/out/Zifferblatt-Karten.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/analog/release/zifferblatt-analog-release.apk /tmp/out/Zifferblatt-Analog.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/minimal/release/zifferblatt-minimal-release.apk /tmp/out/Zifferblatt-Minimal.apk 2>/dev/null || true
-          cp zifferblatt/build/outputs/apk/tacho/release/zifferblatt-tacho-release.apk /tmp/out/Zifferblatt-Tacho.apk 2>/dev/null || true
           cd /tmp/out && git init -q -b ergebnis && git add -A
           git -c user.name=ci -c user.email=ci@local commit -q -m "Build ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ergebnis

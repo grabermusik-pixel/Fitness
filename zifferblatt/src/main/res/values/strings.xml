@@ -52,4 +52,8 @@
     <string name="s_p1">Feld links</string>
     <string name="s_p2">Feld Mitte</string>
     <string name="s_p3">Feld rechts</string>
+    <string name="s_b1">Balken 1</string>
+    <string name="s_b2">Balken 2</string>
+    <string name="s_b3">Balken 3</string>
+    <string name="s_b4">Balken 4</string>
 </resources>

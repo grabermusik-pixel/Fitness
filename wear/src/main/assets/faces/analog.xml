@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="10:08:32" />
+  <UserConfigurations>
+    <ColorConfiguration id="akzent" displayName="akzent" defaultValue="0">
+      <ColorOption id="0" displayName="c_gruen" colors="#FF5FD4A0" />
+      <ColorOption id="1" displayName="c_blau" colors="#FF6FA8FF" />
+      <ColorOption id="2" displayName="c_orange" colors="#FFF2B544" />
+      <ColorOption id="3" displayName="c_pink" colors="#FFFF6FA5" />
+      <ColorOption id="4" displayName="c_violett" colors="#FFB08CFF" />
+      <ColorOption id="5" displayName="c_weiss" colors="#FFFFFFFF" />
+      <ColorOption id="6" displayName="c_rot" colors="#FFFF6B5E" />
+      <ColorOption id="7" displayName="c_tuerkis" colors="#FF4DD8E6" />
+      <ColorOption id="8" displayName="c_gelb" colors="#FFFFE066" />
+      <ColorOption id="9" displayName="c_limette" colors="#FFB6F23C" />
+    </ColorConfiguration>
+    <ColorConfiguration id="hintergrund" displayName="hintergrund" defaultValue="5">
+      <ColorOption id="0" displayName="b_nacht" colors="#FF0A1622" />
+      <ColorOption id="1" displayName="b_schwarz" colors="#FF000000" />
+      <ColorOption id="2" displayName="b_wald" colors="#FF0C2A1E" />
+      <ColorOption id="3" displayName="b_wein" colors="#FF331018" />
+      <ColorOption id="4" displayName="b_aubergine" colors="#FF1C1030" />
+      <ColorOption id="5" displayName="b_anthrazit" colors="#FF202327" />
+      <ColorOption id="6" displayName="b_ozean" colors="#FF06262E" />
+      <ColorOption id="7" displayName="b_kaffee" colors="#FF2E1D10" />
+    </ColorConfiguration>
+  </UserConfigurations>
+  <Scene backgroundColor="#FF000000">
+    <PartDraw x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Rectangle x="0" y="0" width="450" height="450"><Fill color="[CONFIGURATION.hintergrund.0]" /></Rectangle>
+      <Ellipse x="-75" y="-140" width="600" height="600"><Fill color="#00FFFFFF"><RadialGradient centerX="300" centerY="300" radius="300" colors="#24FFFFFF #00FFFFFF" positions="0.0 1.0" /></Fill></Ellipse>
+    </PartDraw>
+    <PartDraw x="0" y="0" width="450" height="450">
+      <Line startX="225.0" startY="7.0" endX="225.0" endY="25.0"><Stroke color="[CONFIGURATION.akzent.0]" thickness="4" cap="ROUND" /></Line>
+      <Line startX="247.8" startY="8.2" endX="247.1" endY="15.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="270.3" startY="11.8" endX="268.9" endY="18.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="292.4" startY="17.7" endX="290.2" endY="24.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="313.7" startY="25.8" endX="310.8" endY="32.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="334.0" startY="36.2" endX="325.0" endY="51.8"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="353.1" startY="48.6" endX="349.0" endY="54.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="370.9" startY="63.0" endX="366.2" endY="68.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="387.0" startY="79.1" endX="381.8" endY="83.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="401.4" startY="96.9" endX="395.7" endY="101.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="413.8" startY="116.0" endX="398.2" endY="125.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="424.2" startY="136.3" endX="417.8" endY="139.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="432.3" startY="157.6" endX="425.7" endY="159.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="438.2" startY="179.7" endX="431.4" endY="181.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="441.8" startY="202.2" endX="434.8" endY="202.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="443.0" startY="225.0" endX="425.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="441.8" startY="247.8" endX="434.8" endY="247.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="438.2" startY="270.3" endX="431.4" endY="268.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="432.3" startY="292.4" endX="425.7" endY="290.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="424.2" startY="313.7" endX="417.8" endY="310.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="413.8" startY="334.0" endX="398.2" endY="325.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="401.4" startY="353.1" endX="395.7" endY="349.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="387.0" startY="370.9" endX="381.8" endY="366.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="370.9" startY="387.0" endX="366.2" endY="381.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="353.1" startY="401.4" endX="349.0" endY="395.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="334.0" startY="413.8" endX="325.0" endY="398.2"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="313.7" startY="424.2" endX="310.8" endY="417.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="292.4" startY="432.3" endX="290.2" endY="425.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="270.3" startY="438.2" endX="268.9" endY="431.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="247.8" startY="441.8" endX="247.1" endY="434.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="225.0" startY="443.0" endX="225.0" endY="425.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="202.2" startY="441.8" endX="202.9" endY="434.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="179.7" startY="438.2" endX="181.1" endY="431.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="157.6" startY="432.3" endX="159.8" endY="425.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="136.3" startY="424.2" endX="139.2" endY="417.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="116.0" startY="413.8" endX="125.0" endY="398.2"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="96.9" startY="401.4" endX="101.0" endY="395.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="79.1" startY="387.0" endX="83.8" endY="381.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="63.0" startY="370.9" endX="68.2" endY="366.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="48.6" startY="353.1" endX="54.3" endY="349.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="36.2" startY="334.0" endX="51.8" endY="325.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="25.8" startY="313.7" endX="32.2" endY="310.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="17.7" startY="292.4" endX="24.3" endY="290.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="11.8" startY="270.3" endX="18.6" endY="268.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="8.2" startY="247.8" endX="15.2" endY="247.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="7.0" startY="225.0" endX="25.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="8.2" startY="202.2" endX="15.2" endY="202.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="11.8" startY="179.7" endX="18.6" endY="181.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="17.7" startY="157.6" endX="24.3" endY="159.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="25.8" startY="136.3" endX="32.2" endY="139.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="36.2" startY="116.0" endX="51.8" endY="125.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="48.6" startY="96.9" endX="54.3" endY="101.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="63.0" startY="79.1" endX="68.2" endY="83.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="79.1" startY="63.0" endX="83.8" endY="68.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="96.9" startY="48.6" endX="101.0" endY="54.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="116.0" startY="36.2" endX="125.0" endY="51.8"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="136.3" startY="25.8" endX="139.2" endY="32.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="157.6" startY="17.7" endX="159.8" endY="24.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="179.7" startY="11.8" endX="181.1" endY="18.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="202.2" startY="8.2" endX="202.9" endY="15.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+    </PartDraw>
+    <PartText x="125" y="74" width="200" height="22">
+      <Text align="CENTER"><Font family="outfit_medium" size="15" color="#FF9AA4AE"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font></Text>
+    </PartText>
+
+    <ComplicationSlot slotId="1" displayName="s_d1" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="74" y="186" width="92" height="92" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingOval x="0" y="0" width="92" height="92" />
+      <Complication type="RANGED_VALUE">
+          <Condition>
+            <Expressions>
+              <Expression name="gut"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.7]]></Expression>
+              <Expression name="mittel"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.5]]></Expression>
+            </Expressions>
+            <Compare expression="gut"><PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="6" cap="ROUND" /></Arc></PartDraw></Compare>
+            <Compare expression="mittel"><PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFF2B544" thickness="6" cap="ROUND" /></Arc></PartDraw></Compare>
+            <Default><PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFEF6B5E" thickness="6" cap="ROUND" /></Arc></PartDraw></Default>
+          </Condition>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc></PartDraw>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="2" displayName="s_d2" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="284" y="186" width="92" height="92" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.EnergyComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingOval x="0" y="0" width="92" height="92" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FF6FA8FF" thickness="6" cap="ROUND" /></Arc></PartDraw>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc></PartDraw>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="3" displayName="s_d3" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="179" y="284" width="92" height="92" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.StrainComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingOval x="0" y="0" width="92" height="92" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFF2B544" thickness="6" cap="ROUND" /></Arc></PartDraw>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc></PartDraw>
+          <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="5" displayName="s_coach" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" x="105" y="98" width="240" height="28" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.CoachComplication" primaryProviderType="LONG_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="240" height="28" cornerRadius="14" />
+      <Complication type="LONG_TEXT">
+          <PartText x="0" y="2" width="240" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="15" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartText x="0" y="2" width="240" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="15" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="MONOCHROMATIC_IMAGE SHORT_TEXT EMPTY" x="205" y="128" width="40" height="40" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.AskComplication" primaryProviderType="MONOCHROMATIC_IMAGE" />
+      <BoundingOval x="0" y="0" width="40" height="40" />
+      <Complication type="MONOCHROMATIC_IMAGE">
+          
+          <PartImage x="8" y="8" width="24" height="24" tintColor="[CONFIGURATION.akzent.0]"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          
+          <PartText x="0" y="9" width="40" height="22"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="16" color="[CONFIGURATION.akzent.0]"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <AnalogClock x="0" y="0" width="450" height="450">
+      <HourHand resource="hand_hour" x="213" y="95" width="24" height="150" pivotX="0.5" pivotY="0.8667" />
+      <MinuteHand resource="hand_minute" x="217" y="35" width="16" height="210" pivotX="0.5" pivotY="0.9048" />
+      <SecondHand resource="hand_second" x="222" y="25" width="6" height="230" pivotX="0.5" pivotY="0.8696" tintColor="[CONFIGURATION.akzent.0]">
+        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <Sweep frequency="15" />
+      </SecondHand>
+    </AnalogClock>
+    <PartDraw x="213" y="213" width="24" height="24"><Ellipse x="0" y="0" width="24" height="24"><Fill color="[CONFIGURATION.akzent.0]" /></Ellipse><Ellipse x="8" y="8" width="8" height="8"><Fill color="#FF000000" /></Ellipse></PartDraw>
+  </Scene>
+</WatchFace>
