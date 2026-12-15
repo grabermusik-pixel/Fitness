@@ -201,7 +201,7 @@ fun AskCard(nav: Nav, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun AskScreen(d: AppData, nav: Nav) {
+fun AskScreen(d: AppData, nav: Nav, act: Actions? = null) {
     val p = LocalPal.current
     var q by rememberSaveable { mutableStateOf("") }
     val chat = remember { mutableStateListOf<Pair<String, String>>() }
@@ -218,7 +218,10 @@ fun AskScreen(d: AppData, nav: Nav) {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.card).padding(14.dp)) { T(b, 14) }
         }
         Field("Deine Frage", q, { q = it })
-        BigButton("Fragen", enabled = q.isNotBlank()) { send(q) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (act != null) OutlineButton("🎤 Sprechen", Modifier.weight(1f)) { act.speak { said -> send(said) } }
+            BigButton("Fragen", Modifier.weight(1f), enabled = q.isNotBlank()) { send(q) }
+        }
         Lbl("Die Antworten kommen aus deinen eigenen Werten und laufen nur auf dem Handy.")
     }
 }

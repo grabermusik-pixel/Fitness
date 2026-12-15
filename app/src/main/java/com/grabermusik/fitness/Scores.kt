@@ -47,7 +47,9 @@ object Scores {
         return if (w == 0) null else (parts.sumOf { it.score * it.weight }.toDouble() / w).roundToInt()
     }
 
-    fun compute(data: AppData, date: String): ScoreResult {
+    fun compute(data: AppData, date: String, raw: Boolean = false): ScoreResult {
+        // Selbst-Kalibrierung: gelernte Korrektur, damit die Werte Ouras Skala treffen
+        fun cal(key: String, v: Int?): Int? = if (raw || v == null) v else data.settings.calib[key]?.takeIf { it.size >= 2 }?.let { (it[0] + it[1] * v).roundToInt().coerceIn(0, 100) } ?: v
         val e = Eff(data.settings, data)
         val d = data.day(date)
         val f = mutableListOf<Contrib>()
@@ -76,7 +78,7 @@ object Scores {
             val b = baseline(data, date) { e.resp(it) }.mean()
             f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
         }
-        val form = weighted(f)
+        val form = cal("form", weighted(f))
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
@@ -91,10 +93,10 @@ object Scores {
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
             s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
-        val sleep = weighted(s)
+        val sleep = cal("sleep", weighted(s))
         // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
         if (nap > 0 && sl != null && sleep != null) {
-            val night = weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it })
+            val night = cal("sleep", weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it }))
             if (night != null) s += Contrib("Nickerchen ${d.napText ?: ""}".trim(), 0, 100, "Nacht $night · +${(sleep - night).coerceAtLeast(0)}")
         }
 

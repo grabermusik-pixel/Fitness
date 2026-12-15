@@ -32,6 +32,9 @@ data class Actions(
     val export: (String, String) -> Unit,
     val openUrl: (String) -> Unit,
     val importOura: () -> Unit = {},
+    val pickBackupFolder: () -> Unit = {},
+    val restore: () -> Unit = {},
+    val speak: ((String) -> Unit) -> Unit = {},
 )
 
 class Nav(val go: (String) -> Unit, val back: () -> Unit, val tab: (String) -> Unit)
@@ -138,7 +141,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "einstellungen" -> SettingsScreen(vm, d, nav)
         "darstellung" -> DisplayScreen(vm, d, nav)
         "hinweise" -> NotifScreen(vm, d, act, nav)
-        "export" -> ExportScreen(d, act, nav)
+        "export" -> ExportScreen(d, act, nav, vm)
         "oura" -> OuraScreen(vm, d, act, nav)
         "belastung" -> StrainScreen(d, nav)
         "stress" -> StressScreen(d, nav)
@@ -155,7 +158,8 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "beschwerden" -> SymptomsScreen(vm, d, nav)
         "jetlag" -> JetlagScreen(vm, d, nav)
         "abzeichen" -> BadgesScreen(d, nav)
-        "frag" -> AskScreen(d, nav)
+        "frag" -> AskScreen(d, nav, act)
+        "anpassen" -> CustomizeScreen(vm, d, nav)
         else -> HealthTab(vm, d, nav)
     }
 }

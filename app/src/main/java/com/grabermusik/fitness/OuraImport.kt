@@ -69,7 +69,7 @@ object OuraImport {
         store.update { d ->
             val days = d.days.toMutableMap()
             upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
-            Scores.recomputeAll(d.copy(days = days, settings = d.settings.copy(ouraImported = System.currentTimeMillis())))
+            Calibrate.fit(Scores.recomputeAll(d.copy(days = days, settings = d.settings.copy(ouraImported = System.currentTimeMillis()))))
         }
         return Result(upd.size, files.size)
     }

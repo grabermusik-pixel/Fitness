@@ -121,7 +121,7 @@ class LiveWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
 }
 
 class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result = try { Engine.syncAll(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
+    override suspend fun doWork(): Result = try { Engine.syncAll(applicationContext); Backup.run(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
 }
 
 object WearSync {

@@ -195,6 +195,13 @@ fun OuraScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
             Spacer(Modifier.height(8.dp))
             BigButton("Export-Datei auswählen") { act.importOura() }
         }
+        listOf("form" to "Tagesform", "sleep" to "Schlafwert").forEach { (k, n) ->
+            Calibrate.info(d.settings, k)?.let { c -> CardBox(pad = 14.dp, border = p.accent) {
+                T("$n an Oura angeglichen", 15, FontWeight.SemiBold)
+                Lbl("Gelernt aus ${c.n} Tagen. Abweichung zu Oura vorher ±${c.before.de(1)}, jetzt ±${c.after.de(1)} Punkte.")
+            } }
+        }
+        if (d.settings.ouraImported > 0 && d.settings.calib.isEmpty()) Lbl("Für den automatischen Abgleich mit Ouras Werten braucht die App mindestens 14 gemeinsame Tage im Export.")
         Lbl("Den Export kannst du jederzeit neu anfordern und wieder einlesen – vorhandene Tage werden aktualisiert.")
     }
 }
@@ -300,11 +307,26 @@ fun NotifScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
 }
 
 @Composable
-fun ExportScreen(d: AppData, act: Actions, nav: Nav) {
+fun ExportScreen(d: AppData, act: Actions, nav: Nav, vm: MainVm? = null) {
     var fmt by remember { mutableStateOf("Tageswerte") }
+    val p = LocalPal.current
     Page {
         BackRow("Einstellungen", nav.back)
         H1("Sicherung")
+        CardBox(pad = 14.dp, border = if (d.settings.backupUri.isNotBlank()) p.accent else null) {
+            T("Automatische Sicherung", 16, FontWeight.SemiBold)
+            Lbl(if (d.settings.backupUri.isBlank()) "Wähle einen Ordner. Die App legt dort jeden Tag eine Sicherung mit allen Daten ab und behält die letzten 7. Nimm einen Ordner, den deine NAS oder Cloud abgleicht."
+                else "Aktiv. Letzte Sicherung: " + (d.settings.lastBackup.takeIf { it.isNotBlank() }?.let { fmtDate(it) } ?: "noch keine"))
+            Spacer(Modifier.height(10.dp))
+            BigButton(if (d.settings.backupUri.isBlank()) "Ordner wählen" else "Anderen Ordner wählen") { act.pickBackupFolder() }
+            if (d.settings.backupUri.isNotBlank() && vm != null) { Spacer(Modifier.height(8.dp)); OutlineButton("Jetzt sichern") { vm.backupNow() } }
+        }
+        CardBox(pad = 14.dp) {
+            T("Wiederherstellen", 16, FontWeight.SemiBold)
+            Lbl("Spielt eine Sicherungsdatei zurück, etwa auf einem neuen Handy. Die aktuellen Daten werden dabei ersetzt.")
+            Spacer(Modifier.height(10.dp))
+            OutlineButton("Sicherungsdatei auswählen") { act.restore() }
+        }
         CardBox(pad = 14.dp) {
             T("Export", 16, FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))

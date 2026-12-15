@@ -2,6 +2,7 @@ package com.grabermusik.fitness
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import com.grabermusik.fitness.ui.fmtDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -11,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object Ask {
     val EXAMPLES = listOf("Warum war meine Tagesform gestern so schlecht?", "Wie habe ich heute geschlafen?", "Wann sollte ich heute ins Bett?", "Was beeinflusst meinen Schlaf?",
-        "Wie war meine Woche?", "Wann bewege ich mich am meisten?", "Wie fit ist mein Herz?", "Bin ich überlastet?", "Wie entwickelt sich mein Gewicht?")
+        "Wie war meine Woche?", "Wie viele Schritte diese Woche gegen letzte?", "Was war mein bester Schlafwert im Monat?", "Wie hoch war mein Ruhepuls gestern?", "Wann bewege ich mich am meisten?", "Wie fit ist mein Herz?", "Bin ich überlastet?", "Wie entwickelt sich mein Gewicht?")
 
     private fun findDate(q: String): LocalDate? {
         val t = LocalDate.now()
@@ -26,9 +27,49 @@ object Ask {
 
     private fun name(x: LocalDate) = when (x) { LocalDate.now() -> "Heute"; LocalDate.now().minusDays(1) -> "Gestern"; else -> x.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", " + x.dayOfMonth + "." + x.monthValue + "." }
 
+    private val METRIC_WORDS = listOf("schritt" to "Schritte", "ruhepuls" to "Ruhepuls", "hrv" to "HRV", "kalorien" to "Aktive Kalorien", "kilometer" to "Distanz", "distanz" to "Distanz", "strecke" to "Distanz",
+        "etagen" to "Etagen", "stockwerk" to "Etagen", "belastung" to "Belastung", "tagesform" to "Tagesform", "schlafwert" to "Schlafwert", "energie" to "Energie", "körperfett" to "Körperfett", "gewicht" to "Gewicht",
+        "atmung" to "Atmung", "temperatur" to "Temperatur", "stress" to "Stress", "geschlafen" to "Schlaf", "schlaf" to "Schlaf", "aktive minuten" to "Aktive Minuten", "puls" to "Ruhepuls")
+    private val QUERY_WORDS = listOf("wie viel", "wieviel", "wie hoch", "wie lang", "schnitt", "beste", "bester", "höchst", "meiste", "rekord", "niedrigst", "schlechtest", "wenigste", "vergleich", "gegen", "unterschied", "mehr als", "weniger als")
+
+    /** Zahlenfragen: Wert an einem Tag, Schnitt, Bestwert oder Vergleich zweier Zeiträume. */
+    private fun numbers(q: String, d: AppData, date: LocalDate?): String? {
+        if (QUERY_WORDS.none { it in q }) return null
+        val key = METRIC_WORDS.firstOrNull { it.first in q }?.second ?: return null
+        val m = com.grabermusik.fitness.ui.metricDefs()[key] ?: return null
+        fun f(v: Double) = (if (m.unit == "Std.") hm(v * 60) + " Std." else v.de(m.dec) + if (m.unit.isNotEmpty()) " ${m.unit}" else "")
+        fun vals(from: Long, n: Long) = (from until from + n).mapNotNull { i -> val k = dateMinus(today(), i); m.value(d, d.day(k))?.let { k to it } }
+        val span = when { "jahr" in q -> 365L; "monat" in q -> 30L; "woche" in q -> 7L; else -> null }
+        val spanName = when (span) { 365L -> "12 Monate"; 30L -> "30 Tage"; 7L -> "7 Tage"; else -> "" }
+        fun agg(l: List<Pair<String, Double>>) = if (m.sum && span != null) l.sumOf { it.second } else l.map { it.second }.average()
+        val extreme = when { listOf("beste", "bester", "höchst", "meiste", "rekord").any { it in q } -> 1; listOf("niedrigst", "schlechtest", "wenigste").any { it in q } -> -1; else -> 0 }
+        if (extreme != 0) {
+            val l = vals(0, span ?: 90).ifEmpty { return "Zu $key habe ich in diesem Zeitraum keine Werte." }
+            val (k, v) = if (extreme > 0) l.maxBy { it.second } else l.minBy { it.second }
+            return "${if (extreme > 0) "Höchster" else "Niedrigster"} Wert bei $key in den letzten ${span ?: 90} Tagen: ${f(v)} am ${fmtDate(k)}."
+        }
+        if (span != null) {
+            val a = vals(0, span); val b = vals(span, span)
+            if (a.isEmpty()) return "Zu $key habe ich in den letzten $spanName keine Werte."
+            val x = agg(a)
+            val head = "$key, letzte $spanName: ${f(x)}" + (if (m.sum) " insgesamt, ${f(a.map { it.second }.average())} im Schnitt pro Tag" else " im Schnitt") + "."
+            if (b.isEmpty()) return head
+            val y = agg(b); val diff = x - y
+            val good = m.higherBetter?.let { if (it) diff >= 0 else diff <= 0 }
+            return head + "\nDie $spanName davor: ${f(y)}. Das sind ${if (diff >= 0) "+" else "−"}${f(abs(diff))}" + (if (y != 0.0) " (${if (diff >= 0) "+" else "−"}${abs(diff / y * 100).roundToInt()} %)" else "") +
+                when (good) { true -> " – eine Verbesserung."; false -> " – ein Rückgang."; null -> "." }
+        }
+        if ("schnitt" in q) { val l = vals(0, 30); return if (l.isEmpty()) "Zu $key habe ich noch keine Werte." else "$key im Schnitt der letzten 30 Tage: ${f(l.map { it.second }.average())} (${l.size} Tage mit Werten)." }
+        val x = date ?: LocalDate.now()
+        val v = m.value(d, d.day(x.toString())) ?: return "Für ${name(x).lowercase()} habe ich keinen Wert zu $key."
+        val avg = vals(1, 30).map { it.second }.takeIf { it.size >= 4 }?.average()
+        return "${name(x)}: $key ${f(v)}." + (avg?.let { " Dein 30-Tage-Schnitt liegt bei ${f(it)}." } ?: "")
+    }
+
     fun answer(raw: String, d: AppData): String {
         val q = raw.lowercase()
         val date = findDate(q)
+        numbers(q, d, date)?.let { return it }
         val e = Eff(d.settings, d)
         fun has(vararg w: String) = w.any { it in q }
         return when {
