@@ -195,7 +195,7 @@ fun WearApp(s: WatchState) {
 
 @Composable
 fun Pages(s: WatchState, go: (String) -> Unit) {
-    val pages = buildList { if (s.question != null) add("frage"); add("ziele"); add("form"); add("belastung"); add("plan"); add("gewicht") }
+    val pages = buildList { if (s.question != null) add("frage"); add("form"); add("ziele"); add("belastung"); add("plan"); add("gewicht") }
     val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(st, Modifier.fillMaxSize()) { i ->
