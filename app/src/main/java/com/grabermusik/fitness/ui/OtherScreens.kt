@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -245,13 +246,21 @@ fun DisplayScreen(vm: MainVm, d: AppData, nav: Nav) {
         Lbl(if (s.mode == 0) "Folgt dem Systemmodus deines Handys." else "Tagesmodus für draußen, Nachtmodus schont Augen und Akku.")
         CardBox(pad = 16.dp) {
             Lbl("Akzentfarbe")
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.update { it.copy(settings = it.settings.copy(autoAccent = !s.autoAccent)) } }.padding(vertical = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    T("Automatisch nach Tagesform", 15, FontWeight.SemiBold)
+                    Lbl("Grün bei guter Form, über Gelb und Orange bis Rot, wenn du Erholung brauchst. Gilt auch für die Uhr.")
+                }
+                Switch(s.autoAccent, { v -> vm.update { it.copy(settings = it.settings.copy(autoAccent = v)) } })
+            }
             Spacer(Modifier.height(10.dp))
             ACCENTS.chunked(6).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     row.forEach { c ->
-                        val on = c == s.accent
+                        val on = !s.autoAccent && c == s.accent
                         Box(Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).border(2.dp, if (on) p.text else Color.Transparent, RoundedCornerShape(23.dp)).padding(4.dp).clip(RoundedCornerShape(19.dp)).background(Color(c))
-                            .clickable { vm.update { it.copy(settings = it.settings.copy(accent = c)) } })
+                            .clickable { vm.update { it.copy(settings = it.settings.copy(accent = c, autoAccent = false)) } })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -259,7 +268,7 @@ fun DisplayScreen(vm: MainVm, d: AppData, nav: Nav) {
             Lbl("Eigene Farbe")
             Slider(hue, { hue = it }, valueRange = 0f..360f, onValueChangeFinished = {
                 val c = Color.hsv(hue, 0.65f, 0.95f).toArgb().toLong() and 0xFFFFFFFFL
-                vm.update { it.copy(settings = it.settings.copy(accent = c)) }
+                vm.update { it.copy(settings = it.settings.copy(accent = c, autoAccent = false)) }
             }, colors = SliderDefaults.colors(thumbColor = Color.hsv(hue, 0.65f, 0.95f), activeTrackColor = Color.hsv(hue, 0.65f, 0.95f)))
         }
         CardBox {

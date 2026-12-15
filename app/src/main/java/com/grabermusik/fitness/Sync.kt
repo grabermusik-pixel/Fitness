@@ -111,7 +111,7 @@ object WearSync {
             sleepMin = e.sleep(t) ?: 0.0, sleepGoal = g["Schlaf"] ?: 480.0,
             form = t.form, sleepScore = t.sleepScore, energy = t.energy, restingHr = e.rhr(t), hrv = e.hrv(t),
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
-            accent = d.settings.accent, mode = d.settings.mode,
+            accent = accentFor(d), mode = d.settings.mode,
             question = q, questionText = q?.let { "${Engine.tagName(it)} war ungewöhnlich" },
             planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },
             planDone = plan.count { d.planDone["$wk-${it.day.value}"] == true }, planTotal = plan.size,

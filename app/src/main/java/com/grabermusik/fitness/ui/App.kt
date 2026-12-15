@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +46,8 @@ private val TABS = listOf(
 fun FitnessApp(vm: MainVm, act: Actions) {
     val data by vm.store.data.collectAsState()
     val dark = when (data.settings.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    val pal = palette(dark, data.settings.accent)
+    val acc by animateColorAsState(Color(com.grabermusik.fitness.accentFor(data)), tween(1200), label = "akzent")
+    val pal = palette(dark, acc.toArgb().toLong() and 0xFFFFFFFFL)
     CompositionLocalProvider(LocalPal provides pal) {
         val scheme = if (dark) darkColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.card, onSurface = pal.text, onBackground = pal.text, surfaceVariant = pal.line)
         else lightColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.card, onSurface = pal.text, onBackground = pal.text, surfaceVariant = pal.line)
