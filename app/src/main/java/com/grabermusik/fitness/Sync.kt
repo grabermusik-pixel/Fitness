@@ -58,6 +58,10 @@ object Engine {
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
+        try {
+            Jetlag.check(store)?.let { t -> notify(ctx, 4900, "Neue Zeitzone erkannt", "${kotlin.math.abs(t.deltaH).toInt()} Std. ${if (t.deltaH > 0) "nach Osten" else "nach Westen"}. Dein Jetlag-Plan für die nächsten ${Jetlag.daysNeeded(t)} Tage ist bereit.", "jetlag") }
+            Symptoms.warning(store.value)?.let { w -> if ("sym-${today()}" !in store.value.notified) { notify(ctx, 4901, "Frühwarnung: Muster wie vor „${w.symptom}“", w.text, "beschwerden"); store.update { it.copy(notified = (it.notified + "sym-${today()}").takeLast(50)) } } }
+        } catch (_: Exception) { }
         try { FitnessWidget.refresh(ctx) } catch (_: Exception) { }
         return errs
     }

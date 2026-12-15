@@ -1,0 +1,87 @@
+package com.grabermusik.fitness
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * „Frag deine Daten“: versteht einfache Fragen auf Deutsch und beantwortet sie aus deinen eigenen Werten.
+ * Läuft komplett auf dem Handy, ohne Internet.
+ */
+object Ask {
+    val EXAMPLES = listOf("Warum war meine Tagesform gestern so schlecht?", "Wie habe ich heute geschlafen?", "Wann sollte ich heute ins Bett?", "Was beeinflusst meinen Schlaf?",
+        "Wie war meine Woche?", "Wann bewege ich mich am meisten?", "Wie fit ist mein Herz?", "Bin ich überlastet?", "Wie entwickelt sich mein Gewicht?")
+
+    private fun findDate(q: String): LocalDate? {
+        val t = LocalDate.now()
+        if ("vorgestern" in q) return t.minusDays(2)
+        if ("gestern" in q) return t.minusDays(1)
+        if ("heute" in q || "heut" in q) return t
+        val days = mapOf("montag" to DayOfWeek.MONDAY, "dienstag" to DayOfWeek.TUESDAY, "mittwoch" to DayOfWeek.WEDNESDAY, "donnerstag" to DayOfWeek.THURSDAY, "freitag" to DayOfWeek.FRIDAY, "samstag" to DayOfWeek.SATURDAY, "sonntag" to DayOfWeek.SUNDAY)
+        days.entries.firstOrNull { it.key in q }?.let { (_, dw) -> var x = t.minusDays(1); while (x.dayOfWeek != dw) x = x.minusDays(1); return x }
+        Regex("(\\d{1,2})\\.(\\d{1,2})\\.?").find(q)?.let { m -> return try { LocalDate.of(t.year, m.groupValues[2].toInt(), m.groupValues[1].toInt()).let { if (it.isAfter(t)) it.minusYears(1) else it } } catch (e: Exception) { null } }
+        return null
+    }
+
+    private fun name(x: LocalDate) = when (x) { LocalDate.now() -> "Heute"; LocalDate.now().minusDays(1) -> "Gestern"; else -> x.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", " + x.dayOfMonth + "." + x.monthValue + "." }
+
+    fun answer(raw: String, d: AppData): String {
+        val q = raw.lowercase()
+        val date = findDate(q)
+        val e = Eff(d.settings, d)
+        fun has(vararg w: String) = w.any { it in q }
+        return when {
+            has("ins bett", "schlafen gehen", "schlafenszeit", "wann schlaf") -> SleepLearn.tonight(d)?.let { "Heute zwischen ${Insights.clock(it.from)} und ${Insights.clock(it.to)} einschlafen.\n\n${it.reason}" } ?: "Dafür brauche ich noch ein paar Nächte mit Einschlaf- und Aufwachzeit."
+            has("beeinflusst", "was hilft", "was schadet", "warum schlafe", "einfluss") -> influence(d, if (has("schlaf")) "Schlafwert" else "Tagesform")
+            has("woche") -> Review.week(d, if (has("letzte woche", "vorige")) 1 else 0).let { w -> w.headline + "\n\n" + w.lines.joinToString("\n") { l -> "• ${l.name}: ${l.now}" + (l.delta?.takeIf { abs(it) >= 0.05 }?.let { " (${if (it >= 0) "+" else "−"}${abs(it).de(1)})" } ?: "") } + (w.focus?.let { "\n\nFokus: $it" } ?: "") }
+            has("bewege", "aktivste", "rhythmus", "sitz") -> Rhythm.insights(d).takeIf { it.isNotEmpty() }?.joinToString("\n\n") { "${it.title}: ${it.text}" } ?: "Nach etwa einer Woche mit der Uhr kenne ich deinen Rhythmus."
+            has("herz") -> Heart.compute(d)?.let { h -> "Herzwert ${h.score} – ${h.label}.\n\n" + h.parts.joinToString("\n") { "• ${it.name}: ${it.value} (${it.score})" } + (h.parts.firstOrNull { it.tip != null }?.tip?.let { "\n\nGrößter Hebel: $it" } ?: "") } ?: "Für den Herzwert fehlen noch Daten (Ruhepuls, HRV, Tagespuls)."
+            has("überlast", "ueberlast", "zu viel training", "trainingszustand", "erholt genug") -> Insights.status(d).let { s -> "${s.name}. ${s.text}" + (if (s.recoveryH > 0) "\n\nErholungszeit: noch ${s.recoveryH} Std." else "\n\nDu bist erholt.") }
+            has("gewicht", "abnehm", "zunehm", "fett", "muskel") -> listOfNotNull(Coach.weightTrend(d)?.text, Body.recomp(d)?.text).joinToString("\n\n").ifBlank { "Noch zu wenige Messungen der Waage." }
+            has("alt", "alter") && has("bio", "biolog", "wie alt") -> Insights.bioAge(d)?.let { b -> "Biologisch etwa ${b.age.de(1)} Jahre (${if (b.age <= b.real) "jünger" else "älter"} als dein Alter ${b.real}).\n\n" + b.parts.take(4).joinToString("\n") { "• ${it.name}: ${if (it.years <= 0) "−" else "+"}${abs(it.years).de(1)} J. (${it.value})" } } ?: "Trag dein Geburtsjahr in den Einstellungen ein."
+            has("stress") -> Insights.stress(d).let { s -> "${s.dayText}. Stress ${s.stressMin?.roundToInt() ?: 0} min, Erholung ${s.recoveryMin?.roundToInt() ?: 0} min." + (s.resilience?.let { "\nResilienz: $it" } ?: "") + (s.cumulative?.let { "\nKumulativer Stress: $it – ${s.cumulativeText}" } ?: "") }
+            has("krank", "erkält", "symptom") -> Symptoms.warning(d)?.text ?: Symptoms.patterns(d).takeIf { it.isNotEmpty() }?.joinToString("\n") { "• ${it.symptom}: ${it.text}" }?.let { "Gerade kein auffälliges Muster.\n\nGelernt:\n$it" } ?: "Gerade nichts Auffälliges. Trag Beschwerden ein, dann lerne ich, was ihnen vorausgeht."
+            has("schlaf", "geschlafen", "nacht") -> explain(d, date ?: LocalDate.now(), "Schlafwert")
+            has("energie") -> explain(d, date ?: LocalDate.now(), "Energie")
+            else -> explain(d, date ?: LocalDate.now(), "Tagesform")
+        }
+    }
+
+    private fun influence(d: AppData, target: String): String {
+        val m = Coach.train(d, target) ?: return "Dafür brauche ich etwa zwei Wochen mit $target und Tagespuls. Das Tagebuch macht es genauer."
+        val pos = m.effects.filter { it.impact > 0 }.take(3); val neg = m.effects.filter { it.impact < 0 }.take(3)
+        return "Gelernt aus ${m.n} Tagen:\n\n" + (if (neg.isNotEmpty()) "Senkt deinen $target:\n" + neg.joinToString("\n") { "• ${it.name} (−${abs(it.impact).roundToInt()})" } + "\n\n" else "") +
+            (if (pos.isNotEmpty()) "Hebt deinen $target:\n" + pos.joinToString("\n") { "• ${it.name} (+${it.impact.roundToInt()})" } else "") +
+            SleepLearn.findings(d).filter { it.tip != null }.take(2).takeIf { target == "Schlafwert" && it.isNotEmpty() }?.joinToString("") { "\n\n${it.title}: ${it.text} ${it.tip}" }.orEmpty()
+    }
+
+    /** Erklärt einen Tag: Abweichungen von deiner Basis, schwächste Faktoren und was am Vortag anders war. */
+    private fun explain(d: AppData, x: LocalDate, what: String): String {
+        val k = x.toString(); val day = d.day(k); val prev = d.day(dateMinus(k, 1))
+        val r = Scores.compute(d, k)
+        val v = when (what) { "Schlafwert" -> r.sleep; "Energie" -> r.energy; else -> r.form } ?: return "Für ${name(x).lowercase()} habe ich keinen $what."
+        val base = (1L..14L).mapNotNull { n -> d.days[dateMinus(k, n)]?.let { if (what == "Schlafwert") it.sleepScore else if (what == "Energie") it.energy else it.form } }.takeIf { it.size >= 3 }?.average()
+        val sb = StringBuilder("${name(x)}: $what $v")
+        base?.let { sb.append(" (Schnitt ${it.roundToInt()}, ${if (v >= it) "+" else "−"}${abs(v - it).roundToInt()})") }
+        sb.append(".\n")
+        val parts = (if (what == "Schlafwert") r.sleepParts else r.formParts).sortedBy { it.score }
+        if (parts.isNotEmpty() && what != "Energie") {
+            sb.append("\nAm meisten gekostet:\n"); parts.take(3).forEach { sb.append("• ${it.name}: ${it.value} (${it.score} Punkte)\n") }
+            parts.lastOrNull()?.let { sb.append("Stärkster Faktor: ${it.name} (${it.score}).\n") }
+        }
+        val reasons = mutableListOf<String>()
+        Scores.monitor(d, k).signals.filter { abs(it.z) >= 1.5 }.forEach { reasons += "${it.name} auffällig: ${it.value}" }
+        val (_, usualBed) = Rhythm.wakeBed(d)
+        day.bedH?.let { if (it - usualBed >= 0.75) reasons += "spät ins Bett (${Insights.clock(it)} statt sonst ${Insights.clock(usualBed)})" }
+        Insights.strain(prev.trimp)?.let { s -> val avg = (2L..15L).mapNotNull { Insights.strain(d.day(dateMinus(k, it)).trimp) }.takeIf { it.size >= 4 }?.average(); if (avg != null && s > avg + 4) reasons += "hohe Belastung am Vortag (${s.de(1)} statt Ø ${avg.de(1)})" }
+        d.journal[dateMinus(k, 1)]?.takeIf { it.isNotEmpty() }?.let { reasons += "Tagebuch am Vortag: ${it.joinToString(", ")}" }
+        d.symptoms[k]?.takeIf { it.isNotEmpty() }?.let { reasons += "Beschwerden: ${it.joinToString(", ")}" }
+        prev.stressMin?.let { if (it > 90) reasons += "viel Stress am Vortag (${it.roundToInt()} min)" }
+        val lateW = d.workouts.filter { val t = java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()); t.toLocalDate() == x.minusDays(1) && t.hour >= 19 }
+        if (lateW.isNotEmpty()) reasons += "spätes Training am Vortag (${lateW.joinToString { it.sport }})"
+        if (reasons.isNotEmpty()) sb.append("\nWas anders war:\n" + reasons.joinToString("\n") { "• $it" }) else if (base != null && v < base - 5) sb.append("\nIch finde keinen klaren Auslöser in deinen Daten. Trag im Tagebuch ein, was los war – dann lerne ich es.")
+        if (base != null && v < base - 5) Coach.recommendations(d).firstOrNull()?.let { sb.append("\n\nVorschlag: ${it.title}. ${it.text}") }
+        return sb.toString().trim()
+    }
+}

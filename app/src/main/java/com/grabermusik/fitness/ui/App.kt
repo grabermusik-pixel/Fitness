@@ -151,6 +151,11 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "rhythmus" -> RhythmScreen(d, nav)
         "schlaf" -> SleepScreen(d, nav)
         "laufcoach" -> RunCoachScreen(vm, d, nav)
+        "herz" -> HeartScreen(d, nav)
+        "beschwerden" -> SymptomsScreen(vm, d, nav)
+        "jetlag" -> JetlagScreen(vm, d, nav)
+        "abzeichen" -> BadgesScreen(d, nav)
+        "frag" -> AskScreen(d, nav)
         else -> HealthTab(vm, d, nav)
     }
 }

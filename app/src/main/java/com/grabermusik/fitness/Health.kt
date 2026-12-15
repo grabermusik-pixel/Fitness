@@ -266,6 +266,7 @@ class HealthRepo(private val ctx: Context) {
                 }
                 val night = nights[k]
                 var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
+                var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
                 for (i in smp.indices) {
                     val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble()
                     val dt = if (i + 1 < smp.size) minOf(5.0, Duration.between(t, smp[i + 1].time).seconds / 60.0) else 1.0
@@ -275,12 +276,15 @@ class HealthRepo(private val ctx: Context) {
                     val h = t.atZone(zone).hour
                     val asleep = night != null && !t.isBefore(night.first) && t.isBefore(night.second)
                     val inEx = sessions.any { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    if (asleep) { nightSum += hr; nightN++ }
+                    if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) { daySum += hr; dayN++ }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
                         if (hr >= rhr + maxOf(15.0, 0.22 * (hrMax - rhr)) && pct < 0.6) stress += dt
                         else if (hr <= rhr + 8) rec += dt
                     }
                 }
-                upd(k) { it.copy(trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec) }
+                upd(k) { it.copy(trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
+                    hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
             }
         }
         // Quellen sichtbar machen (eine Woche reicht)

@@ -44,6 +44,7 @@ object Nudges {
         d = store.value
 
         weekly(ctx, store)
+        Badges.update(store).forEach { b -> Engine.notify(ctx, 4700 + b.id.hashCode() % 90, "Neues Abzeichen: ${b.title}", b.text, "abzeichen") }
         if (d.settings.notif["Bewegungshinweise"] == false) return
         // Wache Zeit aus deinem Rhythmus statt fester Uhrzeiten
         val (wake, bed) = Rhythm.wakeBed(d)

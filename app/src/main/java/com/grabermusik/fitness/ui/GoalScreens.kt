@@ -50,6 +50,7 @@ fun GoalsTab(vm: MainVm, d: AppData, nav: Nav) {
     val g = d.goal
     Page {
         Row(verticalAlignment = Alignment.CenterVertically) { H1("Ziele", Modifier.weight(1f)); CircleBtn(Icons.Filled.Add, true, "Neues Ziel") { nav.go("zielneu") } }
+        BadgesSection(d, nav)
         if (g == null) {
             CardBox(Modifier.rise(0)) {
                 T("Noch kein Hauptziel", 18, FontWeight.SemiBold)

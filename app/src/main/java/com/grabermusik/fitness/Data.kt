@@ -56,7 +56,9 @@ data class Day(
     val bpSys: Double? = null,
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
-    val hourSteps: List<Int> = emptyList(),      // Schritte je Stunde 0–23 (Tagesrhythmus)
+    val hourSteps: List<Int> = emptyList(),
+    val hrDay: Double? = null,      // Ø Puls wach in Ruhe (7–21 Uhr, ohne Bewegung)
+    val hrNight: Double? = null,    // Ø Puls im Schlaf      // Schritte je Stunde 0–23 (Tagesrhythmus)
     // berechnet
     val form: Int? = null,
     val sleepScore: Int? = null,
@@ -158,7 +160,13 @@ data class AppData(
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
     val nudges: List<NudgeLog> = emptyList(),          // gesendete Hinweise und ob sie gewirkt haben
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
+    val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
+    val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
+    val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
 )
+
+@Serializable
+data class Trip(val date: String, val from: String, val to: String, val deltaH: Double, val planned: Boolean = false)
 
 @Serializable
 data class NudgeLog(val time: Long, val type: String, val steps: Long, val hit: Boolean? = null)
