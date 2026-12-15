@@ -367,3 +367,5 @@ fun SportsScreen(vm: MainVm, d: AppData, nav: Nav) {
         CardBox(pad = 12.dp) { Toggle("Auto-Pause", "Stoppt an der Ampel und startet von selbst", d.settings.autoPause) { v -> vm.update { it.copy(settings = it.settings.copy(autoPause = v)) } } }
     }
 }
+
+@Composable fun HorizontalDividerLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPal.current.line))
