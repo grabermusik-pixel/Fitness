@@ -37,7 +37,7 @@ fun RunCoachScreen(vm: MainVm, d: AppData, nav: Nav) {
         Pills(RunCoach.GOALS, { it == d.settings.runGoal }) { g -> vm.update { it.copy(settings = it.settings.copy(runGoal = g, runStart = if (it.settings.runStart.isBlank() || it.settings.runGoal != g) today() else it.settings.runStart)) } }
         if (d.settings.runGoal.isNotBlank()) {
             Stepper("Läufe pro Woche", null, "${d.settings.runDays}", { vm.update { it.copy(settings = it.settings.copy(runDays = (it.settings.runDays - 1).coerceAtLeast(2))) } }, { vm.update { it.copy(settings = it.settings.copy(runDays = (it.settings.runDays + 1).coerceAtMost(5))) } })
-            Toggle("Sprachansagen", "Kilometer, Tempo, Intervalle und Bestmarken – auf Uhr und Handy", d.settings.voice) { v -> vm.update { it.copy(settings = it.settings.copy(voice = v)) } }
+            Toggle("Sprachansagen", "Kilometer, Tempo, Intervalle und Bestmarken – auf der Uhr", d.settings.voice) { v -> vm.update { it.copy(settings = it.settings.copy(voice = v)) } }
         }
         CardBox(pad = 14.dp) {
             Lbl("Deine Form · $src")

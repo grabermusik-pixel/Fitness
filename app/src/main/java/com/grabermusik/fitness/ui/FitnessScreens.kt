@@ -104,7 +104,6 @@ fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.heightIn(mi
 fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     val p = LocalPal.current
     var sport by remember { mutableStateOf(d.settings.favorites.firstOrNull() ?: "Laufen") }
-    var device by remember { mutableStateOf("Handy") }
     val (fields, note) = fieldsOf(sport)
     val ms = Plan.nextMile(sport, d.workouts)
     Page {
@@ -123,67 +122,13 @@ fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
                 Spacer(Modifier.height(8.dp)); Bar(ms.frac.toFloat()); Spacer(Modifier.height(6.dp)); Lbl(ms.haveText)
             }
         }
-        Segmented(listOf("Handy", "Uhr"), device) { device = it }
-        if (device == "Uhr") {
-            CardBox(pad = 14.dp) { T("Auf der Uhr starten", 15, FontWeight.SemiBold); Lbl("Öffne die Fitness-App auf der Pixel Watch und wische zu „Training“. Puls, GPS und Zonen misst die Uhr; das Training landet danach automatisch hier.") }
-        } else {
-            Lbl(if (sport in GPS_SPORTS) "Das Handy misst Zeit und Strecke per GPS – auch mit Bildschirm aus." else "Das Handy misst die Zeit. Puls gibt es nur mit der Uhr.")
-            BigButton("$sport starten") {
-                if (sport in GPS_SPORTS) act.requestPerms(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                nav.go("live:$sport")
-            }
+        CardBox(pad = 14.dp, border = p.accent) {
+            T("Auf der Uhr starten", 16, FontWeight.SemiBold)
+            Lbl("Trainings laufen ausschließlich auf der Pixel Watch: Fitness-App öffnen, zu „Training“ wischen und $sport wählen. Deine Favoriten stehen dort ganz oben.")
+            Spacer(Modifier.height(6.dp))
+            Lbl("Die Uhr misst Puls, Zonen, GPS und Kalorien und sagt Zwischenstände an. Nach dem Ende erscheint das Training automatisch hier.")
         }
-    }
-}
-
-@Composable fun HorizontalDividerLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPal.current.line))
-
-@SuppressLint("MissingPermission")
-@Composable
-fun LiveTraining(vm: MainVm, d: AppData, sport: String, nav: Nav) {
-    val p = LocalPal.current
-    val ctx = LocalContext.current
-    // Zustand liegt in LiveRun: läuft als Vordergrunddienst weiter, auch mit Bildschirm aus
-    val run = LiveRun
-    LaunchedEffect(sport) { if (run.sport != sport) run.start(ctx, sport, d) }
-    val activeMs = run.tick; val meters = run.meters; val sets = run.sets; val running = run.running; val startedAt = run.startedAt
-    val km = meters / 1000
-    val pace = if (km > 0.05) (activeMs / 60000.0) / km else null
-    Page {
-        BackRow("Abbrechen") { run.stop(ctx); nav.back() }
-        if (sport in GPS_SPORTS) Lbl("Läuft weiter, wenn du den Bildschirm ausschaltest.")
-        T(sport + if (running) " · läuft" else " · Pause", 14, FontWeight.SemiBold, if (running) p.accentText else p.warn)
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            Ring(((activeMs / 1000) % 60) / 60f, p.accent, 240.dp, 10.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val s = activeMs / 1000
-                    T("%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60), 44, FontWeight.Bold)
-                    Lbl("aktive Zeit")
-                }
-            }
-        }
-        CardBox {
-            Row {
-                if (sport in GPS_SPORTS) {
-                    Column(Modifier.weight(1f)) { T(km.de(2), 24, FontWeight.Bold); Lbl("km") }
-                    val kmh = sportDef(sport)?.speed == true
-                    Column(Modifier.weight(1f)) { T(pace?.let { if (kmh) (60 / it).de(1) else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–", 24, FontWeight.Bold); Lbl(if (kmh) "km/h" else "min/km") }
-                } else {
-                    Column(Modifier.weight(1f)) { T("$sets", 24, FontWeight.Bold); Lbl(when (sportDef(sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
-                    RoundBtn("+") { run.sets++ }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton(if (running) "Pause" else "Weiter", Modifier.weight(1f)) { run.toggle() }
-            BigButton("Beenden", Modifier.weight(1f)) {
-                val w = Workout(id = "ph-" + UUID.randomUUID(), sport = sport, start = startedAt, durationMin = activeMs / 60000.0, distanceKm = km.takeIf { it > 0.05 },
-                    kcal = estimateKcal(sport, activeMs / 60000.0, currentWeight(d)), source = "Handy", sets = sets.takeIf { it > 0 })
-                run.stop(ctx)
-                vm.update { it.copy(workouts = (listOf(w) + it.workouts).sortedByDescending { x -> x.start }) }
-                nav.back(); nav.go("workout:${w.id}")
-            }
-        }
+        OutlineButton("Training von Hand nachtragen") { nav.go("nachtragen:Training") }
     }
 }
 

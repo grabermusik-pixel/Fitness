@@ -130,7 +130,6 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "koerper" -> BodyScreen(d, nav)
         "monitor" -> MonitorScreen(vm, d, nav)
         "training" -> TrainingStart(vm, d, act, nav)
-        "live" -> LiveTraining(vm, d, arg, nav)
         "workout" -> WorkoutDetail(vm, d, arg, nav)
         "verlauf" -> HistoryScreen(d, nav)
         "nachtragen" -> AddEntry(vm, d, arg.ifBlank { "Training" }, nav)
