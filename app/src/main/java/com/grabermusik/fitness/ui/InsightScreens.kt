@@ -266,10 +266,10 @@ fun vibrate(ctx: android.content.Context, ms: Long) {
 
 // ================= Schlafenszeit
 @Composable
-fun BedtimeCard(d: AppData, modifier: Modifier = Modifier) {
+fun BedtimeCard(d: AppData, modifier: Modifier = Modifier, nav: Nav? = null) {
     val p = LocalPal.current
     val b = remember(d) { Insights.bedtime(d) } ?: return
-    CardBox(modifier, pad = 16.dp) {
+    CardBox(modifier, onClick = nav?.let { n -> { n.go("schlaf") } }, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Lbl("Ideale Schlafenszeit heute")

@@ -145,7 +145,7 @@ object Coach {
         if (st.focus.isNotEmpty() && st.focus[0] < 0.55) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
         // Schlaf
         Insights.bedtime(data)?.let { b ->
-            out += Rec("bett", "Heute ab ${Insights.clock(b.from)} ins Bett", "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}." + if (b.debt > 20) " Du hast ${b.debt.roundToInt()} min Schlafschuld." else "", "Aus Aufwachzeit, Schlafbedarf und Schlafschuld", if (b.debt > 30) 0.85 else 0.5)
+            out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt > 30) 0.85 else 0.55, "schlaf")
         }
         // Gelerntes aus dem Modell: schädlichste Gewohnheit
         model?.effects?.filter { it.unit == "ja" && it.impact < -2 }?.take(2)?.forEach { e ->
@@ -153,6 +153,10 @@ object Coach {
         }
         model?.effects?.firstOrNull { it.name == "Späte Bettzeit" && it.perUnit < -1.5 }?.let { e ->
             out += Rec("frueher", "Früher schlafen lohnt sich bei dir", "Jede Stunde später kostet dich etwa ${abs(e.perUnit).roundToInt()} Punkte Tagesform.", "Gelernt aus ${model.n} Tagen", 0.65)
+        }
+        // Schlaf: gelernte Erkenntnisse mit Vorschlag
+        SleepLearn.findings(data).filter { it.tip != null }.take(2).forEach { f ->
+            out += Rec("schlaf-${f.title}", f.tip!!, f.text, "Schlafanalyse · ${f.title}", 0.6 + (f.strength / 40).coerceAtMost(0.3), "schlaf")
         }
         // Stress
         val sx = Insights.stress(data)

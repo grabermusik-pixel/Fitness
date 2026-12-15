@@ -141,6 +141,7 @@ object Insights {
     // ---------------- Schlafenszeit (wie Oura)
     data class Bedtime(val from: Double, val to: Double, val need: Double, val debt: Double, val wake: Double)
     fun bedtime(data: AppData): Bedtime? {
+        SleepLearn.tonight(data)?.let { return Bedtime(it.from, it.to, it.need, it.debt, it.wake) }
         val e = Eff(data.settings, data)
         val wakes = (0L..13L).mapNotNull { d(data, it).wakeH }.sorted()
         if (wakes.size < 3) return null

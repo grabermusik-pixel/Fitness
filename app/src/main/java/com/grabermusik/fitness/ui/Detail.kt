@@ -31,11 +31,11 @@ fun metricDefs(): Map<String, MetricDef> {
     val list = listOf(
         MetricDef("Tagesform", "", 0, true, { LocalPal.current.accent }, explain = "Wie erholt dein Körper heute ist – aus HRV, Ruhepuls, Temperatur, Atmung und Schlaf, verglichen mit deiner 14-Tage-Basis.", route = "form",
             value = { _, d -> d.form?.toDouble() }, parts = { a, d -> Scores.compute(a, d.date).formParts.map { it.name to "${it.value} · ${it.score}" } }),
-        MetricDef("Schlafwert", "", 0, true, { LocalPal.current.blue }, explain = "Qualität deiner letzten Nacht aus Dauer, Effizienz, Ruhe, REM, Tiefschlaf, Einschlafzeit und Timing.", route = "form",
+        MetricDef("Schlafwert", "", 0, true, { LocalPal.current.blue }, explain = "Qualität deiner letzten Nacht aus Dauer, Effizienz, Ruhe, REM, Tiefschlaf, Einschlafzeit und Timing.", route = "schlaf",
             value = { _, d -> d.sleepScore?.toDouble() }, parts = { a, d -> Scores.compute(a, d.date).sleepParts.map { it.name to "${it.value} · ${it.score}" } }),
         MetricDef("Energie", "%", 0, true, { LocalPal.current.warn }, explain = "Startet morgens aus Tagesform und Schlaf und sinkt mit Aktivität und wacher Zeit.",
             value = { _, d -> d.energy?.toDouble() }, parts = { a, d -> Scores.compute(a, d.date).energyParts.map { it.name to it.value } }),
-        MetricDef("Schlaf", "Std.", 1, true, { LocalPal.current.blue }, explain = "Geschlafene Zeit ohne Wachphasen.",
+        MetricDef("Schlaf", "Std.", 1, true, { LocalPal.current.blue }, explain = "Geschlafene Zeit ohne Wachphasen.", route = "schlaf",
             value = { a, d -> Eff(a.settings, a).sleep(d)?.div(60) }, parts = { a, d ->
                 val e = Eff(a.settings, a); val sl = e.sleep(d); val deep = e.deep(d); val rem = e.rem(d)
                 listOfNotNull(d.bedH?.let { "Eingeschlafen" to Insights.clock(it) }, d.wakeH?.let { "Aufgewacht" to Insights.clock(it) },
