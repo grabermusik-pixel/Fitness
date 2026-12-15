@@ -37,9 +37,10 @@ private fun sign(v: Double, dec: Int = 0) = (if (v >= 0) "+" else "−") + abs(v
 fun StrainCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val t = d.day(today())
-    val s = Insights.strain(t.trimp)
+    val s = Insights.strain(t.trimp) ?: return
     val tg = Insights.strainTarget(t.form)
-    CardBox(modifier, onClick = { nav.go("belastung") }, pad = 16.dp) {
+    val open = LocalOpen.current
+    CardBox(modifier, onClick = { open("Belastung") }, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ring(((s ?: 0.0) / 21).toFloat(), p.blue, 96.dp, 10.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { T(s?.de(1) ?: "–", 24, FontWeight.Bold); Lbl("Belastung") }
@@ -76,6 +77,7 @@ fun StrainScreen(d: AppData, nav: Nav) {
         BackRow("Fitness", nav.back)
         H1("Belastung")
         StrainCard(d, nav)
+        if (d.day(today()).trimp == null) Lbl("Für heute liegt noch kein Tagespuls vor. Er kommt mit dem nächsten Abgleich von der Uhr.")
         CardBox(pad = 14.dp) {
             Lbl("Belastung der letzten 7 Tage (0–21)")
             Spacer(Modifier.height(8.dp))
@@ -132,6 +134,7 @@ fun StrainScreen(d: AppData, nav: Nav) {
 fun StressCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val s = remember(d) { Insights.stress(d) }
+    if (s.stressMin == null && s.resilience == null) return
     CardBox(modifier, onClick = { nav.go("stress") }, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -334,10 +337,9 @@ fun JournalScreen(vm: MainVm, d: AppData, nav: Nav) {
 @Composable
 fun BioAgeCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val p = LocalPal.current
-    val b = remember(d) { Insights.bioAge(d) }
+    val b = remember(d) { Insights.bioAge(d) } ?: return
     CardBox(modifier, onClick = { nav.go("bioalter") }, pad = 16.dp) {
         Lbl("Biologisches Alter")
-        if (b == null) { T(if (d.settings.birthYear == 0) "Geburtsjahr in den Einstellungen eintragen" else "Braucht noch etwas mehr Daten", 15, FontWeight.SemiBold); return@CardBox }
         Row(verticalAlignment = Alignment.Bottom) {
             T(b.age.de(1), 30, FontWeight.Bold, if (b.age <= b.real) p.accentText else p.warn)
             T("  Jahre · ${sign(b.age - b.real, 1)} zu deinem Alter", 13, color = p.muted, modifier = Modifier.padding(bottom = 5.dp))
@@ -381,6 +383,7 @@ fun LabsCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val bp = (0L..30L).firstNotNullOfOrNull { n -> d.day(dateMinus(today(), n)).let { x -> x.bpSys?.let { it to x.bpDia } } }
         ?: d.labs.filter { it.key == "Blutdruck" }.maxByOrNull { it.date }?.let { it.value to it.value2 }
     val latest = d.labs.groupBy { it.key }.mapValues { e -> e.value.maxBy { it.date } }
+    if (bp == null && latest.isEmpty()) return
     val warn = latest.count { (k, l) -> Insights.LABS.firstOrNull { it.key == k }?.let { Insights.labStatus(it, l.value, l.value2) > 0 } == true }
     CardBox(modifier, onClick = { nav.go("labor") }, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {

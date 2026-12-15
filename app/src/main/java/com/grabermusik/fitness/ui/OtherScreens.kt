@@ -222,7 +222,7 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
             listOf("tagesziele" to ("Tagesziele" to "Werte, Ruhetag, Anpassung an Tagesform"), "sportarten" to ("Sportarten" to "Favoriten, eigene Aktivitäten, Auto-Pause"),
                 "hinweise" to ("Benachrichtigungen" to "Monitor und Nachfragen"), "analyse" to ("Analyse" to "Tag, Woche, Monat und Jahr vergleichen"),
                 "quellen" to ("Datenquellen" to "Uhr, Ring, Waage und Vorrang"), "oura" to ("Oura Ring" to "Health Connect und Datenexport"), "darstellung" to ("Darstellung" to "Hell, dunkel, Akzentfarbe"),
-                "export" to ("Sicherung und Export" to "CSV, JSON, auf die NAS")).let { rows ->
+                "labor" to ("Laborwerte" to "Blutdruck und Blutwerte"), "export" to ("Sicherung und Export" to "CSV, JSON, auf die NAS")).let { rows ->
                 rows.forEachIndexed { i, (r, t) -> Row2(t.first, "›", i == rows.size - 1, t.second) { nav.go(r) } }
             }
         }
@@ -289,7 +289,9 @@ fun NotifScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         H1("Hinweise")
         if (Build.VERSION.SDK_INT >= 33) OutlineButton("Benachrichtigungen erlauben") { act.requestPerms(listOf(Manifest.permission.POST_NOTIFICATIONS)) }
         CardBox(pad = 12.dp) {
-            listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung", "Schlafenszeit" to "45 Minuten vor deiner idealen Schlafenszeit").forEach { (k, sub) ->
+            listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung", "Schlafenszeit" to "45 Minuten vor deiner idealen Schlafenszeit",
+                "Bewegungshinweise" to "Tagsüber: Bewegungspause, Schrittziel, Trainingsfenster, Atempause – lernt, was bei dir wirkt",
+                "Wochenrückblick" to "Sonntagabend: deine Woche im Vergleich", "Ziele wachsen mit" to "Montags passen sich Schritte, Minuten und Kalorien an").forEach { (k, sub) ->
                 Toggle(k, sub, d.settings.notif[k] != false) { v -> vm.update { it.copy(settings = it.settings.copy(notif = it.settings.notif + (k to v))) } }
             }
         }

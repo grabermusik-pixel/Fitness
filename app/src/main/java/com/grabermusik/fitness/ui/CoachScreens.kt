@@ -53,6 +53,7 @@ fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
         BackRow("Gesundheit", nav.back)
         H1("Coach")
         Lbl("Die App lernt aus deinen eigenen Tagen, was dir guttut, und sortiert Empfehlungen nach deinem Feedback.")
+        OutlineButton("Wochenrückblick") { nav.go("woche") }
         recs.forEach { RecRow(vm, d, it, nav) }
         if (recs.isEmpty()) Lbl("Gerade gibt es nichts zu empfehlen – alles im grünen Bereich.")
 
@@ -148,6 +149,35 @@ fun ScaleEntry(vals: MutableMap<String, String>) {
                 row.forEach { m -> Field(m.key + if (m.unit.isNotEmpty()) " (${m.unit})" else "", vals[m.key] ?: "", { vals[m.key] = it }, Modifier.weight(1f), androidx.compose.ui.text.input.KeyboardType.Decimal) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+fun WeekScreen(d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    var off by remember { mutableStateOf(0L) }
+    val w = remember(d, off) { Review.week(d, off) }
+    Page {
+        BackRow("Zurück", nav.back)
+        H1("Wochenrückblick")
+        Segmented(listOf("Vorletzte Woche", "Letzte 7 Tage"), if (off == 0L) "Letzte 7 Tage" else "Vorletzte Woche") { off = if (it == "Letzte 7 Tage") 0L else 1L }
+        T(w.headline, 17, FontWeight.SemiBold)
+        if (w.lines.isNotEmpty()) CardBox(pad = 12.dp) {
+            w.lines.forEachIndexed { i, l ->
+                val good = l.delta?.let { if (l.higherBetter) it > 0 else it < 0 }
+                Row2(l.name, l.now + (l.delta?.takeIf { kotlin.math.abs(it) >= 0.05 }?.let { "  (${if (it >= 0) "+" else "−"}${kotlin.math.abs(it).de(1)})" } ?: ""), i == w.lines.size - 1,
+                    rightColor = when (good) { true -> p.accentText; false -> p.warn; null -> p.text })
+            }
+        }
+        w.learned?.let { CardBox(pad = 14.dp) { Lbl("Gelernt"); T(it, 14) } }
+        w.focus?.let { CardBox(pad = 14.dp, border = p.accent, onClick = { nav.go("coach") }) { Lbl("Fokus für die nächste Woche"); T(it, 16, FontWeight.SemiBold) } }
+        if (w.goalChanges.isNotEmpty()) CardBox(pad = 14.dp) { Lbl("Deine Ziele sind mitgewachsen"); w.goalChanges.forEach { Lbl(it) } }
+        val stats = Nudges.NAMES.keys.mapNotNull { k -> val (r, n) = Nudges.rate(d, k); if (n >= 3) Triple(Nudges.NAMES[k]!!, r, n) else null }
+        if (stats.isNotEmpty()) CardBox(pad = 14.dp) {
+            Lbl("Welche Hinweise bei dir wirken")
+            stats.sortedByDescending { it.second }.forEach { (n, r, c) -> Row2(n, "${(r * 100).roundToInt()} % · $c×") }
+            Lbl("Hinweise, auf die du selten reagierst, schickt die App seltener.")
         }
     }
 }

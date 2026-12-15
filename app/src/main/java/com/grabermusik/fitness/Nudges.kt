@@ -1,0 +1,155 @@
+package com.grabermusik.fitness
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+/**
+ * Begleiter über den Tag: stündlich prüfen, ob ein Hinweis hilft.
+ * Lernt pro Hinweisart, ob du danach wirklich in Bewegung kommst, und meldet sich bei wirkungslosen Arten seltener.
+ */
+object Nudges {
+    const val MAX_PER_DAY = 4
+    val NAMES = mapOf(
+        "sitzen" to "Bewegungspause", "tempo" to "Schrittziel in Gefahr", "training" to "Trainingsfenster",
+        "stress" to "Atempause", "geschafft" to "Ziel erreicht", "erholung" to "Erholungstag", "abend" to "Abendrunde",
+    )
+
+    /** Trefferquote einer Hinweisart (Laplace-geglättet). */
+    fun rate(d: AppData, type: String): Pair<Double, Int> {
+        val l = d.nudges.filter { it.type == type && it.hit != null }
+        return (l.count { it.hit == true } + 1.0) / (l.size + 2.0) to l.size
+    }
+
+    suspend fun run(ctx: Context) {
+        val store = Store.get(ctx)
+        val lastHour = HealthRepo(ctx).quick(store) ?: return
+        var d = store.value
+        val now = LocalDateTime.now(); val h = now.hour
+        val t = d.day(today()); val steps = t.steps ?: 0
+        val nowMs = System.currentTimeMillis()
+
+        // 1. Wirkung früherer Hinweise bewerten: mindestens 500 Schritte (bzw. Training) innerhalb von 45–150 Minuten
+        store.update { a -> a.copy(nudges = a.nudges.map { n ->
+            if (n.hit != null || nowMs - n.time < 45 * 60_000) n
+            else if (nowMs - n.time > 150 * 60_000 || LocalDate.now().toString() != java.time.Instant.ofEpochMilli(n.time).atZone(ZoneId.systemDefault()).toLocalDate().toString())
+                n.copy(hit = (a.day(today()).steps ?: 0) - n.steps >= 500)
+            else if ((a.day(today()).steps ?: 0) - n.steps >= 500) n.copy(hit = true) else n
+        }.takeLast(300)) }
+        d = store.value
+
+        weekly(ctx, store)
+        if (d.settings.notif["Bewegungshinweise"] == false) return
+        if (h < 9 || h >= 21) return
+        val todays = d.nudges.filter { java.time.Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now() }
+        fun sentToday(type: String) = todays.any { it.type == type }
+        val recent = todays.maxOfOrNull { it.time }?.let { nowMs - it < 100 * 60_000 } ?: false
+
+        val goal = (d.settings.goals["Schritte"] ?: 10000.0) * (if (d.settings.adaptGoals && (t.form ?: 100) < 70) 0.8 else 1.0)
+        val tg = Insights.strainTarget(t.form)
+        val strain = Insights.strain(t.trimp) ?: 0.0
+        val restDay = LocalDate.now().dayOfWeek.value == d.settings.restDay
+
+        data class C(val type: String, val title: String, val text: String, val route: String, val prio: Double)
+        val c = mutableListOf<C>()
+        if (steps >= goal && !sentToday("geschafft")) c += C("geschafft", "Schrittziel geschafft", "${steps.de()} Schritte – stark! Jeder weitere Schritt ist ein Bonus.", "tagesziele", 2.0)
+        if (h == 9 && (t.form ?: 100) < 60 && !sentToday("erholung")) c += C("erholung", "Heute auf Erholung setzen", "Tagesform ${t.form}. Leichte Bewegung ja, hartes Training lieber morgen.", "form", 1.5)
+        if (lastHour < 250 && h in 10..19 && steps < goal && !recent) c += C("sitzen", "Zeit für eine Bewegungspause", "In der letzten Stunde kaum Schritte. 250 Schritte – einmal um den Block – halten den Kreislauf in Schwung.", "tagesziele", 1.0)
+        val expected = goal * ((h - 7).coerceIn(0, 14) / 14.0)
+        if (h in 14..19 && steps < expected * 0.7 && !sentToday("tempo")) {
+            val miss = (goal - steps).roundToInt()
+            c += C("tempo", "Noch ${miss.de()} Schritte bis zum Ziel", "Ein zügiger Spaziergang von ${(miss / 110).coerceAtLeast(10)} Minuten bringt dich ans Ziel.", "tagesziele", 1.2)
+        }
+        if (h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
+            c += C("training", "Gutes Trainingsfenster", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}.", "training", 1.1)
+        if ((t.stressMin ?: 0.0) > 90 && (t.stressMin ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
+            c += C("stress", "Kurze Atempause?", "Schon ${t.stressMin!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)
+        if (h == 20 && steps < goal * 0.85 && steps > goal * 0.5 && !sentToday("abend")) c += C("abend", "Abendrunde?", "Dir fehlen ${(goal - steps).roundToInt().de()} Schritte. Ein Spaziergang nach dem Essen hilft auch beim Schlafen.", "tagesziele", 0.9)
+
+        // 2. Lernen: Arten, die bei dir selten wirken, kommen seltener (außer Erfolgsmeldungen)
+        val pick = c.filter { it.type == "geschafft" || todays.size < MAX_PER_DAY }.map { x ->
+            val (r, n) = rate(d, x.type)
+            x to if (x.type == "geschafft" || n < 4) x.prio else x.prio * (0.3 + r)
+        }.filter { (x, s) -> x.type == "geschafft" || s >= 0.45 || Math.random() < s }
+            .maxByOrNull { it.second }?.first ?: return
+        Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route)
+        store.update { it.copy(nudges = (it.nudges + NudgeLog(nowMs, pick.type, steps, if (pick.type == "geschafft") true else null)).takeLast(300)) }
+    }
+
+    /** Sonntagabend Wochenrückblick, Montagmorgen wachsen die Ziele mit. */
+    private fun weekly(ctx: Context, store: Store) {
+        val now = LocalDateTime.now(); val wk = LocalDate.now().let { it.year * 100 + it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR) }
+        val d = store.value
+        if (now.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 18 && "woche-$wk" !in d.notified && d.settings.notif["Wochenrückblick"] != false) {
+            val r = Review.week(d, 0)
+            Engine.notify(ctx, 4800, "Dein Wochenrückblick", r.headline, "woche")
+            store.update { it.copy(notified = (it.notified + "woche-$wk").takeLast(50)) }
+        }
+        if (now.dayOfWeek == DayOfWeek.MONDAY && now.hour >= 6 && "ziele-$wk" !in d.notified) {
+            val changes = mutableListOf<String>()
+            val goals = d.settings.goals.toMutableMap()
+            if (d.settings.notif["Ziele wachsen mit"] != false) listOf("Schritte" to 500.0, "Aktive Minuten" to 5.0, "Aktive Kalorien" to 25.0).forEach { (k, step) ->
+                val g = goals[k] ?: DEFAULT_GOALS[k] ?: return@forEach
+                val vals = (1L..7L).map { n -> val x = d.day(dateMinus(today(), n)); when (k) { "Schritte" -> x.steps?.toDouble(); "Aktive Minuten" -> x.activeMin; else -> x.activeKcal } }
+                if (vals.count { it != null } < 5) return@forEach
+                val hit = vals.count { (it ?: 0.0) >= g }
+                val ng = when { hit >= 5 -> g + step; hit <= 1 -> (g - step).coerceAtLeast((DEFAULT_GOALS[k] ?: g) * 0.5); else -> g }
+                if (ng != g) { goals[k] = ng; changes += "$k: ${g.roundToInt().de()} → ${ng.roundToInt().de()} ($hit von 7 Tagen erreicht)" }
+            }
+            store.update { it.copy(settings = it.settings.copy(goals = goals), notified = (it.notified + "ziele-$wk").takeLast(50),
+                goalLog = (it.goalLog + changes.map { c -> "${today()} · $c" }).takeLast(40)) }
+            if (changes.isNotEmpty()) Engine.notify(ctx, 4801, "Deine Ziele wachsen mit", changes.joinToString("\n"), "tagesziele")
+        }
+    }
+}
+
+class NudgeWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result = try { Nudges.run(applicationContext); Result.success() } catch (e: Exception) { Result.success() }
+}
+
+/** Wochenrückblick: diese Woche gegen die Woche davor. */
+object Review {
+    data class Line(val name: String, val now: String, val delta: Double?, val unit: String, val higherBetter: Boolean)
+    data class Week(val headline: String, val lines: List<Line>, val learned: String?, val focus: String?, val goalChanges: List<String>)
+
+    fun week(d: AppData, offsetWeeks: Long): Week {
+        val e = Eff(d.settings, d)
+        fun days(w: Long) = (0L..6L).map { d.day(dateMinus(today(), it + w * 7)) }
+        val a = days(offsetWeeks); val b = days(offsetWeeks + 1)
+        fun avg(l: List<Day>, f: (Day) -> Double?) = l.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
+        val since = System.currentTimeMillis() - 7 * 86_400_000L
+        val lines = listOfNotNull(
+            line("Tagesform", avg(a) { it.form?.toDouble() }, avg(b) { it.form?.toDouble() }, "", true, 0),
+            line("Schlafwert", avg(a) { it.sleepScore?.toDouble() }, avg(b) { it.sleepScore?.toDouble() }, "", true, 0),
+            line("Schlaf", avg(a) { e.sleep(it) }?.div(60), avg(b) { e.sleep(it) }?.div(60), "Std.", true, 1),
+            line("Schritte am Tag", avg(a) { it.steps?.toDouble() }, avg(b) { it.steps?.toDouble() }, "", true, 0),
+            line("Belastung gesamt", a.mapNotNull { Insights.strain(it.trimp) }.takeIf { it.isNotEmpty() }?.sum(), b.mapNotNull { Insights.strain(it.trimp) }.takeIf { it.isNotEmpty() }?.sum(), "", true, 0),
+            line("Trainings", d.workouts.count { it.start >= since }.toDouble().takeIf { it > 0 }, d.workouts.count { it.start in since - 7 * 86_400_000L until since }.toDouble(), "", true, 0),
+            line("Ruhepuls", avg(a) { e.rhr(it) }, avg(b) { e.rhr(it) }, "bpm", false, 0),
+            line("HRV", avg(a) { e.hrv(it) }, avg(b) { e.hrv(it) }, "ms", true, 0),
+            line("Gewicht", avg(a) { e.weight(it) }, avg(b) { e.weight(it) }, "kg", false, 1),
+        )
+        val better = lines.count { it.delta != null && (if (it.higherBetter) it.delta > 0 else it.delta < 0) }
+        val worse = lines.count { it.delta != null && (if (it.higherBetter) it.delta < 0 else it.delta > 0) }
+        val headline = when {
+            lines.isEmpty() -> "Noch zu wenige Daten für einen Rückblick."
+            better > worse + 1 -> "Starke Woche: $better Werte haben sich verbessert."
+            worse > better + 1 -> "Eine fordernde Woche – $worse Werte sind gesunken. Zeit für Erholung."
+            else -> "Eine ausgeglichene Woche."
+        }
+        val m = Coach.train(d)
+        val learned = m?.effects?.firstOrNull()?.let { "${it.name} beeinflusst deine Tagesform am stärksten (${if (it.impact >= 0) "+" else "−"}${kotlin.math.abs(it.impact).roundToInt()} Punkte)." }
+        val focus = Coach.recommendations(d).firstOrNull()?.title
+        return Week(headline, lines, learned, focus, d.goalLog.takeLast(6))
+    }
+
+    private fun line(n: String, a: Double?, b: Double?, unit: String, hb: Boolean, dec: Int): Line? {
+        a ?: return null
+        return Line(n, a.de(dec) + if (unit.isNotEmpty()) " $unit" else "", b?.let { a - it }, unit, hb)
+    }
+}

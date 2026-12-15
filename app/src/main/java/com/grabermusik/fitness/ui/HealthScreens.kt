@@ -94,32 +94,42 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
 
 @Composable
 fun FormHero(d: AppData, nav: Nav) {
-    val p = LocalPal.current; val t = d.day(today())
-    CardBox(onClick = { nav.go("form") }, pad = 18.dp) {
+    val p = LocalPal.current; val t = d.day(today()); val open = LocalOpen.current
+    if (t.form == null && t.sleepScore == null && t.energy == null) {
+        if (d.days.values.none { it.form != null }) CardBox(onClick = { nav.go("quellen") }, pad = 16.dp) {
+            T("Noch keine Nachtwerte", 15, FontWeight.SemiBold)
+            Lbl("Trag Ring oder Uhr über Nacht und erlaube in den Einstellungen unter Datenquellen den Zugriff. Nach ein paar Tagen kennt die App deine Basis.")
+        }
+        return
+    }
+    CardBox(pad = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Ring(((t.form ?: 0) / 100f), if ((t.form ?: 100) >= 70) p.accent else p.warn, 124.dp, 12.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { T(t.form?.toString() ?: "–", 34, FontWeight.Bold); Lbl("Tagesform") }
+            if (t.form != null) Box(Modifier.clickable { open("Tagesform") }) {
+                Ring(t.form / 100f, if (t.form >= 70) p.accent else p.warn, 124.dp, 12.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { T(t.form.toString(), 34, FontWeight.Bold); Lbl("Tagesform") }
+                }
             }
             Spacer(Modifier.width(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                T(verdict(t.form), 15, FontWeight.SemiBold)
-                Column { Lbl("Schlafwert"); T(t.sleepScore?.toString() ?: "–", 18, FontWeight.SemiBold, p.blue) }
-                Column { Lbl("Energie"); T(t.energy?.let { "$it %" } ?: "–", 18, FontWeight.SemiBold, p.warn) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (t.form != null) T(verdict(t.form), 15, FontWeight.SemiBold, modifier = Modifier.clickable { nav.go("form") })
+                t.sleepScore?.let { Column(Modifier.fillMaxWidth().clickable { open("Schlafwert") }) { Lbl("Schlafwert"); T(it.toString(), 18, FontWeight.SemiBold, p.blue) } }
+                t.energy?.let { Column(Modifier.fillMaxWidth().clickable { open("Energie") }) { Lbl("Energie"); T("$it %", 18, FontWeight.SemiBold, p.warn) } }
             }
         }
-        if (t.form == null) { Spacer(Modifier.height(10.dp)); Lbl("Trag Ring oder Uhr über Nacht und erlaube unter „Quellen“ den Zugriff. Nach ein paar Tagen kennt die App deine Basis.") }
     }
 }
 
 @Composable
 fun VitalStrip(d: AppData) {
-    val t = d.day(today()); val e = Eff(d.settings, d)
-    CardBox(pad = 14.dp) {
+    val t = d.day(today()); val e = Eff(d.settings, d); val open = LocalOpen.current
+    val tiles = listOf(Triple("Ruhepuls", e.rhr(t)?.roundToInt()?.toString(), "bpm"), Triple("HRV", e.hrv(t)?.roundToInt()?.toString(), "ms"),
+        Triple("Schlaf", e.sleep(t)?.let { hm(it) }, "Std."), Triple("Atmung", e.resp(t)?.de(1), "pro min"),
+        Triple("Temperatur", t.tempDev?.let { (if (it >= 0) "+" else "−") + kotlin.math.abs(it).de(1) }, "°C")).filter { it.second != null }.take(4)
+    if (tiles.isEmpty()) return
+    CardBox(pad = 8.dp) {
         Row {
-            listOf(Triple("Ruhepuls", e.rhr(t)?.roundToInt()?.toString(), "bpm"), Triple("HRV", e.hrv(t)?.roundToInt()?.toString(), "ms"),
-                Triple("Schlaf", e.sleep(t)?.let { hm(it) }, "Std."), Triple("Atmung", e.resp(t)?.de(1), "pro min"),
-                Triple("Temperatur", t.tempDev?.let { (if (it >= 0) "+" else "−") + kotlin.math.abs(it).de(1) }, "°C")).filter { it.second != null }.take(4).forEach { (l, v, u) ->
-                Column(Modifier.weight(1f)) { Lbl(l); T(v ?: "–", 20, FontWeight.Bold); Lbl(u) }
+            tiles.forEach { (l, v, u) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { open(l) }.padding(6.dp)) { Lbl(l); T(v ?: "", 20, FontWeight.Bold); Lbl(u) }
             }
         }
     }
@@ -130,6 +140,7 @@ fun MonitorBanner(d: AppData, nav: Nav) {
     val p = LocalPal.current
     val q = Scores.pendingQuestion(d)
     val m = Scores.monitor(d, today())
+    if (q == null && m.signals.isEmpty()) return
     val (color, text) = when {
         q != null -> p.warn to "${Engine.tagName(q)} war ungewöhnlich. Was war los?"
         m.level == 2 -> p.warn to "Deutliche Anzeichen von Belastung"
@@ -143,15 +154,21 @@ fun MonitorBanner(d: AppData, nav: Nav) {
 
 @Composable
 fun GoalsCard(d: AppData, nav: Nav) {
-    val p = LocalPal.current; val g = goalVals(d, today())
+    val p = LocalPal.current; val open = LocalOpen.current
+    val g = goalVals(d, today()).filter { it.have > 0 }
+    if (g.isEmpty()) return
     val steps = g.firstOrNull { it.name == "Schritte" }
-    CardBox(onClick = { nav.go("tagesziele") }) {
-        Row { Lbl("Tagesziele", modifier = Modifier.weight(1f)); Lbl("${g.count { it.frac >= 1 }} von ${g.size} erreicht", p.accentText) }
-        if (steps != null) {
-            Spacer(Modifier.height(6.dp)); Big((steps.have.roundToInt()).de(), "von ${steps.goal.roundToInt().de()} Schritten")
+    CardBox(pad = 14.dp) {
+        Row(Modifier.clickable { nav.go("tagesziele") }) { Lbl("Tagesziele", modifier = Modifier.weight(1f)); Lbl("${g.count { it.frac >= 1 }} von ${goalVals(d, today()).size} erreicht ›", p.accentText) }
+        if (steps != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open("Schritte") }.padding(vertical = 6.dp)) {
+            Big((steps.have.roundToInt()).de(), "von ${steps.goal.roundToInt().de()} Schritten")
             Spacer(Modifier.height(8.dp)); Bar(steps.frac.toFloat())
         }
-        Spacer(Modifier.height(8.dp)); Lbl(g.filter { it.name != "Schritte" }.take(3).joinToString(" · ") { it.text })
+        g.filter { it.name != "Schritte" }.forEach { gv ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).clickable { open(gv.name) }, verticalAlignment = Alignment.CenterVertically) {
+                Lbl(gv.name, modifier = Modifier.width(120.dp)); Bar(gv.frac.toFloat(), if (gv.frac >= 1) p.accent else p.blue, 5.dp, Modifier.weight(1f)); Spacer(Modifier.width(10.dp)); Lbl(gv.text.substringBefore(" /"))
+            }
+        }
     }
 }
 
@@ -161,6 +178,7 @@ fun WeightCard(d: AppData, nav: Nav) {
     val series = (29L downTo 0L).mapNotNull { e.weight(d.day(dateMinus(today(), it))) }
     val now = series.lastOrNull()
     val week = (7L..13L).firstNotNullOfOrNull { e.weight(d.day(dateMinus(today(), it))) }
+    if (now == null) return
     CardBox(onClick = { nav.go("koerper") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -177,6 +195,7 @@ fun WeightCard(d: AppData, nav: Nav) {
 fun WeekFormCard(d: AppData, nav: Nav) {
     val p = LocalPal.current
     val days = (6L downTo 0L).map { dateMinus(today(), it) }
+    if (days.none { d.days[it]?.form != null }) return
     CardBox(onClick = { nav.go("analyse") }) {
         Lbl("Tagesform · letzte 7 Tage")
         Spacer(Modifier.height(10.dp))
@@ -298,10 +317,11 @@ fun BodyScreen(d: AppData, nav: Nav) {
             if (pts.size >= 2) Spark(pts, p.blue, Modifier.fillMaxWidth().height(120.dp)) else Lbl("Noch zu wenige Messungen für einen Verlauf.")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("Körperfett"); T(fat?.let { "${it.de(1)} %" } ?: "–", 20, FontWeight.SemiBold) }
-            CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("BMI"); T(if (now != null && h > 0) (now / (h / 100.0 * h / 100.0)).de(1) else "–", 20, FontWeight.SemiBold) }
+            fat?.let { CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("Körperfett"); T("${it.de(1)} %", 20, FontWeight.SemiBold) } }
+            if (now != null && h > 0) CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("BMI"); T((now / (h / 100.0 * h / 100.0)).de(1), 20, FontWeight.SemiBold) }
         }
         BigButton("Messung der Waage eintragen") { nav.go("nachtragen:Messwert") }
+        OutlineButton("Laborwerte und Blutdruck") { nav.go("labor") }
         Coach.weightTrend(d)?.let { tr -> CardBox(pad = 14.dp) { Lbl("Trend · 6 Wochen"); T("${if (tr.perWeek >= 0) "+" else "−"}${abs(tr.perWeek).de(2)} kg pro Woche", 17, FontWeight.Bold); Lbl(tr.text) } }
         BodyCompCard(d)
         CardBox(pad = 12.dp) {

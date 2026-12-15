@@ -75,7 +75,7 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
             CircleBtn(Icons.Filled.Add, true, "Training nachtragen") { nav.go("nachtragen:Training") }
         }
         StrainCard(d, nav, Modifier.rise(0))
-        CardBox(Modifier.rise(0)) {
+        if (week.isNotEmpty()) CardBox(Modifier.rise(0)) {
             Lbl("Letzte 7 Tage")
             Spacer(Modifier.height(8.dp))
             Row {
@@ -97,7 +97,7 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
             Spacer(Modifier.height(6.dp))
             Row { (0..4).forEach { i -> Lbl("Z${i + 1} · ${(zones[i] ?: 0.0).roundToInt()}", modifier = Modifier.weight(1f)) } }
         }
-        CardBox(Modifier.rise(2), onClick = { nav.go("form") }, pad = 14.dp) {
+        if (form != null) CardBox(Modifier.rise(2), onClick = { nav.go("form") }, pad = 14.dp) {
             Lbl("Empfehlung aus deiner Tagesform")
             T(when { form == null -> "Noch keine Tagesform. Locker trainieren geht immer."; form >= 85 -> "Tagesform $form: Heute ist ein intensives Training drin."; form >= 70 -> "Tagesform $form: Normales Training passt."; else -> "Tagesform $form: Heute lieber locker oder Ruhe." }, 14, FontWeight.SemiBold)
         }

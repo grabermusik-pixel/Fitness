@@ -150,7 +150,12 @@ data class AppData(
     val journal: Map<String, List<String>> = emptyMap(),  // Tagebuch: Datum → Gewohnheiten des Tages
     val labs: List<Lab> = emptyList(),
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
+    val nudges: List<NudgeLog> = emptyList(),          // gesendete Hinweise und ob sie gewirkt haben
+    val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
 )
+
+@Serializable
+data class NudgeLog(val time: Long, val type: String, val steps: Long, val hit: Boolean? = null)
 
 @Serializable
 data class Lab(val date: String, val key: String, val value: Double, val value2: Double? = null)

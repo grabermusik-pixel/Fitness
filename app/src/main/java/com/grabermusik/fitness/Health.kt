@@ -76,6 +76,22 @@ class HealthRepo(private val ctx: Context) {
         f()
     } catch (e: SecurityException) { null } catch (e: Exception) { errors += "$what: ${e.message}"; null }
 
+    /** Schnell: Schritte, Kalorien, Etagen und aktive Minuten von heute und die Schritte der letzten Stunde. */
+    suspend fun quick(store: Store): Long? {
+        if (!available) return null
+        val zone = ZoneId.systemDefault(); val s = store.value.settings
+        val start = LocalDate.now().atStartOfDay(zone).toInstant(); val now = Instant.now()
+        val r = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL, DistanceRecord.DISTANCE_TOTAL, ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+            TimeRangeFilter.between(start, now), origin(s, "Schritte"))) } catch (e: Exception) { return null }
+        val last = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(now.minus(Duration.ofMinutes(60)), now), origin(s, "Schritte")))[StepsRecord.COUNT_TOTAL] ?: 0L } catch (e: Exception) { 0L }
+        val k = LocalDate.now().toString()
+        store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(
+            steps = r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
+            floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
+            activeMin = r[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble() ?: day.activeMin))) }
+        return last
+    }
+
     /** Liest die letzten [daysBack] Tage und schreibt sie in den Speicher. Gibt Fehlermeldungen zurück. */
     suspend fun sync(store: Store, daysBack: Int = 30): List<String> {
         val errors = mutableListOf<String>()

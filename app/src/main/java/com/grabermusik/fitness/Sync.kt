@@ -76,18 +76,21 @@ object Engine {
         else -> LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
     }
 
-    fun notify(ctx: Context, id: Int, title: String, text: String) {
+    fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor") {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("hinweise", "Hinweise", NotificationManager.IMPORTANCE_DEFAULT))
-        val pi = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).putExtra("route", "monitor"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text).setContentIntent(pi).setAutoCancel(true).build()
+        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).putExtra("route", route), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build()
         nm.notify(id, n)
     }
 
     fun schedule(ctx: Context) {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).build())
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("hinweise", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<NudgeWorker>(1, TimeUnit.HOURS).build())
     }
 }
 

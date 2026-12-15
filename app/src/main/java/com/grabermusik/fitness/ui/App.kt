@@ -75,10 +75,13 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     val route = stack.lastOrNull() ?: tab
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val content: @Composable (Modifier) -> Unit = { m ->
-        AnimatedContent(route, m, transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 14 }) togetherWith fadeOut(tween(140)) }, label = "nav") { r ->
-            Box(Modifier.fillMaxSize()) { Route(r, vm, d, act, nav) }
+        CompositionLocalProvider(LocalOpen provides { k: String -> vm.detail = k }) {
+            AnimatedContent(route, m, transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 14 }) togetherWith fadeOut(tween(140)) }, label = "nav") { r ->
+                Box(Modifier.fillMaxSize()) { Route(r, vm, d, act, nav) }
+            }
         }
     }
+    vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(p.nav).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,6 +147,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "bioalter" -> BioAgeScreen(d, nav)
         "labor" -> LabsScreen(vm, d, nav)
         "coach" -> CoachScreen(vm, d, nav)
+        "woche" -> WeekScreen(d, nav)
         else -> HealthTab(vm, d, nav)
     }
 }

@@ -29,6 +29,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
     var granted by mutableStateOf<Set<String>>(emptySet())
     var route by mutableStateOf<String?>(null)
+    var detail by mutableStateOf<String?>(null)
 
     fun sync() {
         if (syncing) return
