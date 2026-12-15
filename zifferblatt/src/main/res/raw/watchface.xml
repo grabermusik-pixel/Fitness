@@ -10,20 +10,100 @@
       <ColorOption id="3" displayName="c_pink" colors="#FFFF6FA5" />
       <ColorOption id="4" displayName="c_violett" colors="#FFB08CFF" />
       <ColorOption id="5" displayName="c_weiss" colors="#FFFFFFFF" />
+      <ColorOption id="6" displayName="c_rot" colors="#FFFF6B5E" />
+      <ColorOption id="7" displayName="c_tuerkis" colors="#FF4DD8E6" />
+      <ColorOption id="8" displayName="c_gelb" colors="#FFFFE066" />
+      <ColorOption id="9" displayName="c_limette" colors="#FFB6F23C" />
     </ColorConfiguration>
+    <ColorConfiguration id="hintergrund" displayName="hintergrund" defaultValue="0">
+      <ColorOption id="0" displayName="b_schwarz" colors="#FF000000" />
+      <ColorOption id="1" displayName="b_nacht" colors="#FF0B1A33" />
+      <ColorOption id="2" displayName="b_wald" colors="#FF0C2A1E" />
+      <ColorOption id="3" displayName="b_wein" colors="#FF331018" />
+      <ColorOption id="4" displayName="b_aubergine" colors="#FF24123A" />
+      <ColorOption id="5" displayName="b_anthrazit" colors="#FF202327" />
+      <ColorOption id="6" displayName="b_ozean" colors="#FF06303A" />
+      <ColorOption id="7" displayName="b_kaffee" colors="#FF2E1D10" />
+    </ColorConfiguration>
+    <ListConfiguration id="schrift" displayName="schrift" defaultValue="0">
+      <ListOption id="0" displayName="f_outfit" />
+      <ListOption id="1" displayName="f_rajdhani" />
+      <ListOption id="2" displayName="f_bebas" />
+      <ListOption id="3" displayName="f_orbitron" />
+      <ListOption id="4" displayName="f_playfair" />
+      <ListOption id="5" displayName="f_system" />
+    </ListConfiguration>
   </UserConfigurations>
   <Scene backgroundColor="#FF000000">
+    <PartDraw x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Rectangle x="0" y="0" width="450" height="450"><Fill color="[CONFIGURATION.hintergrund.0]" /></Rectangle>
+    </PartDraw>
     <PartText x="125" y="100" width="200" height="24">
       <Text align="CENTER"><Font family="outfit_medium" size="18" color="#FF9A9A9A"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font></Text>
     </PartText>
-    <DigitalClock x="45" y="120" width="360" height="110">
-      <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
-        <Font family="outfit_semibold" size="100" color="#FFFFFFFF" />
-      </TimeText>
-      <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
-        <Font family="outfit_light" size="100" color="[CONFIGURATION.akzent.0]" />
-      </TimeText>
-    </DigitalClock>
+    <ListConfiguration id="schrift">
+      <ListOption id="0">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="outfit_semibold" size="100" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="outfit_light" size="100" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="1">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="rajdhani_semibold" size="112" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="rajdhani_light" size="112" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="2">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="bebas" size="112" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="bebas" size="112" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="3">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="orbitron_bold" size="74" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="orbitron_regular" size="74" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="4">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="playfair_bold" size="94" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="playfair_regular" size="94" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="5">
+        <DigitalClock x="45" y="120" width="360" height="110">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="175" height="110" alpha="255">
+            <Font family="SYNC_TO_DEVICE" size="98" weight="BOLD" color="#FFFFFFFF" />
+          </TimeText>
+          <TimeText format="mm" align="START" x="185" y="0" width="175" height="110" alpha="255">
+            <Font family="SYNC_TO_DEVICE" size="98" color="[CONFIGURATION.akzent.0]" />
+          </TimeText>
+        </DigitalClock>
+      </ListOption>
+    </ListConfiguration>
 
     <ComplicationSlot slotId="0" displayName="s_form" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="0" y="0" width="225" height="225" isCustomizable="TRUE">
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
@@ -35,15 +115,15 @@
               <Expression name="mittel"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.5]]></Expression>
             </Expressions>
             <Compare expression="gut"><PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Transform target="endAngle" value="278 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="#FF5FD4A0" thickness="12" cap="ROUND" /></Arc>
           </PartDraw></Compare>
             <Compare expression="mittel"><PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Transform target="endAngle" value="278 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="#FFF2B544" thickness="12" cap="ROUND" /></Arc>
           </PartDraw></Compare>
             <Default><PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Transform target="endAngle" value="278 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="#FFEF6B5E" thickness="12" cap="ROUND" /></Arc>
           </PartDraw></Default>
           </Condition>
@@ -52,7 +132,7 @@
       </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="225" width="426" height="426" startAngle="278" endAngle="352"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
           <PartText x="63" y="78" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="58" y="116" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
@@ -64,7 +144,7 @@
       <BoundingArc centerX="0" centerY="225" width="426" height="426" thickness="46" startAngle="8" endAngle="82" />
       <Complication type="RANGED_VALUE">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="0" centerY="225" width="426" height="426" startAngle="8" endAngle="82"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="0" centerY="225" width="426" height="426" startAngle="8" endAngle="82"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="0" centerY="225" width="426" height="426" startAngle="8" endAngle="82"><Transform target="endAngle" value="8 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
           <PartText x="72" y="78" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
@@ -72,7 +152,7 @@
       </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="0" centerY="225" width="426" height="426" startAngle="8" endAngle="82"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="0" centerY="225" width="426" height="426" startAngle="8" endAngle="82"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
           <PartText x="72" y="78" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="67" y="116" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
@@ -84,18 +164,18 @@
       <BoundingArc centerX="0" centerY="0" width="426" height="426" thickness="46" startAngle="98" endAngle="172" />
       <Complication type="RANGED_VALUE">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="0" centerY="0" width="426" height="426" startAngle="98" endAngle="172"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="0" centerY="0" width="426" height="426" startAngle="98" endAngle="172"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="0" centerY="0" width="426" height="426" startAngle="98" endAngle="172"><Transform target="endAngle" value="98 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
-          <PartText x="72" y="83" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="67" y="121" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="82" y="81" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="77" y="119" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="0" centerY="0" width="426" height="426" startAngle="98" endAngle="172"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="0" centerY="0" width="426" height="426" startAngle="98" endAngle="172"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
-          <PartText x="72" y="83" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="67" y="121" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="82" y="81" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="77" y="119" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
     </ComplicationSlot>
 
@@ -104,18 +184,18 @@
       <BoundingArc centerX="225" centerY="0" width="426" height="426" thickness="46" startAngle="188" endAngle="262" />
       <Complication type="RANGED_VALUE">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="0" width="426" height="426" startAngle="188" endAngle="262"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="0" width="426" height="426" startAngle="188" endAngle="262"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
             <Arc centerX="225" centerY="0" width="426" height="426" startAngle="188" endAngle="262"><Transform target="endAngle" value="188 + clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 74" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
-          <PartText x="63" y="83" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="58" y="121" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="53" y="81" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="48" y="119" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="225" height="225">
-            <Arc centerX="225" centerY="0" width="426" height="426" startAngle="188" endAngle="262"><Stroke color="#FF262626" thickness="12" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="0" width="426" height="426" startAngle="188" endAngle="262"><Stroke color="#30FFFFFF" thickness="12" cap="ROUND" /></Arc>
           </PartDraw>
-          <PartText x="63" y="83" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
-          <PartText x="58" y="121" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="53" y="81" width="90" height="38"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="31" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="48" y="119" width="100" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9A9A9A"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
     </ComplicationSlot>
     <ComplicationSlot slotId="4" displayName="s_jetzt" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" x="170" y="40" width="110" height="58" isCustomizable="TRUE">
@@ -142,7 +222,19 @@
           <PartText x="10" y="26" width="310" height="40"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFDCDCDC"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
       </Complication>
     </ComplicationSlot>
-    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="SHORT_TEXT EMPTY" x="198" y="322" width="54" height="54" isCustomizable="TRUE">
+    <ComplicationSlot slotId="7" displayName="s_wert" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" x="152" y="322" width="76" height="54" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.SleepComplication" primaryProviderType="SHORT_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="76" height="54" cornerRadius="20" />
+      <Complication type="SHORT_TEXT">
+          <PartText x="0" y="2" width="76" height="18"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFB4B4B4"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="19" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="25" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="RANGED_VALUE">
+          <PartText x="0" y="2" width="76" height="18"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFB4B4B4"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="19" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="25" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="SHORT_TEXT EMPTY" x="236" y="322" width="54" height="54" isCustomizable="TRUE">
       <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.AskComplication" primaryProviderType="SHORT_TEXT" />
       <BoundingOval x="0" y="0" width="54" height="54" />
       <Complication type="SHORT_TEXT">

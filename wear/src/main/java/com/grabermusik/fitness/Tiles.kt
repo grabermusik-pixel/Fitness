@@ -78,6 +78,9 @@ abstract class BaseComplication : SuspendingComplicationDataSourceService() {
     abstract val max: Float
     abstract fun value(s: WatchState): Float?
     open fun text(v: Float) = v.roundToInt().toString()
+    /** Obergrenze, falls sie vom Tagesziel abhängt */
+    open fun range(s: WatchState): Float = max
+    private var top = 0f
 
     private fun tap() = PendingIntent.getActivity(this, 0, Intent(this, WearActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     private fun build(type: ComplicationType, v: Float?): ComplicationData? {
@@ -85,14 +88,14 @@ abstract class BaseComplication : SuspendingComplicationDataSourceService() {
         val ttl = PlainComplicationText.Builder(title).build()
         val desc = PlainComplicationText.Builder("$title ${v?.let { text(it) } ?: "–"}").build()
         return when (type) {
-            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((v ?: 0f).coerceIn(0f, max), 0f, max, desc).setText(txt).setTitle(ttl).setTapAction(tap()).build()
+            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((v ?: 0f).coerceIn(0f, top.takeIf { it > 0f } ?: max), 0f, top.takeIf { it > 0f } ?: max, desc).setText(txt).setTitle(ttl).setTapAction(tap()).build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(txt, desc).setTitle(ttl).setTapAction(tap()).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(PlainComplicationText.Builder("$title ${v?.let { text(it) } ?: "–"}").build(), desc).setTapAction(tap()).build()
             else -> null
         }
     }
     override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, max * 0.8f)
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? = build(request.complicationType, value(Link.load(this)))
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? { val s = Link.load(this); top = range(s); return build(request.complicationType, value(s)) }
 }
 
 class FormComplication : BaseComplication() { override val title = "Form"; override val max = 100f; override fun value(s: WatchState) = s.form?.toFloat() }
@@ -216,3 +219,19 @@ class PlanTile : BaseTile() {
             next.drop(1).take(2).map { it.take(26) to Typography.TYPOGRAPHY_CAPTION2 })
     }
 }
+
+// Weitere Werte, die auf dem Zifferblatt in jedes Feld gelegt werden können
+class SleepComplication : BaseComplication() { override val title = "Schlaf"; override val max = 100f; override fun value(s: WatchState) = s.sleepScore?.toFloat() }
+class SleepTimeComplication : BaseComplication() {
+    override val title = "Schlafzeit"; override val max = 480f
+    override fun range(s: WatchState) = s.sleepGoal.toFloat()
+    override fun value(s: WatchState) = s.sleepMin.toFloat().takeIf { it > 0 }
+    override fun text(v: Float) = "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}"
+}
+class StressComplication : BaseComplication() { override val title = "Stress"; override val max = 180f; override fun value(s: WatchState) = s.stressMin?.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
+class RestHrComplication : BaseComplication() { override val title = "Ruhepuls"; override val max = 100f; override fun value(s: WatchState) = s.restingHr?.toFloat() }
+class HrvComplication : BaseComplication() { override val title = "HRV"; override val max = 150f; override fun value(s: WatchState) = s.hrv?.toFloat() }
+class KcalComplication : BaseComplication() { override val title = "Kalorien"; override val max = 650f; override fun range(s: WatchState) = s.kcalGoal.toFloat(); override fun value(s: WatchState) = s.kcal.toFloat() }
+class ActiveComplication : BaseComplication() { override val title = "Aktiv"; override val max = 30f; override fun range(s: WatchState) = s.activeGoal.toFloat(); override fun value(s: WatchState) = s.activeMin.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
+class DistComplication : BaseComplication() { override val title = "Kilometer"; override val max = 7f; override fun range(s: WatchState) = s.distGoal.toFloat(); override fun value(s: WatchState) = s.distKm.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
+class WeightComplication : BaseComplication() { override val title = "Gewicht"; override val max = 150f; override fun value(s: WatchState) = s.weight?.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }

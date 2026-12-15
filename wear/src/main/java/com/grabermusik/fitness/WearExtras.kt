@@ -35,7 +35,7 @@ object Surfaces {
         try { TileService.getUpdater(c).requestUpdate(FormTile::class.java) } catch (_: Exception) { }
         try { TileService.getUpdater(c).requestUpdate(GoalsTile::class.java) } catch (_: Exception) { }
         listOf(CoachTile::class.java, EnergyTile::class.java, PlanTile::class.java).forEach { try { TileService.getUpdater(c).requestUpdate(it) } catch (_: Exception) { } }
-        listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java, CoachComplication::class.java, NowComplication::class.java).forEach {
+        listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java, CoachComplication::class.java, NowComplication::class.java, SleepComplication::class.java, SleepTimeComplication::class.java, StressComplication::class.java, RestHrComplication::class.java, HrvComplication::class.java, KcalComplication::class.java, ActiveComplication::class.java, DistComplication::class.java, WeightComplication::class.java).forEach {
             try { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, it)).requestUpdateAll() } catch (_: Exception) { }
         }
     }

@@ -16,4 +16,25 @@
     <string name="s_ul">Unten links</string>
     <string name="s_ur">Unten rechts</string>
     <string name="s_taste">Taste unten</string>
+    <string name="hintergrund">Hintergrund</string>
+    <string name="schrift">Schrift der Uhrzeit</string>
+    <string name="s_wert">Wert unten</string>
+    <string name="c_rot">Rot</string>
+    <string name="c_tuerkis">Türkis</string>
+    <string name="c_gelb">Gelb</string>
+    <string name="c_limette">Limette</string>
+    <string name="b_schwarz">Schwarz</string>
+    <string name="b_nacht">Nachtblau</string>
+    <string name="b_wald">Waldgrün</string>
+    <string name="b_wein">Weinrot</string>
+    <string name="b_aubergine">Aubergine</string>
+    <string name="b_anthrazit">Anthrazit</string>
+    <string name="b_ozean">Ozean</string>
+    <string name="b_kaffee">Kaffee</string>
+    <string name="f_outfit">Outfit – modern</string>
+    <string name="f_rajdhani">Rajdhani – technisch</string>
+    <string name="f_bebas">Bebas – schmal und kräftig</string>
+    <string name="f_orbitron">Orbitron – futuristisch</string>
+    <string name="f_playfair">Playfair – klassisch</string>
+    <string name="f_system">Standard der Uhr</string>
 </resources>
