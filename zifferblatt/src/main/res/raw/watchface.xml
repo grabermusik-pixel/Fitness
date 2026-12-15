@@ -234,9 +234,13 @@
           <PartText x="0" y="19" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="25" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
       </Complication>
     </ComplicationSlot>
-    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="SHORT_TEXT EMPTY" x="236" y="322" width="54" height="54" isCustomizable="TRUE">
-      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.AskComplication" primaryProviderType="SHORT_TEXT" />
+    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="MONOCHROMATIC_IMAGE SHORT_TEXT EMPTY" x="236" y="322" width="54" height="54" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.AskComplication" primaryProviderType="MONOCHROMATIC_IMAGE" />
       <BoundingOval x="0" y="0" width="54" height="54" />
+      <Complication type="MONOCHROMATIC_IMAGE">
+          <PartDraw x="0" y="0" width="54" height="54"><Ellipse x="0" y="0" width="54" height="54"><Fill color="[CONFIGURATION.akzent.0]" /></Ellipse></PartDraw>
+          <PartImage x="11" y="11" width="32" height="32" tintColor="#FF000000"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+      </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="54" height="54"><Ellipse x="0" y="0" width="54" height="54"><Fill color="[CONFIGURATION.akzent.0]" /></Ellipse></PartDraw>
           <PartText x="2" y="10" width="50" height="34"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FF000000"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>

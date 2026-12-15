@@ -179,7 +179,11 @@ class AskComplication : SuspendingComplicationDataSourceService() {
     private fun build(type: ComplicationType): ComplicationData? {
         val tap = PendingIntent.getActivity(this, 7, Intent(this, WearActivity::class.java).putExtra("summary", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val desc = PlainComplicationText.Builder("Coach fragen: Zusammenfassung des Tages").build()
-        return if (type == ComplicationType.SHORT_TEXT) ShortTextComplicationData.Builder(PlainComplicationText.Builder("?").build(), desc).setTitle(PlainComplicationText.Builder("Coach").build()).setTapAction(tap).build() else null
+        return when (type) {
+            ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(MonochromaticImage.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_coach)).build(), desc).setTapAction(tap).build()
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(PlainComplicationText.Builder("Coach").build(), desc).setMonochromaticImage(MonochromaticImage.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_coach)).build()).setTapAction(tap).build()
+            else -> null
+        }
     }
     override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type)
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? = build(request.complicationType)

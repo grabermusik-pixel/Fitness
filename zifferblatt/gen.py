@@ -124,9 +124,13 @@ xml=f'''<?xml version="1.0" encoding="utf-8"?>
           {txt(0,19,76,32,25,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")}
       </Complication>
     </ComplicationSlot>
-    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="SHORT_TEXT EMPTY" x="236" y="322" width="54" height="54" isCustomizable="TRUE">
-      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="{P}AskComplication" primaryProviderType="SHORT_TEXT" />
+    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="MONOCHROMATIC_IMAGE SHORT_TEXT EMPTY" x="236" y="322" width="54" height="54" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="{P}AskComplication" primaryProviderType="MONOCHROMATIC_IMAGE" />
       <BoundingOval x="0" y="0" width="54" height="54" />
+      <Complication type="MONOCHROMATIC_IMAGE">
+          <PartDraw x="0" y="0" width="54" height="54"><Ellipse x="0" y="0" width="54" height="54"><Fill color="{ACC}" /></Ellipse></PartDraw>
+          <PartImage x="11" y="11" width="32" height="32" tintColor="#FF000000"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+      </Complication>
       <Complication type="SHORT_TEXT">
           <PartDraw x="0" y="0" width="54" height="54"><Ellipse x="0" y="0" width="54" height="54"><Fill color="{ACC}" /></Ellipse></PartDraw>
           {txt(2,10,50,34,26,"#FF000000","[COMPLICATION.TEXT]","outfit_semibold")}
@@ -155,6 +159,6 @@ d.text((225*K,112*K),'Di 15. Dez',font=f('medium',18),fill='#9A9A9A',anchor='mm'
 d.text((220*K,175*K),'10',font=f('semibold',100),fill='white',anchor='rm'); d.text((230*K,175*K),'08',font=f('light',100),fill=A,anchor='lm')
 d.text((225*K,247*K),'Guter Tag fürs Training',font=f('semibold',20),fill=A,anchor='mm'); d.text((225*K,272*K),'Tagesform 84.',font=f('medium',17),fill='#DCDCDC',anchor='mm'); d.text((225*K,293*K),'Belastungsziel 10–14.',font=f('medium',17),fill='#DCDCDC',anchor='mm')
 d.text((190*K,332*K),'Schlaf',font=f('medium',13),fill='#B4B4B4',anchor='mm'); d.text((190*K,356*K),'81',font=f('semibold',25),fill='white',anchor='mm')
-d.ellipse([236*K,322*K,290*K,376*K],fill=A); d.text((263*K,349*K),'?',font=f('semibold',26),fill='black',anchor='mm')
+d.ellipse([236*K,322*K,290*K,376*K],fill=A); c=(263*K,349*K); r=15*K; q=2.2*K; d.polygon([(c[0],c[1]-r),(c[0]+q,c[1]-q),(c[0]+r,c[1]),(c[0]+q,c[1]+q),(c[0],c[1]+r),(c[0]-q,c[1]+q),(c[0]-r,c[1]),(c[0]-q,c[1]-q)],fill='black')
 im=im.resize((450,450),Image.LANCZOS); mask=Image.new('L',(450,450),0); ImageDraw.Draw(mask).ellipse([0,0,450,450],fill=255); out=Image.new('RGB',(450,450),'black'); out.paste(im,mask=mask)
 out.save('zifferblatt/src/main/res/drawable-nodpi/preview.png'); out.save('/home/claude/apk/Zifferblatt-Vorschau.png')
