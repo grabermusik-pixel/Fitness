@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fitness Coach</string>
+    <string name="akzent">Akzentfarbe</string>
+    <string name="c_gruen">Grün</string>
+    <string name="c_blau">Blau</string>
+    <string name="c_orange">Orange</string>
+    <string name="c_pink">Pink</string>
+    <string name="c_violett">Violett</string>
+    <string name="c_weiss">Weiß</string>
+    <string name="s_form">Oben Mitte</string>
+    <string name="s_links">Oben links</string>
+    <string name="s_rechts">Oben rechts</string>
+    <string name="s_coach">Coach-Zeile</string>
+    <string name="s_jetzt">Unten Mitte</string>
+    <string name="s_ul">Unten links</string>
+    <string name="s_ur">Unten rechts</string>
+</resources>

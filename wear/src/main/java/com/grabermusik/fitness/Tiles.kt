@@ -107,3 +107,54 @@ class StepsComplication : BaseComplication() {
     override fun value(s: WatchState) = s.steps.toFloat()
     override fun text(v: Float) = if (v >= 1000) String.format(java.util.Locale.GERMANY, "%.1fk", v / 1000) else v.roundToInt().toString()
 }
+
+/** Coach-Zeile fürs Zifferblatt: zeigt, was der Coach gerade sagt. */
+class CoachComplication : SuspendingComplicationDataSourceService() {
+    private fun tap() = PendingIntent.getActivity(this, 0, Intent(this, WearActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    private fun build(type: ComplicationType, title: String, text: String): ComplicationData? {
+        val desc = PlainComplicationText.Builder("Coach: $title. $text").build()
+        return when (type) {
+            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(PlainComplicationText.Builder(text).build(), desc).setTitle(PlainComplicationText.Builder(title).build()).setTapAction(tap()).build()
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(PlainComplicationText.Builder(title.take(7)).build(), desc).setTitle(PlainComplicationText.Builder("Coach").build()).setTapAction(tap()).build()
+            else -> null
+        }
+    }
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, "Guter Tag fürs Training", "Tagesform 84. Belastungsziel 10–14.")
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
+        val s = Link.load(this)
+        return build(request.complicationType, s.coachTitle ?: "Coach", s.coachText ?: "Öffne die App am Handy, damit ich deine Werte bekomme.")
+    }
+}
+
+/** „Jetzt wichtig“: wählt je nach Tageszeit und Lage selbst den Wert, der gerade zählt. */
+class NowComplication : SuspendingComplicationDataSourceService() {
+    private fun tap() = PendingIntent.getActivity(this, 0, Intent(this, WearActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    private fun k(v: Double) = if (v >= 1000) String.format(java.util.Locale.GERMANY, "%.1fk", v / 1000) else v.roundToInt().toString()
+    /** Titel, Text, Anteil 0..1 */
+    fun pick(s: WatchState): Triple<String, String, Float> {
+        val h = java.time.LocalTime.now().hour
+        val stress = s.stressMin ?: 0.0
+        val left = s.stepsGoal - s.steps
+        return when {
+            h < 10 && s.sleepScore != null -> Triple("Schlaf", s.sleepScore.toString(), s.sleepScore / 100f)
+            h >= 21 && s.bedtime != null -> Triple("Ins Bett", s.bedtime, 1f)
+            stress > 90 && stress > (s.recMin ?: 0.0) -> Triple("Stress", "${stress.roundToInt()}m", (stress / 180).toFloat())
+            s.strain != null && s.strain > s.strainHigh + 1 -> Triple("Zu viel", String.format(java.util.Locale.GERMANY, "%.1f", s.strain), 1f)
+            h >= 15 && s.strain != null && s.strain < s.strainLow && (s.form ?: 0) >= 70 -> Triple("Training", String.format(java.util.Locale.GERMANY, "%.1f", s.strain), (s.strain / s.strainLow).toFloat())
+            left > 0 -> Triple("fehlen", k(left), (s.steps / s.stepsGoal).toFloat())
+            s.sleepMin < s.sleepGoal - 45 && s.bedtime != null -> Triple("Ins Bett", s.bedtime, 1f)
+            else -> Triple("Ziel ✓", k(s.steps.toDouble()), 1f)
+        }
+    }
+    private fun build(type: ComplicationType, p: Triple<String, String, Float>): ComplicationData? {
+        val txt = PlainComplicationText.Builder(p.second).build(); val ttl = PlainComplicationText.Builder(p.first).build()
+        val desc = PlainComplicationText.Builder("${p.first} ${p.second}").build()
+        return when (type) {
+            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(p.third.coerceIn(0f, 1f), 0f, 1f, desc).setText(txt).setTitle(ttl).setTapAction(tap()).build()
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(txt, desc).setTitle(ttl).setTapAction(tap()).build()
+            else -> null
+        }
+    }
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, Triple("fehlen", "3,2k", 0.68f))
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? = build(request.complicationType, pick(Link.load(this)))
+}

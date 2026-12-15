@@ -103,6 +103,9 @@ object Engine {
         val n = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
             .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build()
         nm.notify(id, n)
+        // Was der Coach gerade sagt, erscheint auch auf dem Zifferblatt
+        ctx.getSharedPreferences("coach", Context.MODE_PRIVATE).edit().putString("title", title).putString("text", text).putLong("t", System.currentTimeMillis()).apply()
+        WearSync.push(ctx)
     }
 
     fun schedule(ctx: Context) {
@@ -160,7 +163,10 @@ object WearSync {
     fun push(ctx: Context) {
         try {
             val req = PutDataMapRequest.create("/state").apply {
-                dataMap.putString("json", J.encodeToString(WatchState.serializer(), state(Store.get(ctx).value)))
+                var st = state(Store.get(ctx).value)
+                val say = ctx.getSharedPreferences("coach", Context.MODE_PRIVATE)
+                if (System.currentTimeMillis() - say.getLong("t", 0) < 90 * 60_000L) st = st.copy(coachTitle = say.getString("title", null) ?: st.coachTitle, coachText = say.getString("text", null) ?: st.coachText)
+                dataMap.putString("json", J.encodeToString(WatchState.serializer(), st))
                 dataMap.putLong("t", System.currentTimeMillis())
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(ctx).putDataItem(req)

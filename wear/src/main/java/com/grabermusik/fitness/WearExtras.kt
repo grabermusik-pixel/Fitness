@@ -33,7 +33,7 @@ object Surfaces {
     fun refresh(c: Context) {
         try { TileService.getUpdater(c).requestUpdate(FormTile::class.java) } catch (_: Exception) { }
         try { TileService.getUpdater(c).requestUpdate(GoalsTile::class.java) } catch (_: Exception) { }
-        listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java).forEach {
+        listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java, CoachComplication::class.java, NowComplication::class.java).forEach {
             try { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, it)).requestUpdateAll() } catch (_: Exception) { }
         }
     }
