@@ -169,7 +169,7 @@ fun WeightCard(d: AppData, nav: Nav) {
 fun WeekFormCard(d: AppData, nav: Nav) {
     val p = LocalPal.current
     val days = (6L downTo 0L).map { dateMinus(today(), it) }
-    CardBox(onClick = { nav.tab("analyse") }) {
+    CardBox(onClick = { nav.go("analyse") }) {
         Lbl("Tagesform · letzte 7 Tage")
         Spacer(Modifier.height(10.dp))
         Bars(days.map { d.days[it]?.form?.toDouble() }, days.map { LocalDate.parse(it).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2) }, p.accent, height = 120.dp)
@@ -360,6 +360,6 @@ fun MonitorScreen(vm: MainVm, d: AppData, nav: Nav) {
             if (learned.isEmpty()) { Spacer(Modifier.height(6.dp)); Lbl("Noch nichts. Beantworte die Nachfragen, dann erkennt die App mit der Zeit, wie dein Körper auf Partys, Stress oder eine Erkältung reagiert.") }
             learned.forEach { l -> Spacer(Modifier.height(8.dp)); T("${l.tag} · ${l.count}-mal markiert", 14, FontWeight.SemiBold); Lbl(l.text) }
         }
-        Lbl("Hinweis, keine Diagnose. Temperatur und Atmung kommen nur über die Oura-Brücke.")
+        Lbl("Hinweis, keine Diagnose. Temperatur und Atmung kommen über den Oura-Datenexport (Einstellungen › Oura Ring).")
     }
 }

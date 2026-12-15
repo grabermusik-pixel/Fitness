@@ -51,6 +51,16 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun importOura(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            toast = try {
+                val r = OuraImport.import(getApplication(), uri, store)
+                WearSync.push(getApplication())
+                if (r.days == 0) "Keine Oura-Daten gefunden. Wähle die ZIP-Datei aus dem Oura-Export." else "Oura: ${r.days} Tage übernommen"
+            } catch (e: Exception) { "Import fehlgeschlagen: ${e.message}" }
+        }
+    }
+
     fun export(uri: Uri, fmt: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -87,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private val hcLauncher = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.sync() }
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     private var exportFmt = "CSV"
+    private val ouraLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importOura(uri) }
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri -> if (uri != null) vm.export(uri, exportFmt) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +113,7 @@ class MainActivity : ComponentActivity() {
             requestPerms = { permLauncher.launch(it.toTypedArray()) },
             export = { fmt, name -> exportFmt = fmt; exportLauncher.launch(name) },
             openUrl = { openUrl(it) },
+            importOura = { ouraLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/*", "application/json", "application/octet-stream")) },
         )
         setContent { FitnessApp(vm, actions) }
     }

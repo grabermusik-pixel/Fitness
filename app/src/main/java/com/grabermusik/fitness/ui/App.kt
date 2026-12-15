@@ -30,6 +30,7 @@ data class Actions(
     val requestPerms: (List<String>) -> Unit,
     val export: (String, String) -> Unit,
     val openUrl: (String) -> Unit,
+    val importOura: () -> Unit = {},
 )
 
 class Nav(val go: (String) -> Unit, val back: () -> Unit, val tab: (String) -> Unit)
@@ -38,8 +39,6 @@ private val TABS = listOf(
     Triple("health", "Gesundheit", Icons.Filled.Favorite),
     Triple("fitness", "Fitness", Icons.Filled.PlayArrow),
     Triple("ziele", "Ziele", Icons.Filled.Star),
-    Triple("analyse", "Analyse", Icons.Filled.DateRange),
-    Triple("quellen", "Quellen", Icons.Filled.Refresh),
 )
 
 @Composable
@@ -116,7 +115,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "health" -> HealthTab(vm, d, nav)
         "fitness" -> FitnessTab(vm, d, nav)
         "ziele" -> GoalsTab(vm, d, nav)
-        "analyse" -> AnalyseTab(d)
+        "analyse" -> AnalyseTab(d, nav)
         "quellen" -> SourcesTab(vm, d, act, nav)
         "form" -> FormScreen(d, nav)
         "tagesziele" -> DailyGoals(vm, d, nav)

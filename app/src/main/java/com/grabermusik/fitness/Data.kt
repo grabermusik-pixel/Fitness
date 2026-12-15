@@ -109,6 +109,7 @@ data class Settings(
     val ouraAccess: String = "",
     val ouraRefresh: String = "",
     val ouraExpires: Long = 0,
+    val ouraImported: Long = 0,
     val onboarded: Boolean = false,
     val heightCm: Int = 0,
     val birthYear: Int = 0,

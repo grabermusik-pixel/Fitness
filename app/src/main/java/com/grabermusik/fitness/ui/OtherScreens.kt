@@ -49,7 +49,7 @@ fun wsOn(d: AppData, k: String): List<Workout> { val day = LocalDate.parse(k); r
 private fun agg(m: Metric, vals: List<Double?>): Double? { val v = vals.filterNotNull(); return if (v.isEmpty()) null else if (m.sum) v.sum() else v.average() }
 
 @Composable
-fun AnalyseTab(d: AppData) {
+fun AnalyseTab(d: AppData, nav: Nav? = null) {
     val p = LocalPal.current
     var area by remember { mutableStateOf("Gesundheit") }
     var period by remember { mutableStateOf("Woche") }
@@ -58,6 +58,7 @@ fun AnalyseTab(d: AppData) {
     val m = ms.firstOrNull { it.name == mName } ?: ms.first()
     val now = LocalDate.now()
     Page {
+        nav?.let { BackRow("Zurück", it.back) }
         H1("Analyse")
         Segmented(listOf("Gesundheit", "Fitness"), area) { area = it }
         Segmented(listOf("Tag", "Woche", "Monat", "Jahr"), period) { period = it }
@@ -104,9 +105,9 @@ fun AnalyseTab(d: AppData) {
             }
         }
         val cmp: List<Pair<String, Double?>> = when (m.name) {
-            "Ruhepuls" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.restingHr }), "Oura direkt" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oRhr }))
-            "HRV" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.hrv }), "Oura direkt" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oHrv }))
-            "Schlaf" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.sleepMin }), "Oura direkt" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oSleepMin }))
+            "Ruhepuls" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.restingHr }), "Oura-Export" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oRhr }))
+            "HRV" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.hrv }), "Oura-Export" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oHrv }))
+            "Schlaf" -> listOf("Health Connect" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.sleepMin }), "Oura-Export" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.oSleepMin }))
             "Tagesform" -> listOf("Eigene Berechnung" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.form?.toDouble() }), "Oura-App" to agg(m, (0L..6L).map { d.days[now.minusDays(it).toString()]?.ouraReadiness?.toDouble() }))
             else -> emptyList()
         }
@@ -125,7 +126,8 @@ fun SourcesTab(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     val p = LocalPal.current
     val total = com.grabermusik.fitness.HealthRepo.PERMISSIONS.size
     Page {
-        H1("Quellen")
+        BackRow("Einstellungen", nav.back)
+        H1("Datenquellen")
         Lbl("Alles läuft über Health Connect zusammen: Pixel Watch (über Fitbit), Oura und Fitdays. Liefern zwei Geräte dasselbe, bestimmst du, welches zählt.")
         CardBox(pad = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,7 +144,7 @@ fun SourcesTab(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         CardBox(pad = 12.dp) {
             SOURCE_METRICS.forEachIndexed { i, m ->
                 val opts = listOf("auto") + d.origins[m].orEmpty().filter { it != "com.grabermusik.fitness" } +
-                    (if (m in setOf("Ruhepuls", "HRV", "Schlaf", "Atmung") && Oura.connected(d.settings)) listOf(OURA_API) else emptyList()) +
+                    (if (m in setOf("Ruhepuls", "HRV", "Schlaf", "Atmung") && (Oura.connected(d.settings) || d.settings.ouraImported > 0)) listOf(OURA_API) else emptyList()) +
                     (if (m in setOf("Gewicht", "Körperfett")) listOf(MANUAL) else emptyList())
                 val cur = d.settings.sources[m] ?: "auto"
                 Row2(m, sourceName(cur), i == SOURCE_METRICS.size - 1, sub = if (opts.size > 1) "${opts.size} Quellen verfügbar" else "Eine Quelle", rightColor = p.accentText) {
@@ -153,8 +155,8 @@ fun SourcesTab(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         }
         CardBox(onClick = { nav.go("oura") }, pad = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { T("Oura-Brücke", 16, FontWeight.SemiBold); Lbl("Puls, HRV, Temperatur und Atmung direkt vom Ring") }
-                T(if (Oura.connected(d.settings)) "Verbunden" else "Einrichten", 13, FontWeight.SemiBold, if (Oura.connected(d.settings)) p.accentText else p.muted)
+                Column(Modifier.weight(1f)) { T("Oura Ring", 16, FontWeight.SemiBold); Lbl("Health Connect und Oura-Datenexport") }
+                T(if (d.origins.values.flatten().any { it.contains("ouraring") } || d.settings.ouraImported > 0) "Aktiv" else "Einrichten", 13, FontWeight.SemiBold, p.accentText)
             }
         }
         CardBox(pad = 14.dp) {
@@ -168,37 +170,31 @@ fun SourcesTab(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
 @Composable
 fun OuraScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     val p = LocalPal.current
-    var id by remember { mutableStateOf(d.settings.ouraClientId) }
-    var secret by remember { mutableStateOf(d.settings.ouraSecret) }
-    var code by remember { mutableStateOf("") }
-    val ok = Oura.connected(d.settings)
+    val hc = d.origins.values.flatten().any { it.contains("ouraring") }
+    val imp = d.settings.ouraImported
     Page {
-        BackRow("Quellen", nav.back)
-        H1("Oura-Brücke")
-        CardBox(pad = 14.dp, border = if (ok) p.accent else null) {
-            T(if (ok) "Verbunden" else "Nicht verbunden", 16, FontWeight.SemiBold, if (ok) p.accentText else p.text)
-            Lbl("Puls und HRV kommen schon über Health Connect. Die Brücke ergänzt Temperatur, Atemfrequenz und Ouras eigene Werte zum Vergleich. Braucht eine aktive Oura-Mitgliedschaft.")
+        BackRow("Zurück", nav.back)
+        H1("Oura Ring")
+        Lbl("Ohne Entwicklerkonto: Die laufenden Werte kommen über Health Connect, Temperatur, Atmung und Ouras eigene Scores über den Datenexport.")
+        CardBox(pad = 14.dp, border = if (hc) p.accent else null) {
+            T("1 · Health Connect", 16, FontWeight.SemiBold)
+            Lbl(if (hc) "Aktiv – Oura liefert Puls, HRV, Schlaf und Ruhepuls automatisch." else "Noch keine Oura-Daten gefunden.", if (hc) p.accentText else p.warn)
+            Spacer(Modifier.height(6.dp))
+            Lbl("In der Oura-App: ☰ › Einstellungen › Health Connect › alle Schalter für „Exportieren“ an.")
+            Spacer(Modifier.height(10.dp))
+            OutlineButton("Jetzt abgleichen") { vm.sync() }
         }
-        if (!ok) {
-            CardBox(pad = 14.dp) {
-                T("Einmalig einrichten", 15, FontWeight.SemiBold)
-                Lbl("1. Bei Oura eine eigene Anwendung anlegen (Name egal).\n2. Als Redirect-URI genau das eintragen:\n${Oura.REDIRECT}\n3. Client-ID und Client-Secret hier einfügen.")
-                Spacer(Modifier.height(8.dp))
-                OutlineButton("Oura-Entwicklerseite öffnen") { act.openUrl("https://cloud.ouraring.com/oauth/applications") }
-            }
-            Field("Client-ID", id, { id = it })
-            Field("Client-Secret", secret, { secret = it })
-            BigButton("Mit Oura anmelden", enabled = id.isNotBlank() && secret.isNotBlank()) {
-                vm.update { it.copy(settings = it.settings.copy(ouraClientId = id.trim(), ouraSecret = secret.trim())) }
-                act.openUrl(Oura.authUrl(id.trim()))
-            }
-            Lbl("Kommst du nach der Anmeldung nicht automatisch zurück, kopiere den Wert hinter „code=“ aus der Adresszeile:")
-            Field("Code", code, { code = it })
-            OutlineButton("Code übernehmen") { vm.update { it.copy(settings = it.settings.copy(ouraClientId = id.trim(), ouraSecret = secret.trim())) }; vm.ouraCode(code) }
-        } else {
-            BigButton("Jetzt abgleichen") { vm.sync() }
-            OutlineButton("Verbindung trennen") { vm.update { it.copy(settings = it.settings.copy(ouraAccess = "", ouraRefresh = "", ouraExpires = 0)) } }
+        CardBox(pad = 14.dp, border = if (imp > 0) p.accent else null) {
+            T("2 · Oura-Datenexport", 16, FontWeight.SemiBold)
+            Lbl(if (imp > 0) "Zuletzt importiert: " + java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.GERMANY).format(java.util.Date(imp)) else "Ergänzt Hauttemperatur, Atemfrequenz und Ouras Tagesform- und Schlafwert zum Vergleich.")
+            Spacer(Modifier.height(6.dp))
+            Lbl("1. Oura-Konto im Browser öffnen › Profil › Daten exportieren › Daten anfordern.\n2. Oura schickt eine Mail, sobald die ZIP-Datei fertig ist (kann einige Tage dauern).\n3. ZIP herunterladen und hier auswählen. Nicht entpacken nötig.")
+            Spacer(Modifier.height(10.dp))
+            OutlineButton("Oura-Konto öffnen") { act.openUrl("https://membership.ouraring.com/") }
+            Spacer(Modifier.height(8.dp))
+            BigButton("Export-Datei auswählen") { act.importOura() }
         }
+        Lbl("Den Export kannst du jederzeit neu anfordern und wieder einlesen – vorhandene Tage werden aktualisiert.")
     }
 }
 
@@ -223,10 +219,10 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
         }
         CardBox(pad = 12.dp) {
             listOf("tagesziele" to ("Tagesziele" to "Werte, Ruhetag, Anpassung an Tagesform"), "sportarten" to ("Sportarten" to "Favoriten, eigene Aktivitäten, Auto-Pause"),
-                "hinweise" to ("Benachrichtigungen" to "Monitor und Nachfragen"), "quellen" to ("Datenquellen" to "Uhr, Ring, Waage und Vorrang"),
-                "oura" to ("Oura-Brücke" to "Temperatur, Atmung, Oura-Werte"), "darstellung" to ("Darstellung" to "Hell, dunkel, Akzentfarbe"),
+                "hinweise" to ("Benachrichtigungen" to "Monitor und Nachfragen"), "analyse" to ("Analyse" to "Tag, Woche, Monat und Jahr vergleichen"),
+                "quellen" to ("Datenquellen" to "Uhr, Ring, Waage und Vorrang"), "oura" to ("Oura Ring" to "Health Connect und Datenexport"), "darstellung" to ("Darstellung" to "Hell, dunkel, Akzentfarbe"),
                 "export" to ("Sicherung und Export" to "CSV, JSON, auf die NAS")).let { rows ->
-                rows.forEachIndexed { i, (r, t) -> Row2(t.first, "›", i == rows.size - 1, t.second) { if (r == "quellen") nav.tab("quellen") else nav.go(r) } }
+                rows.forEachIndexed { i, (r, t) -> Row2(t.first, "›", i == rows.size - 1, t.second) { nav.go(r) } }
             }
         }
         OutlineButton("Einrichtung wiederholen") { vm.update { it.copy(settings = it.settings.copy(onboarded = false)) } }

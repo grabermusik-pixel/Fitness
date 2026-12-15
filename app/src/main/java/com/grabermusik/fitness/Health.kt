@@ -26,7 +26,7 @@ class HealthRepo(private val ctx: Context) {
             StepsRecord::class, DistanceRecord::class, ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class,
             FloorsClimbedRecord::class, ExerciseSessionRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class,
             HeartRateVariabilityRmssdRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class,
-            RespiratoryRateRecord::class,
+            RespiratoryRateRecord::class, SkinTemperatureRecord::class,
         )
         val PERMISSIONS: Set<String> = TYPES.map { HealthPermission.getReadPermission(it) }.toSet() +
             "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
@@ -129,6 +129,14 @@ class HealthRepo(private val ctx: Context) {
             val recs = read(BodyFatRecord::class, startI, endI, origin(s, "Körperfett")); seen("Körperfett", recs)
             recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
         }
+        safe(errors, "Temperatur") {
+            val recs = read(SkinTemperatureRecord::class, startI, endI, emptySet()); seen("Temperatur", recs)
+            pref("Temperatur", recs).groupBy { nightDate(it.startTime) }.forEach { (k, v) ->
+                val ds = v.flatMap { r -> r.deltas }.map { x -> x.delta.inCelsius }
+                // Ouras eigener Wert aus dem Export hat Vorrang
+                if (ds.isNotEmpty()) upd(k) { if (it.ouraReadiness != null && it.tempDev != null) it else it.copy(tempDev = ds.average()) }
+            }
+        }
         val nights = mutableMapOf<String, Pair<Instant, Instant>>()
         safe(errors, "Schlaf") {
             val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
@@ -220,7 +228,7 @@ class HealthRepo(private val ctx: Context) {
 }
 
 fun sourceName(pkg: String): String = when {
-    pkg == OURA_API -> "Oura direkt"
+    pkg == OURA_API -> "Oura-Export"
     pkg == MANUAL -> "Eigene Eingabe"
     pkg == "auto" -> "Automatisch"
     pkg.contains("fitbit", true) -> "Pixel Watch (Fitbit)"
