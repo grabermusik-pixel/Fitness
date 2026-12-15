@@ -14,17 +14,6 @@ import kotlin.math.roundToInt
 /** Meilenstein: d = Distanz am Stück (km), t = Dauer am Stück (min), c = Anzahl Einheiten, s = Tage in Folge */
 data class Mile(val label: String, val kind: Char, val v: Double)
 
-val LADDERS: Map<String, List<Mile>> = linkedMapOf(
-    "Laufen" to listOf(Mile("1 km", 'd', 1.0), Mile("5 km", 'd', 5.0), Mile("10 km", 'd', 10.0), Mile("1 Stunde am Stück", 't', 60.0), Mile("15 km am Stück", 'd', 15.0), Mile("Halbmarathon", 'd', 21.1), Mile("Marathon", 'd', 42.2)),
-    "Gehen" to listOf(Mile("5 km", 'd', 5.0), Mile("10 km", 'd', 10.0), Mile("2 Stunden", 't', 120.0), Mile("20 km", 'd', 20.0)),
-    "Wandern" to listOf(Mile("5 km", 'd', 5.0), Mile("10 km", 'd', 10.0), Mile("Erstes Mal 15 km", 'd', 15.0), Mile("20 km", 'd', 20.0), Mile("4 Stunden unterwegs", 't', 240.0)),
-    "Schwimmen" to listOf(Mile("200 m am Stück", 'd', 0.2), Mile("500 m am Stück", 'd', 0.5), Mile("1 km am Stück", 'd', 1.0), Mile("1,5 km am Stück", 'd', 1.5), Mile("2 km am Stück", 'd', 2.0), Mile("3 km am Stück", 'd', 3.0)),
-    "Radfahren" to listOf(Mile("25 km", 'd', 25.0), Mile("50 km", 'd', 50.0), Mile("75 km", 'd', 75.0), Mile("100 km", 'd', 100.0), Mile("3 Stunden im Sattel", 't', 180.0)),
-    "Krafttraining" to listOf(Mile("10 Einheiten", 'c', 10.0), Mile("25 Einheiten", 'c', 25.0), Mile("50 Einheiten", 'c', 50.0), Mile("100 Einheiten", 'c', 100.0)),
-    "Intervalle" to listOf(Mile("5 Einheiten", 'c', 5.0), Mile("10 Einheiten", 'c', 10.0), Mile("25 Einheiten", 'c', 25.0)),
-    "Yoga" to listOf(Mile("Erste Einheit", 'c', 1.0), Mile("7 Tage in Folge", 's', 7.0), Mile("30 Einheiten", 'c', 30.0), Mile("100 Einheiten", 'c', 100.0)),
-)
-
 data class MileState(val mile: Mile, val have: Double, val done: Boolean) {
     val frac get() = (have / mile.v).coerceIn(0.0, 1.0)
     val haveText: String get() = when (mile.kind) {
@@ -110,13 +99,23 @@ object Plan {
         val longKm = goal.sport?.let { s -> (Plan.milestones(s, data.workouts).firstOrNull { !it.done }?.have ?: 5.0) } ?: 5.0
         val longText = if (goal.type == "Meilenstein" && goal.sport != null) "${goal.sport} ${(longKm * (1 + 0.1 * w)).coerceAtMost(goal.target).de(1)} km" else "Radfahren ${(45 * f).roundToInt()} min"
         val intervals = if (phase == "Grundlage") null else "Intervalle ${6 + w.coerceAtMost(6)} × 1 min"
+        // Deine Favoriten bestimmen die Sportarten: Ausdauer, Kraft und – wenn vorhanden – ein Spielsport
+        val favs = data.settings.favorites.mapNotNull { sportDef(it) }
+        val endurance = favs.filter { it.kind in setOf("run", "ride", "walk", "swim", "water", "xc", "skate") }.map { it.name }
+        val main = endurance.firstOrNull() ?: "Laufen"
+        val second = endurance.getOrNull(1) ?: if (main == "Radfahren") "Laufen" else "Radfahren"
+        val strength = favs.firstOrNull { it.kind == "gym" }?.name ?: "Krafttraining"
+        val game = favs.firstOrNull { it.kind in setOf("game", "racket", "fight", "climb") }?.name
+        val calm = favs.firstOrNull { it.kind == "mind" }?.name
+        val longSport = if (goal.sport != null && goal.type == "Meilenstein") goal.sport else second
+        val longLabel = if (goal.type == "Meilenstein" && goal.sport != null) longText else "$second ${(45 * f).roundToInt()} min"
         val base = mutableListOf(
-            Item(DayOfWeek.MONDAY, "Laufen", "Laufen $runMin min", "locker, Zone 2"),
-            Item(DayOfWeek.WEDNESDAY, "Krafttraining", "Kraft 45 min", "Ganzkörper"),
-            Item(DayOfWeek.FRIDAY, if (intervals != null) "Intervalle" else "Gehen", intervals ?: "Gehen 45 min", if (intervals != null) "hart, mit Pausen" else "locker"),
-            Item(DayOfWeek.SUNDAY, if (goal.sport != null && goal.type == "Meilenstein") goal.sport else "Radfahren", longText, "lange Einheit"),
-            Item(DayOfWeek.TUESDAY, "Gehen", "Gehen 30 min", "optional"),
-            Item(DayOfWeek.SATURDAY, "Krafttraining", "Kraft 30 min", if (phase == "Steigern") "zweite Krafteinheit" else "Rumpf"),
+            Item(DayOfWeek.MONDAY, main, "$main $runMin min", "locker, Zone 2"),
+            Item(DayOfWeek.WEDNESDAY, strength, "$strength 45 min", "Ganzkörper"),
+            Item(DayOfWeek.FRIDAY, if (intervals != null) "Intervalle" else (game ?: "Gehen"), intervals ?: "${game ?: "Gehen"} ${if (game != null) 60 else 45} min", if (intervals != null) "hart, mit Pausen" else if (game != null) "Spiel statt Pflicht" else "locker"),
+            Item(DayOfWeek.SUNDAY, longSport, longLabel, "lange Einheit"),
+            Item(DayOfWeek.TUESDAY, game ?: calm ?: "Gehen", "${game ?: calm ?: "Gehen"} ${if (game != null) 60 else 30} min", if (game != null) "zählt als Ausdauer mit Tempowechseln" else "optional"),
+            Item(DayOfWeek.SATURDAY, calm ?: strength, "${calm ?: strength} 30 min", if (calm != null) "Beweglichkeit und Erholung" else if (phase == "Steigern") "zweite Krafteinheit" else "Rumpf"),
         )
         val chosen = base.take(goal.daysPerWeek.coerceIn(2, 6)).sortedBy { it.day.value }.toMutableList()
         // Anpassung an die Tagesform

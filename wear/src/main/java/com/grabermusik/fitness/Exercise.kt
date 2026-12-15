@@ -18,20 +18,6 @@ import kotlinx.coroutines.guava.await
 import java.time.Duration
 import java.time.Instant
 
-val SPORTS = listOf("Laufen", "Gehen", "Radfahren", "Wandern", "Krafttraining", "Intervalle", "Yoga", "Schwimmen")
-
-fun typeOf(sport: String): ExerciseType = when (sport) {
-    "Laufen" -> ExerciseType.RUNNING
-    "Gehen" -> ExerciseType.WALKING
-    "Radfahren" -> ExerciseType.BIKING
-    "Wandern" -> ExerciseType.HIKING
-    "Krafttraining" -> ExerciseType.STRENGTH_TRAINING
-    "Intervalle" -> ExerciseType.HIGH_INTENSITY_INTERVAL_TRAINING
-    "Yoga" -> ExerciseType.YOGA
-    "Schwimmen" -> ExerciseType.SWIMMING_POOL
-    else -> ExerciseType.WORKOUT
-}
-
 /** Misst ein Training mit Health Services: Puls, Distanz, Kalorien, aktive Zeit, Pulszonen. */
 class Tracker(ctx: Context) {
     private val client = HealthServices.getClient(ctx).exerciseClient
@@ -83,13 +69,15 @@ class Tracker(ctx: Context) {
 
     suspend fun start(sport: String, autoPause: Boolean) {
         try {
-            val type = typeOf(sport)
+            var type = typeOf(sport)
             val caps = client.getCapabilitiesAsync().await()
+            // Kennt die Uhr die Sportart nicht, wird sie als freies Training gemessen – Puls, Kalorien und Zeit stimmen trotzdem
+            if (type !in caps.supportedExerciseTypes) type = ExerciseType.WORKOUT
             if (type !in caps.supportedExerciseTypes) { error = "$sport wird von dieser Uhr nicht unterstützt"; return }
             val tc = caps.getExerciseTypeCapabilities(type)
             val wanted: Set<DataType<*, *>> = setOf(DataType.HEART_RATE_BPM, DataType.CALORIES_TOTAL, DataType.DISTANCE_TOTAL)
             val types = wanted.filter { it in tc.supportedDataTypes }.toSet()
-            val gps = DataType.LOCATION in tc.supportedDataTypes && sport in setOf("Laufen", "Gehen", "Radfahren", "Wandern")
+            val gps = DataType.LOCATION in tc.supportedDataTypes && wsport(sport)?.gps == true
             val cfg = ExerciseConfig.builder(type)
                 .setDataTypes(types)
                 .setIsAutoPauseAndResumeEnabled(autoPause && tc.supportsAutoPauseAndResume)

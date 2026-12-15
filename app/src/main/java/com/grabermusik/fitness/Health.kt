@@ -33,24 +33,7 @@ class HealthRepo(private val ctx: Context) {
         val PERMISSIONS: Set<String> = TYPES.map { HealthPermission.getReadPermission(it) }.toSet() +
             "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
-        fun sportOf(t: Int): String = when (t) {
-            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Laufen"
-            ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Gehen"
-            ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Wandern"
-            ExerciseSessionRecord.EXERCISE_TYPE_BIKING, ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "Radfahren"
-            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL, ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Schwimmen"
-            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING, ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
-            ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "Krafttraining"
-            ExerciseSessionRecord.EXERCISE_TYPE_YOGA, ExerciseSessionRecord.EXERCISE_TYPE_PILATES,
-            ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING -> "Yoga"
-            ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "Intervalle"
-            ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE, ExerciseSessionRecord.EXERCISE_TYPE_ROWING -> "Rudern"
-            ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "Crosstrainer"
-            ExerciseSessionRecord.EXERCISE_TYPE_DANCING -> "Tanzen"
-            ExerciseSessionRecord.EXERCISE_TYPE_SOCCER -> "Fußball"
-            ExerciseSessionRecord.EXERCISE_TYPE_TENNIS -> "Tennis"
-            else -> "Sonstiges"
-        }
+        fun sportOf(t: Int): String = hcSport(t)
     }
 
     suspend fun granted(): Set<String> = if (!available) emptySet() else try {
@@ -309,7 +292,8 @@ class HealthRepo(private val ctx: Context) {
                 }
                 hcWorkouts += Workout(
                     id = "hc-" + r.metadata.id,
-                    sport = sportOf(r.exerciseType),
+                    // eigene Zuordnung hat Vorrang; Radfahrten der Uhr zählen so, wie du es eingestellt hast (z. B. E-Bike)
+                    sport = store.value.sportOverride["hc-" + r.metadata.id] ?: sportOf(r.exerciseType).let { if (it == "Radfahren") s.bikeAs else it },
                     start = r.startTime.toEpochMilli(),
                     durationMin = Duration.between(r.startTime, r.endTime).toMinutes().toDouble(),
                     distanceKm = a?.get(DistanceRecord.DISTANCE_TOTAL)?.inKilometers?.takeIf { it > 0.01 },

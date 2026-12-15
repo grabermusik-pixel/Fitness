@@ -139,6 +139,7 @@ data class Settings(
     val runStart: String = "",
     val voice: Boolean = true,
     val lastZone: String = "",
+    val bikeAs: String = "Radfahren",   // als was Radfahrten der Uhr gezählt werden
 )
 
 @Serializable
@@ -163,6 +164,7 @@ data class AppData(
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
     val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
+    val sportOverride: Map<String, String> = emptyMap(), // Training → von dir geänderte Sportart
 )
 
 @Serializable

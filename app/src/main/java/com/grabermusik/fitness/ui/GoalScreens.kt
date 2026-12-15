@@ -86,7 +86,7 @@ fun GoalsTab(vm: MainVm, d: AppData, nav: Nav) {
                 }
             }
         }
-        val upcoming = LADDERS.keys.mapNotNull { s -> Plan.nextMile(s, d.workouts)?.let { s to it } }.sortedByDescending { it.second.frac }.take(3)
+        val upcoming = mySports(d).mapNotNull { s -> Plan.nextMile(s, d.workouts)?.let { s to it } }.sortedByDescending { it.second.frac }.take(3)
         CardBox(Modifier.rise(2), pad = 12.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) { Lbl("Nächste Meilensteine", modifier = Modifier.weight(1f)); T("Alle Erfolge", 12, FontWeight.SemiBold, p.accentText, Modifier.clickableNoRipple { nav.go("erfolge") }) }
             upcoming.forEachIndexed { i, (s, m) ->
@@ -143,7 +143,7 @@ fun NewGoal(vm: MainVm, d: AppData, nav: Nav) {
                 Stepper("Ziel-Körperfett", f0?.let { "Jetzt ${it.de(1)} %" }, "${fat.de(1)} %", { fat -= 0.5 }, { fat += 0.5 })
             }
             "Meilenstein" -> {
-                Pills(LADDERS.keys.toList(), { it == sport }) { sport = it; mile = null }
+                Pills(mySports(d), { it == sport }) { sport = it; mile = null }
                 Lbl("Vorschläge, passend zu deinem Stand")
                 if (options.isEmpty()) Lbl("Alle Meilensteine dieser Sportart erreicht!")
                 Pills(options.map { it.mile.label }, { it == chosen?.mile?.label }) { mile = it }
@@ -221,15 +221,16 @@ fun PlanScreen(vm: MainVm, d: AppData, nav: Nav) {
 @Composable
 fun Achievements(d: AppData, nav: Nav) {
     val p = LocalPal.current
-    var sport by remember { mutableStateOf(d.workouts.groupBy { it.sport }.maxByOrNull { it.value.size }?.key?.takeIf { it in LADDERS } ?: "Laufen") }
-    val all = LADDERS.keys.flatMap { Plan.milestones(it, d.workouts) }
+    var sport by remember { mutableStateOf(d.workouts.groupBy { it.sport }.maxByOrNull { it.value.size }?.key?.takeIf { it in LADDERS } ?: mySports(d).first()) }
+    val all = mySports(d).flatMap { Plan.milestones(it, d.workouts) }
     val list = Plan.milestones(sport, d.workouts)
     val cur = list.indexOfFirst { !it.done }
     Page {
         BackRow("Ziele", nav.back)
         H1("Erfolge")
         Lbl("${all.count { it.done }} von ${all.size} Meilensteinen erreicht")
-        Pills(LADDERS.keys.toList(), { it == sport }) { sport = it }
+        Pills(mySports(d), { it == sport }) { sport = it }
+        Lbl("Hier stehen deine Favoriten und alles, was du schon trainiert hast. Weitere Sportarten wählst du unter Fitness › Training › Alle Sportarten.")
         CardBox(pad = 12.dp) {
             list.forEachIndexed { i, m ->
                 val now = i == cur

@@ -75,6 +75,7 @@ data class WatchState(
     val restingHr: Double? = null, val hrv: Double? = null,
     val weight: Double? = null, val weightGoal: Double? = null,
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
+    val favorites: List<String> = emptyList(),
     val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
     val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
@@ -414,9 +415,13 @@ fun SportList(s: WatchState, pick: (String) -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { WText("Lauf-Coach", 11, FontWeight.SemiBold, p.onAccent); WText(rs.title, 15, FontWeight.Bold, p.onAccent) }
             }
         } }
-        items(SPORTS) { sp ->
-            Box(Modifier.fillMaxWidth(0.86f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.card).clickable { chosen = sp; launcher.launch(perms.toTypedArray()) }, contentAlignment = Alignment.Center) {
-                WText(sp, 16, FontWeight.SemiBold)
+        val favs = s.favorites.filter { wsport(it) != null }.ifEmpty { listOf("Laufen", "Gehen", "Radfahren", "Krafttraining") }
+        val rows: List<Pair<Boolean, String>> = listOf(true to "Favoriten") + favs.map { false to it } +
+            WSPORTS.map { it.group }.distinct().flatMap { g -> listOf(true to g) + WSPORTS.filter { it.group == g }.map { false to it.name } }
+        items(rows) { (header, sp) ->
+            if (header) WText(sp, 12, FontWeight.SemiBold, p.accentText, Modifier.padding(top = 10.dp))
+            else Box(Modifier.fillMaxWidth(0.86f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.card).clickable { chosen = sp; launcher.launch(perms.toTypedArray()) }, contentAlignment = Alignment.Center) {
+                WText(sp, 16, FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
@@ -464,11 +469,11 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
                     if (feedback != "Im Ziel") { lastFb = tr.activeMs; voice?.say("Etwas ${feedback!!.lowercase()}. Aktuell ${Voice.pace(cur)}."); vibrate(ctx, 120) }
                 }
             }
-            if (sport in setOf("Laufen", "Gehen", "Radfahren", "Wandern") && km.toInt() > lastKm) {
+            if (wsport(sport)?.gps == true && km.toInt() > lastKm) {
                 lastKm = km.toInt()
                 val pace = if (km > 0.05) tr.activeMs / 60000.0 / km else null
                 voice?.say("Kilometer $lastKm. Zeit ${Voice.time(tr.activeMs / 1000)}." + (pace?.let { " Schnitt ${Voice.pace(it)}." } ?: "") + if (tr.hr > 0) " Puls ${tr.hr.roundToInt()}, Zone ${tr.zone(tr.hr) + 1}." else "")
-            } else if (sport !in setOf("Laufen", "Gehen", "Radfahren", "Wandern") && (tr.activeMs / 300_000).toInt() > lastMin) {
+            } else if (wsport(sport)?.gps != true && (tr.activeMs / 300_000).toInt() > lastMin) {
                 lastMin = (tr.activeMs / 300_000).toInt(); voice?.say("${lastMin * 5} Minuten." + if (tr.hr > 0) " Puls ${tr.hr.roundToInt()}." else "")
             }
             if (!bestSaid && best > 1 && km > best) { bestSaid = true; vibrate(ctx, 600); voice?.say("Neue Bestmarke! So weit warst du beim $sport noch nie.") }
@@ -508,7 +513,10 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
             } }
             val sec = tr.activeMs / 1000
             WText(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), 44, FontWeight.Bold)
-            if (sport == "Krafttraining") {
+            val def = wsport(sport)
+            val counter = def?.counter
+            val showDist = def?.gps == true || def?.kind == "run"
+            if (def?.kind == "gym") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RoundW("−") { reps = (reps - 1).coerceAtLeast(0) }
                     Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally) { WText("$reps", 24, FontWeight.Bold); WText("Wdh. · Satz ${sets + 1}", 10, color = p.muted) }
@@ -518,21 +526,32 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) { WText(if (tr.hr > 0) "${tr.hr.roundToInt()}" else "–", 18, FontWeight.SemiBold, p.warn); WText("bpm", 10, color = p.muted) }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) { WText("%.2f".format(tr.dist / 1000).replace('.', ','), 18, FontWeight.SemiBold); WText("km", 10, color = p.muted) }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val km = tr.dist / 1000; val pace = if (km > 0.05) tr.activeMs / 60000.0 / km else null
-                        WText(pace?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "${tr.kcal.roundToInt()}", 18, FontWeight.SemiBold)
-                        WText(if (pace != null) "min/km" else "kcal", 10, color = p.muted)
+                    // Zähler für Sätze, Runden, Abfahrten, Routen oder Löcher
+                    if (counter != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        WText("$sets", 18, FontWeight.SemiBold, p.accentText)
+                        WText(when (counter) { "Satz" -> "Sätze"; "Runde" -> "Runden"; "Abfahrt" -> "Abfahrten"; "Route" -> "Routen"; else -> "Löcher" }, 10, color = p.muted)
+                    }
+                    if (showDist) Column(horizontalAlignment = Alignment.CenterHorizontally) { WText("%.2f".format(tr.dist / 1000).replace('.', ','), 18, FontWeight.SemiBold); WText("km", 10, color = p.muted) }
+                    if (counter == null || !showDist) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val km = tr.dist / 1000; val pace = if (showDist && km > 0.05) tr.activeMs / 60000.0 / km else null
+                        // Rad, Ski und Wasser in km/h, Laufen und Gehen als Tempo, alles andere in Kalorien
+                        WText(pace?.let { if (def?.speed == true) "%.1f".format(60 / it).replace('.', ',') else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "${tr.kcal.roundToInt()}", 18, FontWeight.SemiBold)
+                        WText(if (pace != null) (if (def?.speed == true) "km/h" else "min/km") else "kcal", 10, color = p.muted)
                     }
                 }
+                if (restLeft > 0) WText("Pause ${restLeft / 60}:${"%02d".format(restLeft % 60)}", 12, FontWeight.SemiBold, p.blue)
             }
         }
         if (finished) {
             Celebration("Fertig!", "Training gespeichert")
             LaunchedEffect(Unit) { delay(2500); done() }
         } else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (sport == "Krafttraining") {
+            val bdef = wsport(sport)
+            if (bdef?.kind == "gym") {
                 CapButton("Satz fertig", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; restLeft = 90; vibrate(ctx) }
+                CapButton("Ende", p.warn, Color.Black, Modifier.weight(0.6f)) { finish() }
+            } else if (bdef?.counter != null) {
+                CapButton("${bdef.counter} +", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; if (bdef.kind == "fight") restLeft = 60; vibrate(ctx) }
                 CapButton("Ende", p.warn, Color.Black, Modifier.weight(0.6f)) { finish() }
             } else {
                 CapButton(if (tr.paused) "Weiter" else "Pause", p.card, p.text, Modifier.weight(1f)) { scope.launch { if (tr.paused) tr.resume() else tr.pause() } }
