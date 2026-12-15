@@ -1,0 +1,183 @@
+package com.grabermusik.fitness
+
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * Lernende Auswertung direkt auf dem Handy:
+ * 1. Ridge-Regression: welche deiner Verhaltensweisen die Tagesform und den Schlaf am nächsten Tag verändern.
+ * 2. Vorhersage der Tagesform für morgen, je nach heutiger Belastung.
+ * 3. Gewichtstrend per Regression mit Prognose zum Ziel.
+ * 4. Empfehlungen, deren Reihenfolge aus deinem Feedback (👍/👎) lernt.
+ */
+object Coach {
+    // ---------------- Merkmale eines Tages (Verhalten am Tag d, Wirkung am Morgen d+1)
+    data class Feature(val name: String, val unit: String, val f: (AppData, Day, Day) -> Double?)
+
+    private val BASE = listOf(
+        Feature("Belastung", "Punkte", { _, d, _ -> Insights.strain(d.trimp) }),
+        Feature("Stress tagsüber", "Std.", { _, d, _ -> d.stressMin?.div(60) }),
+        Feature("Schritte", "1.000", { _, d, _ -> d.steps?.div(1000.0) }),
+        Feature("Späte Bettzeit", "Std.", { _, _, n -> n.bedH?.minus(23.0) }),
+        Feature("Schlafdauer", "Std.", { a, _, n -> Eff(a.settings, a).sleep(n)?.div(60) }),
+    )
+    private fun habitFeatures() = Insights.HABITS.map { h -> Feature(h, "ja", { a, d, _ -> a.journal[d.date]?.let { if (h in it) 1.0 else 0.0 } }) }
+
+    data class Effect(val name: String, val perUnit: Double, val unit: String, val impact: Double)
+    data class Model(val target: String, val n: Int, val r2: Double, val mae: Double?, val effects: List<Effect>, val coef: DoubleArray, val mean: DoubleArray, val sd: DoubleArray, val intercept: Double, val feats: List<Feature>)
+
+    /** Ridge-Regression mit standardisierten Merkmalen, gelöst über die Normalgleichungen. */
+    fun train(data: AppData, target: String = "Tagesform", days: Int = 120, holdout: Int = 0): Model? {
+        val feats = (BASE + habitFeatures())
+        val rows = mutableListOf<Pair<DoubleArray, Double>>()
+        val start = LocalDate.now().minusDays(days.toLong())
+        var dd = start
+        while (dd.isBefore(LocalDate.now())) {
+            val d = data.day(dd.toString()); val n = data.day(dd.plusDays(1).toString())
+            val y = (if (target == "Tagesform") n.form else n.sleepScore)?.toDouble()
+            dd = dd.plusDays(1)
+            if (y == null) continue
+            val x = feats.map { it.f(data, d, n) }
+            if (x.take(BASE.size).count { it != null } < 2) continue
+            rows += x.map { it ?: Double.NaN }.toDoubleArray() to y
+        }
+        if (rows.size < 14) return null
+        // Merkmale ohne Varianz oder mit zu wenigen Werten weglassen
+        val keep = feats.indices.filter { j ->
+            val v = rows.map { it.first[j] }.filter { !it.isNaN() }
+            v.size >= rows.size * 0.5 && v.size >= 8 && (v.maxOrNull()!! - v.minOrNull()!!) > 1e-6
+        }
+        if (keep.isEmpty()) return null
+        val fs = keep.map { feats[it] }
+        val k = keep.size
+        val mean = DoubleArray(k) { j -> rows.map { it.first[keep[j]] }.filter { !it.isNaN() }.average() }
+        val sd = DoubleArray(k) { j -> val v = rows.map { it.first[keep[j]] }.filter { !it.isNaN() }; sqrt(v.sumOf { (it - mean[j]) * (it - mean[j]) } / v.size).coerceAtLeast(1e-6) }
+        // fehlende Werte = Mittelwert (also 0 nach Standardisierung)
+        val X = rows.map { r -> DoubleArray(k) { j -> val v = r.first[keep[j]]; if (v.isNaN()) 0.0 else (v - mean[j]) / sd[j] } }
+        val Y = rows.map { it.second }
+        val trainN = (X.size - holdout).coerceAtLeast(10)
+        fun fit(nn: Int): Pair<DoubleArray, Double> {
+            val ym = Y.take(nn).average()
+            val A = Array(k) { DoubleArray(k) }; val b = DoubleArray(k)
+            for (i in 0 until nn) for (a in 0 until k) { b[a] += X[i][a] * (Y[i] - ym); for (c in 0 until k) A[a][c] += X[i][a] * X[i][c] }
+            val lambda = 3.0 + k  // stärkere Glättung bei vielen Merkmalen
+            for (a in 0 until k) A[a][a] += lambda
+            return solve(A, b) to ym
+        }
+        val (w, ym) = fit(trainN)
+        fun pred(x: DoubleArray, ww: DoubleArray, yy: Double) = yy + x.indices.sumOf { x[it] * ww[it] }
+        val mae = if (holdout > 0 && X.size > trainN) (trainN until X.size).map { abs(pred(X[it], w, ym) - Y[it]) }.average() else null
+        val (wAll, ymAll) = if (holdout > 0) fit(X.size) else w to ym
+        val ssTot = Y.sumOf { (it - ymAll) * (it - ymAll) }
+        val ssRes = X.indices.sumOf { val e = Y[it] - pred(X[it], wAll, ymAll); e * e }
+        val r2 = if (ssTot > 0) (1 - ssRes / ssTot).coerceIn(0.0, 1.0) else 0.0
+        val eff = fs.indices.map { j ->
+            val per = wAll[j] / sd[j]
+            val impact = if (fs[j].unit == "ja") per else wAll[j]  // Gewohnheit: ja gegen nein; sonst: eine typische Schwankung
+            Effect(fs[j].name, per, fs[j].unit, impact)
+        }.filter { abs(it.impact) >= 0.5 }.sortedByDescending { abs(it.impact) }
+        return Model(target, X.size, r2, mae, eff, wAll, mean, sd, ymAll, fs)
+    }
+
+    private fun solve(A: Array<DoubleArray>, b: DoubleArray): DoubleArray {
+        val n = b.size; val M = Array(n) { i -> A[i].copyOf() + b[i] }
+        for (c in 0 until n) {
+            var p = c; for (r in c + 1 until n) if (abs(M[r][c]) > abs(M[p][c])) p = r
+            val t = M[c]; M[c] = M[p]; M[p] = t
+            if (abs(M[c][c]) < 1e-12) continue
+            for (r in 0 until n) if (r != c) { val f = M[r][c] / M[c][c]; for (q in c..n) M[r][q] -= f * M[c][q] }
+        }
+        return DoubleArray(n) { if (abs(M[it][it]) < 1e-12) 0.0 else M[it][n] / M[it][it] }
+    }
+
+    /** Vorhersage der Tagesform für morgen bei verschiedenen Belastungen heute. */
+    fun forecast(data: AppData, m: Model): List<Pair<Double, Int>> {
+        val d = data.day(today()); val n = data.day(dateMinus(today(), 1)).let { Day(LocalDate.now().plusDays(1).toString(), bedH = it.bedH, sleepMin = Eff(data.settings, data).sleep(data.day(today()))) }
+        return listOf(4.0, 8.0, 12.0, 16.0).map { s ->
+            val x = DoubleArray(m.feats.size) { j ->
+                val raw = if (m.feats[j].name == "Belastung") s else m.feats[j].f(data, d, n)
+                if (raw == null) 0.0 else (raw - m.mean[j]) / m.sd[j]
+            }
+            s to (m.intercept + x.indices.sumOf { x[it] * m.coef[it] }).roundToInt().coerceIn(0, 100)
+        }
+    }
+
+    // ---------------- Gewichtstrend
+    data class Trend(val perWeek: Double, val now: Double, val etaDays: Int?, val text: String)
+    fun weightTrend(data: AppData): Trend? {
+        val e = Eff(data.settings, data)
+        val pts = (0L..41L).mapNotNull { n -> e.weight(data.day(dateMinus(today(), n)))?.let { -n.toDouble() to it } }
+        if (pts.size < 4) return null
+        val mx = pts.map { it.first }.average(); val my = pts.map { it.second }.average()
+        val slope = pts.sumOf { (it.first - mx) * (it.second - my) } / pts.sumOf { (it.first - mx) * (it.first - mx) }.coerceAtLeast(1e-6)
+        val now = my + slope * (0 - mx)
+        val goal = data.goal?.takeIf { it.type == "Gewicht" }?.target
+        val eta = if (goal != null && slope != 0.0 && (goal - now) / slope > 0) ((goal - now) / slope).roundToInt() else null
+        val pw = slope * 7
+        val text = when {
+            goal == null -> if (abs(pw) < 0.1) "Gewicht stabil." else "Trend ${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg pro Woche."
+            eta != null -> "Bei diesem Tempo erreichst du ${goal.de(1)} kg in etwa ${eta / 7} Wochen (${LocalDate.now().plusDays(eta.toLong()).let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }})."
+            else -> "Der Trend geht gerade vom Ziel weg (${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg/Woche)."
+        }
+        return Trend(pw, now, eta, text)
+    }
+
+    // ---------------- Empfehlungen
+    data class Rec(val id: String, val title: String, val text: String, val why: String, val base: Double, val route: String? = null)
+
+    fun recommendations(data: AppData): List<Rec> {
+        val out = mutableListOf<Rec>()
+        val t = data.day(today())
+        val st = Insights.status(data)
+        val tg = Insights.strainTarget(t.form)
+        val model = train(data)
+        // Training
+        when (st.name) {
+            "Überlastung", "Angestrengt" -> out += Rec("ruhetag", "Heute Ruhetag oder locker", "Deine Belastung liegt deutlich über dem Gewohnten. Spaziergang statt Training.", "Trainingszustand: ${st.name}", 0.95, "belastung")
+            "Abbau" -> out += Rec("mehrtraining", "Eine Einheit mehr diese Woche", "Du trainierst weniger als sonst. 30 Minuten locker reichen, um die Form zu halten.", "Trainingszustand: Abbau", 0.6, "belastung")
+            else -> {}
+        }
+        val s = Insights.strain(t.trimp) ?: 0.0
+        if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus deiner Tagesform", 0.55, "belastung")
+        if (st.focus.isNotEmpty() && st.focus[0] < 0.55) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
+        // Schlaf
+        Insights.bedtime(data)?.let { b ->
+            out += Rec("bett", "Heute ab ${Insights.clock(b.from)} ins Bett", "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}." + if (b.debt > 20) " Du hast ${b.debt.roundToInt()} min Schlafschuld." else "", "Aus Aufwachzeit, Schlafbedarf und Schlafschuld", if (b.debt > 30) 0.85 else 0.5)
+        }
+        // Gelerntes aus dem Modell: schädlichste Gewohnheit
+        model?.effects?.filter { it.unit == "ja" && it.impact < -2 }?.take(2)?.forEach { e ->
+            out += Rec("gewohnheit-${e.name}", "${e.name} meiden", "An Tagen mit „${e.name}“ liegt deine Tagesform danach im Schnitt ${abs(e.impact).roundToInt()} Punkte niedriger.", "Gelernt aus ${model.n} Tagen", 0.7 + (abs(e.impact) / 40).coerceAtMost(0.25), "coach")
+        }
+        model?.effects?.firstOrNull { it.name == "Späte Bettzeit" && it.perUnit < -1.5 }?.let { e ->
+            out += Rec("frueher", "Früher schlafen lohnt sich bei dir", "Jede Stunde später kostet dich etwa ${abs(e.perUnit).roundToInt()} Punkte Tagesform.", "Gelernt aus ${model.n} Tagen", 0.65)
+        }
+        // Stress
+        val sx = Insights.stress(data)
+        if ((sx.stressMin ?: 0.0) > 60 && (sx.stressMin ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressMin!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
+        if (sx.cumulative == "Hoch" || sx.cumulative == "Erhöht") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
+        // Körper
+        val body = Body.latest(data, 60)
+        body["Viszerales Fett"]?.second?.let { if (it >= 10) out += Rec("viszeral", "Bauchfett senken", "Viszerales Fett ${it.de(1)}. Regelmäßige Ausdauer in Zone 2 und weniger Zucker wirken hier am stärksten.", "Fitdays-Waage", 0.6, "koerper") }
+        body["Körperwasser"]?.second?.let { if (it < Body.range(Body.def("Körperwasser"), data.settings).first ?: 55.0) out += Rec("trinken", "Mehr trinken", "Körperwasser ${it.de(1)} % liegt unter dem Normbereich. Etwa 35 ml je kg Körpergewicht am Tag.", "Fitdays-Waage", 0.5, "koerper") }
+        val w = body["Gewicht"]?.second
+        if (w != null && (body["Proteine"]?.second ?: 18.0) < 16.0) out += Rec("eiweiss", "Mehr Eiweiß", "Dein Proteinanteil ist niedrig. Ziel: ${(w * 1.6).roundToInt()}–${(w * 2.0).roundToInt()} g Eiweiß am Tag.", "Fitdays-Waage", 0.55, "koerper")
+        Body.recomp(data)?.takeIf { it.lean < -0.5 && it.fat < 0 }?.let { out += Rec("muskeln", "Muskeln schützen", it.text, "Fettmasse und fettfreie Masse der letzten 4 Wochen", 0.7, "koerper") }
+        weightTrend(data)?.let { tr -> data.goal?.takeIf { it.type == "Gewicht" }?.let { g -> if (tr.etaDays == null) out += Rec("gewicht", "Gewichtsziel aus dem Blick", tr.text, "Regression über 6 Wochen", 0.6, "koerper") } }
+        // Biologisches Alter: größter Hebel
+        Insights.bioAge(data)?.parts?.firstOrNull { it.years > 0.8 }?.let { p ->
+            out += Rec("bio-${p.name}", "Größter Hebel: ${p.name}", "${p.name} (${p.value}) macht dich biologisch etwa ${p.years.de(1)} Jahre älter.", "Biologisches Alter", 0.5, "bioalter")
+        }
+        if (data.journal[dateMinus(today(), 1)] == null) out += Rec("tagebuch", "Tagebuch für gestern ausfüllen", "Je mehr Tage eingetragen sind, desto genauer lernt die App, was dir guttut.", "Lernt aus deinen Einträgen", 0.4, "tagebuch")
+        // Feedback: 👍 hebt, 👎 senkt die Rangfolge dieser Art von Empfehlung
+        return out.distinctBy { it.id }.sortedByDescending { score(data, it) }
+    }
+
+    fun kind(r: Rec) = r.id.substringBefore('-')
+    fun score(data: AppData, r: Rec): Double {
+        val fb = (data.recFeedback[kind(r)] ?: 0).toDouble()
+        return r.base * (2 / (1 + exp(-fb * 0.6)))
+    }
+}

@@ -55,6 +55,7 @@ data class Day(
     val vo2: Double? = null,
     val bpSys: Double? = null,
     val bpDia: Double? = null,
+    val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     // berechnet
     val form: Int? = null,
     val sleepScore: Int? = null,
@@ -87,6 +88,7 @@ data class Measure(
     val restingHr: Double? = null,
     val note: String = "",
     val source: String = "Eigene Eingabe",
+    val comp: Map<String, Double> = emptyMap(),   // Körperzusammensetzung der Waage (Schlüssel siehe Body.METRICS)
 )
 
 @Serializable
@@ -147,6 +149,7 @@ data class AppData(
     val notified: List<String> = emptyList(),
     val journal: Map<String, List<String>> = emptyMap(),  // Tagebuch: Datum → Gewohnheiten des Tages
     val labs: List<Lab> = emptyList(),
+    val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
 )
 
 @Serializable

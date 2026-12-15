@@ -74,6 +74,8 @@ data class WatchState(
     val form: Int? = null, val sleepScore: Int? = null, val energy: Int? = null,
     val restingHr: Double? = null, val hrv: Double? = null,
     val weight: Double? = null, val weightGoal: Double? = null,
+    val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
+    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
@@ -99,7 +101,7 @@ val LocalW = staticCompositionLocalOf { wpal(WatchState()) }
 object Link {
     private fun prefs(c: Context) = c.getSharedPreferences("fitness", Context.MODE_PRIVATE)
     fun load(c: Context): WatchState = try { J.decodeFromString(WatchState.serializer(), prefs(c).getString("state", null) ?: "{}") } catch (e: Exception) { WatchState() }
-    fun save(c: Context, json: String) = prefs(c).edit().putString("state", json).apply()
+    fun save(c: Context, json: String) { prefs(c).edit().putString("state", json).apply(); Surfaces.refresh(c) }
     fun flag(c: Context, k: String) = prefs(c).getBoolean(k, false)
     fun setFlag(c: Context, k: String) = prefs(c).edit().putBoolean(k, true).apply()
 
@@ -176,6 +178,7 @@ fun WearApp(s: WatchState) {
                     when (sc) {
                         "sports" -> SportList(s) { sport = it; screen = "run" }
                         "run" -> RunScreen(s, sport) { screen = "pager" }
+                        "atem" -> BreathWatch { screen = "pager" }
                         else -> Pages(s) { screen = it }
                     }
                 }
@@ -186,7 +189,7 @@ fun WearApp(s: WatchState) {
 
 @Composable
 fun Pages(s: WatchState, go: (String) -> Unit) {
-    val pages = buildList { if (s.question != null) add("frage"); add("ziele"); add("form"); add("plan"); add("gewicht") }
+    val pages = buildList { if (s.question != null) add("frage"); add("ziele"); add("form"); add("belastung"); add("plan"); add("gewicht") }
     val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(st, Modifier.fillMaxSize()) { i ->
@@ -195,6 +198,7 @@ fun Pages(s: WatchState, go: (String) -> Unit) {
                 "ziele" -> GoalsFace(s)
                 "form" -> FormFace(s)
                 "plan" -> PlanFace(s, go)
+                "belastung" -> StrainFace(s, go)
                 else -> WeightFace(s)
             }
         }

@@ -27,6 +27,7 @@ class HealthRepo(private val ctx: Context) {
             FloorsClimbedRecord::class, ExerciseSessionRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class,
             HeartRateVariabilityRmssdRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class,
             RespiratoryRateRecord::class, SkinTemperatureRecord::class, Vo2MaxRecord::class, BloodPressureRecord::class,
+            LeanBodyMassRecord::class, BoneMassRecord::class, BodyWaterMassRecord::class, BasalMetabolicRateRecord::class,
         )
         val PERMISSIONS: Set<String> = TYPES.map { HealthPermission.getReadPermission(it) }.toSet() +
             "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
@@ -88,7 +89,7 @@ class HealthRepo(private val ctx: Context) {
         val days = mutableMapOf<String, Day>()
         fun upd(d: String, f: (Day) -> Day) { days[d] = f(days[d] ?: (store.value.days[d] ?: Day(d)).copy(
             steps = null, distanceM = null, activeKcal = null, totalKcal = null, floors = null, activeMin = null,
-            restingHr = null, hrv = null, resp = null, weight = null, bodyFat = null, sleepMin = null, deepMin = null,
+            restingHr = null, hrv = null, resp = null, weight = null, bodyFat = null, sleepMin = null, deepMin = null, comp = emptyMap(),
             remMin = null, awakeMin = null, inBedMin = null, wakeUps = null, sleepMid = null, latencyMin = null)) }
         var d = from
         while (!d.isAfter(to)) { upd(d.toString()) { it }; d = d.plusDays(1) }
@@ -192,6 +193,12 @@ class HealthRepo(private val ctx: Context) {
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
             }
         }
+        // Körperzusammensetzung der Waage (Fitdays schreibt je nach Einstellung diese Werte)
+        fun comp(k: String, date: String, v: Double) = upd(date) { it.copy(comp = it.comp + (k to v)) }
+        safe(errors, "Fettfreie Masse") { pref("Gewicht", read(LeanBodyMassRecord::class, startI, endI, emptySet())).forEach { comp("Fettfreie Masse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Knochenmasse") { pref("Gewicht", read(BoneMassRecord::class, startI, endI, emptySet())).forEach { comp("Knochenmasse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Wasser") { pref("Gewicht", read(BodyWaterMassRecord::class, startI, endI, emptySet())).forEach { comp("Wassergehalt", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Grundumsatz") { pref("Gewicht", read(BasalMetabolicRateRecord::class, startI, endI, emptySet())).forEach { comp("Grundumsatz", it.time.atZone(zone).toLocalDate().toString(), it.basalMetabolicRate.inKilocaloriesPerDay) } }
         safe(errors, "VO2max") {
             val recs = read(Vo2MaxRecord::class, startI, endI, emptySet()); seen("VO2max", recs)
             pref("VO2max", recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(vo2 = v.last().vo2MillilitersPerMinuteKilogram) } }

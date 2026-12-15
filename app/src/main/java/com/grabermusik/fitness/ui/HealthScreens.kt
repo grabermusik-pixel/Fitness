@@ -73,10 +73,11 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
             Spacer(Modifier.height(if (wide) 230.dp else 190.dp))
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { FormHero(d, nav); VitalStrip(d); JournalCard(vm, d, nav); GoalsCard(d, nav); StressCard(d, nav); BedtimeCard(d) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { MonitorBanner(d, nav); WeightCard(d, nav); BioAgeCard(d, nav); WeekFormCard(d, nav); LabsCard(d, nav) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { MonitorBanner(d, nav); CoachCard(vm, d, nav); WeightCard(d, nav); BioAgeCard(d, nav); WeekFormCard(d, nav); LabsCard(d, nav) }
             } else {
                 Box(Modifier.rise(0)) { FormHero(d, nav) }
                 Box(Modifier.rise(1)) { MonitorBanner(d, nav) }
+                Box(Modifier.rise(1)) { CoachCard(vm, d, nav) }
                 Box(Modifier.rise(2)) { VitalStrip(d) }
                 Box(Modifier.rise(3)) { GoalsCard(d, nav) }
                 Box(Modifier.rise(3)) { JournalCard(vm, d, nav) }
@@ -300,7 +301,9 @@ fun BodyScreen(d: AppData, nav: Nav) {
             CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("Körperfett"); T(fat?.let { "${it.de(1)} %" } ?: "–", 20, FontWeight.SemiBold) }
             CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("BMI"); T(if (now != null && h > 0) (now / (h / 100.0 * h / 100.0)).de(1) else "–", 20, FontWeight.SemiBold) }
         }
-        BigButton("Gewicht manuell eintragen") { nav.go("nachtragen:Messwert") }
+        BigButton("Messung der Waage eintragen") { nav.go("nachtragen:Messwert") }
+        Coach.weightTrend(d)?.let { tr -> CardBox(pad = 14.dp) { Lbl("Trend · 6 Wochen"); T("${if (tr.perWeek >= 0) "+" else "−"}${abs(tr.perWeek).de(2)} kg pro Woche", 17, FontWeight.Bold); Lbl(tr.text) } }
+        BodyCompCard(d)
         CardBox(pad = 12.dp) {
             Lbl("Letzte Messungen")
             val rows = (0L..60L).mapNotNull { i -> val day = d.day(dateMinus(today(), i)); e.weight(day)?.let { day.date to it } }.take(8)

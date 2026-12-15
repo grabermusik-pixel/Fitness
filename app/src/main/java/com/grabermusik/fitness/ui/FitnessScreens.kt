@@ -336,6 +336,7 @@ fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
     var fat by remember { mutableStateOf("") }
     var rhr by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    val scale = remember { mutableStateMapOf<String, String>() }
     Page {
         BackRow("Zurück", nav.back)
         H1("Nachtragen")
@@ -360,6 +361,7 @@ fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
                 Field("Körperfett in %", fat, { fat = it }, Modifier.weight(1f), KeyboardType.Decimal)
             }
             Field("Ruhepuls", rhr, { rhr = it }, keyboard = KeyboardType.Number)
+            ScaleEntry(scale)
             Lbl("Wird als „Eigene Eingabe“ gespeichert. Welche Quelle zählt, legst du unter Quellen fest.")
         }
         Field("Notiz", note, { note = it }, singleLine = false)
@@ -372,7 +374,7 @@ fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
                 val w = Workout("m-" + UUID.randomUUID(), sport, ld.atTime(lt).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), m, parseDe(dist), parseDe(kcal), parseDe(hr), null, "Eigene Eingabe", note = note)
                 vm.update { it.copy(workouts = (listOf(w) + it.workouts).sortedByDescending { x -> x.start }) }
             } else {
-                val ms = Measure(ld.toString(), lt.toString(), parseDe(weight), parseDe(fat), parseDe(rhr), note)
+                val ms = Measure(ld.toString(), lt.toString(), parseDe(weight), parseDe(fat), parseDe(rhr), note, comp = scale.mapNotNull { (k, v) -> parseDe(v)?.let { k to it } }.toMap())
                 if (ms.weight == null && ms.bodyFat == null && ms.restingHr == null) { vm.toast = "Bitte einen Wert eintragen"; return@BigButton }
                 vm.update { it.copy(measures = it.measures + ms) }
             }
