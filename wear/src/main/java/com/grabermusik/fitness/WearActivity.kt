@@ -148,7 +148,7 @@ class WearActivity : ComponentActivity() {
         setContent { WearApp(state) }
     }
 
-    override fun onNewIntent(intent: Intent) {
+    override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("summary", false)) { startScreen = "summary"; setContent { WearApp(state) } }
     }
