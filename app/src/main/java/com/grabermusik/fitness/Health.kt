@@ -1,0 +1,208 @@
+package com.grabermusik.fitness
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.Period
+import java.time.ZoneId
+import kotlin.reflect.KClass
+
+/** Liest alles aus Health Connect: Pixel Watch (über Fitbit), Oura, Fitdays und andere Apps. */
+class HealthRepo(private val ctx: Context) {
+    val available: Boolean get() = HealthConnectClient.getSdkStatus(ctx) == HealthConnectClient.SDK_AVAILABLE
+    private val client by lazy { HealthConnectClient.getOrCreate(ctx) }
+
+    companion object {
+        val TYPES: List<KClass<out Record>> = listOf(
+            StepsRecord::class, DistanceRecord::class, ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class,
+            FloorsClimbedRecord::class, ExerciseSessionRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class,
+            HeartRateVariabilityRmssdRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class,
+            RespiratoryRateRecord::class,
+        )
+        val PERMISSIONS: Set<String> = TYPES.map { HealthPermission.getReadPermission(it) }.toSet() +
+            "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+
+        fun sportOf(t: Int): String = when (t) {
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Laufen"
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Gehen"
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Wandern"
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING, ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "Radfahren"
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL, ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Schwimmen"
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING, ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
+            ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "Krafttraining"
+            ExerciseSessionRecord.EXERCISE_TYPE_YOGA, ExerciseSessionRecord.EXERCISE_TYPE_PILATES,
+            ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING -> "Yoga"
+            ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "Intervalle"
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE, ExerciseSessionRecord.EXERCISE_TYPE_ROWING -> "Rudern"
+            ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "Crosstrainer"
+            ExerciseSessionRecord.EXERCISE_TYPE_DANCING -> "Tanzen"
+            ExerciseSessionRecord.EXERCISE_TYPE_SOCCER -> "Fußball"
+            ExerciseSessionRecord.EXERCISE_TYPE_TENNIS -> "Tennis"
+            else -> "Sonstiges"
+        }
+    }
+
+    suspend fun granted(): Set<String> = if (!available) emptySet() else try {
+        client.permissionController.getGrantedPermissions()
+    } catch (e: Exception) { emptySet() }
+
+    private fun origin(s: Settings, metric: String): Set<DataOrigin> {
+        val p = s.sources[metric]
+        return if (p == null || p == "auto" || p == OURA_API || p == MANUAL) emptySet() else setOf(DataOrigin(p))
+    }
+
+    private suspend fun <T : Record> read(type: KClass<T>, start: Instant, end: Instant, orig: Set<DataOrigin>): List<T> {
+        val out = mutableListOf<T>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(start, end), dataOriginFilter = orig, pageToken = token))
+            out += r.records
+            token = r.pageToken
+        } while (token != null && out.size < 20000)
+        return out
+    }
+
+    private inline fun <T> safe(errors: MutableList<String>, what: String, f: () -> T): T? = try {
+        f()
+    } catch (e: SecurityException) { null } catch (e: Exception) { errors += "$what: ${e.message}"; null }
+
+    /** Liest die letzten [daysBack] Tage und schreibt sie in den Speicher. Gibt Fehlermeldungen zurück. */
+    suspend fun sync(store: Store, daysBack: Int = 30): List<String> {
+        val errors = mutableListOf<String>()
+        if (!available) return listOf("Health Connect ist nicht verfügbar")
+        val s = store.value.settings
+        val zone = ZoneId.systemDefault()
+        val to = LocalDate.now()
+        val from = to.minusDays(daysBack.toLong() - 1)
+        val startI = from.atStartOfDay(zone).toInstant()
+        val endI = to.plusDays(1).atStartOfDay(zone).toInstant()
+        val days = mutableMapOf<String, Day>()
+        fun upd(d: String, f: (Day) -> Day) { days[d] = f(days[d] ?: (store.value.days[d] ?: Day(d)).copy(
+            steps = null, distanceM = null, activeKcal = null, totalKcal = null, floors = null, activeMin = null,
+            restingHr = null, hrv = null, resp = null, weight = null, bodyFat = null, sleepMin = null, deepMin = null,
+            remMin = null, awakeMin = null, inBedMin = null, wakeUps = null, sleepMid = null, latencyMin = null)) }
+        var d = from
+        while (!d.isAfter(to)) { upd(d.toString()) { it }; d = d.plusDays(1) }
+
+        suspend fun agg(metric: String, m: Set<androidx.health.connect.client.aggregate.AggregateMetric<*>>) =
+            client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(m, TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()), Period.ofDays(1), origin(s, metric)))
+
+        safe(errors, "Schritte") { agg("Schritte", setOf(StepsRecord.COUNT_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(steps = r.result[StepsRecord.COUNT_TOTAL]) } } }
+        safe(errors, "Distanz") { agg("Distanz", setOf(DistanceRecord.DISTANCE_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(distanceM = r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters) } } }
+        safe(errors, "Kalorien") { agg("Kalorien", setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeKcal = r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories) } } }
+        safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
+        safe(errors, "Etagen") { agg("Etagen", setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(floors = r.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]) } } }
+        safe(errors, "Aktive Minuten") { agg("Training", setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeMin = r.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble()) } } }
+        safe(errors, "Ruhepuls") { agg("Ruhepuls", setOf(RestingHeartRateRecord.BPM_AVG)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(restingHr = r.result[RestingHeartRateRecord.BPM_AVG]?.toDouble()) } } }
+        safe(errors, "Gewicht") { agg("Gewicht", setOf(WeightRecord.WEIGHT_AVG)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(weight = r.result[WeightRecord.WEIGHT_AVG]?.inKilograms) } } }
+
+        // Nachtwerte gehören zum Morgen: alles ab 18 Uhr zählt zum nächsten Tag
+        fun nightDate(t: Instant): String { val l = t.atZone(zone); return (if (l.hour >= 18) l.toLocalDate().plusDays(1) else l.toLocalDate()).toString() }
+        val origins = store.value.origins.toMutableMap()
+        fun seen(metric: String, recs: List<Record>) { origins[metric] = (origins[metric].orEmpty() + recs.map { it.metadata.dataOrigin.packageName }).distinct() }
+
+        safe(errors, "HRV") {
+            val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
+            recs.groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
+        }
+        safe(errors, "Atmung") {
+            val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
+            recs.groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
+        }
+        safe(errors, "Körperfett") {
+            val recs = read(BodyFatRecord::class, startI, endI, origin(s, "Körperfett")); seen("Körperfett", recs)
+            recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
+        }
+        safe(errors, "Schlaf") {
+            val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
+            recs.groupBy { it.endTime.atZone(zone).toLocalDate().toString() }.forEach { (k, list) ->
+                var sleep = 0.0; var deep = 0.0; var rem = 0.0; var awake = 0.0; var inBed = 0.0; var ups = 0; var latency: Double? = null
+                list.forEach { ses ->
+                    inBed += Duration.between(ses.startTime, ses.endTime).toMinutes()
+                    if (ses.stages.isEmpty()) sleep += Duration.between(ses.startTime, ses.endTime).toMinutes()
+                    ses.stages.forEachIndexed { i, st ->
+                        val m = Duration.between(st.startTime, st.endTime).toMinutes().toDouble()
+                        when (st.stage) {
+                            SleepSessionRecord.STAGE_TYPE_DEEP -> { deep += m; sleep += m }
+                            SleepSessionRecord.STAGE_TYPE_REM -> { rem += m; sleep += m }
+                            SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING -> sleep += m
+                            SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> {
+                                awake += m
+                                if (i == 0) latency = m else if (i < ses.stages.size - 1) ups++
+                            }
+                        }
+                    }
+                }
+                val main = list.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
+                val mid = main.startTime.plus(Duration.between(main.startTime, main.endTime).dividedBy(2))
+                val midH = Duration.between(LocalDate.parse(k).atStartOfDay(zone).toInstant(), mid).toMinutes() / 60.0
+                upd(k) { it.copy(sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = awake, inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+            }
+        }
+        // Quellen sichtbar machen (eine Woche reicht)
+        val weekStart = to.minusDays(6).atStartOfDay(zone).toInstant()
+        safe(errors, "Quellen") {
+            seen("Schritte", read(StepsRecord::class, weekStart, endI, emptySet()))
+            seen("Distanz", read(DistanceRecord::class, weekStart, endI, emptySet()))
+            seen("Kalorien", read(ActiveCaloriesBurnedRecord::class, weekStart, endI, emptySet()))
+            seen("Etagen", read(FloorsClimbedRecord::class, weekStart, endI, emptySet()))
+            seen("Ruhepuls", read(RestingHeartRateRecord::class, weekStart.minus(Duration.ofDays(7)), endI, emptySet()))
+            seen("Gewicht", read(WeightRecord::class, startI, endI, emptySet()))
+        }
+
+        // Trainings
+        val hcWorkouts = mutableListOf<Workout>()
+        safe(errors, "Trainings") {
+            val recs = read(ExerciseSessionRecord::class, startI, endI, origin(s, "Training")); seen("Training", recs)
+            recs.forEach { r ->
+                val range = TimeRangeFilter.between(r.startTime, r.endTime)
+                val a = safe(errors, "Trainingsdetails") {
+                    client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX), range))
+                }
+                hcWorkouts += Workout(
+                    id = "hc-" + r.metadata.id,
+                    sport = sportOf(r.exerciseType),
+                    start = r.startTime.toEpochMilli(),
+                    durationMin = Duration.between(r.startTime, r.endTime).toMinutes().toDouble(),
+                    distanceKm = a?.get(DistanceRecord.DISTANCE_TOTAL)?.inKilometers?.takeIf { it > 0.01 },
+                    kcal = a?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories,
+                    avgHr = a?.get(HeartRateRecord.BPM_AVG)?.toDouble(),
+                    maxHr = a?.get(HeartRateRecord.BPM_MAX)?.toDouble(),
+                    source = sourceName(r.metadata.dataOrigin.packageName),
+                    note = r.title,
+                )
+            }
+        }
+
+        store.update { old ->
+            val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() }
+            val rpe = old.workouts.associate { it.id to it.rpe }
+            val merged = (keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) }).sortedByDescending { it.start }
+            old.copy(days = old.days + days, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
+        }
+        return errors
+    }
+}
+
+fun sourceName(pkg: String): String = when {
+    pkg == OURA_API -> "Oura direkt"
+    pkg == MANUAL -> "Eigene Eingabe"
+    pkg == "auto" -> "Automatisch"
+    pkg.contains("fitbit", true) -> "Pixel Watch (Fitbit)"
+    pkg.contains("ouraring", true) -> "Oura"
+    pkg.contains("fitdays", true) || pkg.contains("icomon", true) -> "Fitdays"
+    pkg == "com.google.android.apps.fitness" -> "Google Fit"
+    pkg.contains("samsung", true) -> "Samsung Health"
+    pkg.contains("healthdata", true) -> "Health Connect"
+    pkg == "com.grabermusik.fitness" -> "Diese App"
+    else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+}

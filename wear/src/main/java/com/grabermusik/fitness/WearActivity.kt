@@ -1,0 +1,485 @@
+package com.grabermusik.fitness
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Text
+import com.google.android.gms.wearable.DataClient
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.util.UUID
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+@Serializable
+data class WatchState(
+    val date: String = "",
+    val steps: Long = 0, val stepsGoal: Double = 10000.0,
+    val kcal: Double = 0.0, val kcalGoal: Double = 650.0,
+    val activeMin: Double = 0.0, val activeGoal: Double = 30.0,
+    val floors: Double = 0.0, val floorsGoal: Double = 10.0,
+    val distKm: Double = 0.0, val distGoal: Double = 7.0,
+    val sleepMin: Double = 0.0, val sleepGoal: Double = 480.0,
+    val form: Int? = null, val sleepScore: Int? = null, val energy: Int? = null,
+    val restingHr: Double? = null, val hrv: Double? = null,
+    val weight: Double? = null, val weightGoal: Double? = null,
+    val accent: Long = 0xFFC6F24E, val mode: Int = 0,
+    val question: String? = null, val questionText: String? = null,
+    val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
+    val autoPause: Boolean = true, val birthYear: Int = 0,
+    val updated: Long = 0,
+)
+
+@Serializable data class Workout(val id: String, val sport: String, val start: Long, val durationMin: Double, val distanceKm: Double? = null, val kcal: Double? = null, val avgHr: Double? = null, val maxHr: Double? = null, val source: String = "Uhr-App", val rpe: Int? = null, val note: String? = null, val zoneMin: List<Double> = emptyList(), val sets: Int? = null)
+@Serializable data class Measure(val date: String, val time: String = "", val weight: Double? = null, val bodyFat: Double? = null, val restingHr: Double? = null, val note: String = "", val source: String = "Uhr")
+@Serializable data class DayTag(val date: String, val tags: List<String>, val note: String = "")
+
+val J = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+class WPal(val dark: Boolean, val bg: Color, val card: Color, val line: Color, val text: Color, val muted: Color, val accent: Color, val accentText: Color, val onAccent: Color, val blue: Color, val warn: Color, val blue3: Color, val blue2: Color)
+fun wpal(s: WatchState): WPal {
+    val a = Color(s.accent); val dark = s.mode != 1
+    val on = if (a.luminance() > 0.35f) Color(0xFF0D100F) else Color.White
+    return if (dark) WPal(true, Color.Black, Color(0xFF252B28), Color(0xFF1E2421), Color(0xFFF2F5F3), Color(0xFF9BA5A0), a, a, on, Color(0xFF7CC4FF), Color(0xFFFF8A5B), Color(0xFFB9E0FF), Color(0xFF3D6E96))
+    else WPal(false, Color.White, Color(0xFFE0E6E1), Color(0xFFE0E6E1), Color(0xFF121614), Color(0xFF59645E), a, lerp(a, Color.Black, 0.45f), on, Color(0xFF1F6FB2), Color(0xFFC4501F), Color(0xFF7FB2DD), Color(0xFF7FB2DD))
+}
+val LocalW = staticCompositionLocalOf { wpal(WatchState()) }
+
+object Link {
+    private fun prefs(c: Context) = c.getSharedPreferences("fitness", Context.MODE_PRIVATE)
+    fun load(c: Context): WatchState = try { J.decodeFromString(WatchState.serializer(), prefs(c).getString("state", null) ?: "{}") } catch (e: Exception) { WatchState() }
+    fun save(c: Context, json: String) = prefs(c).edit().putString("state", json).apply()
+    fun flag(c: Context, k: String) = prefs(c).getBoolean(k, false)
+    fun setFlag(c: Context, k: String) = prefs(c).edit().putBoolean(k, true).apply()
+
+    suspend fun send(c: Context, path: String, json: String) {
+        val p = prefs(c)
+        val queue = (p.getStringSet("queue", emptySet()) ?: emptySet()).toMutableSet()
+        queue += "$path|$json"
+        try {
+            val nodes = Wearable.getNodeClient(c).connectedNodes.await()
+            if (nodes.isNotEmpty()) {
+                queue.toList().forEach { item ->
+                    val pth = item.substringBefore('|'); val body = item.substringAfter('|')
+                    nodes.forEach { n -> Wearable.getMessageClient(c).sendMessage(n.id, pth, body.toByteArray()).await() }
+                    queue -= item
+                }
+            }
+        } catch (_: Exception) { }
+        p.edit().putStringSet("queue", queue).apply()
+    }
+
+    suspend fun fetch(c: Context): WatchState? = try {
+        val items = Wearable.getDataClient(c).dataItems.await()
+        var found: String? = null
+        items.forEach { if (it.uri.path == "/state") found = DataMapItem.fromDataItem(it).dataMap.getString("json") }
+        items.release()
+        found?.also { save(c, it) }?.let { J.decodeFromString(WatchState.serializer(), it) }
+    } catch (e: Exception) { null }
+}
+
+class WearActivity : ComponentActivity() {
+    private var state by mutableStateOf(WatchState())
+    private val listener = DataClient.OnDataChangedListener { buf: DataEventBuffer ->
+        buf.forEach { e -> if (e.dataItem.uri.path == "/state") DataMapItem.fromDataItem(e.dataItem).dataMap.getString("json")?.let { Link.save(this, it); state = J.decodeFromString(WatchState.serializer(), it) } }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        state = Link.load(this)
+        setContent { WearApp(state) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Wearable.getDataClient(this).addListener(listener)
+        lifecycleScopeLaunch { Link.fetch(this)?.let { state = it }; Link.send(this, "/sync", "{}") }
+    }
+
+    override fun onPause() { super.onPause(); Wearable.getDataClient(this).removeListener(listener) }
+
+    private fun lifecycleScopeLaunch(block: suspend () -> Unit) { lifecycleScope.launch { block() } }
+}
+
+fun vibrate(c: Context, ms: Long = 60) {
+    try {
+        val v = c.getSystemService(Vibrator::class.java)
+        v?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+    } catch (_: Exception) { }
+}
+
+@Composable
+fun WText(text: String, size: Int, weight: FontWeight = FontWeight.Normal, color: Color = LocalW.current.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center, maxLines: Int = 2) =
+    Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, textAlign = align, maxLines = maxLines)
+
+@Composable
+fun WearApp(s: WatchState) {
+    val pal = wpal(s)
+    var screen by remember { mutableStateOf("pager") }
+    var sport by remember { mutableStateOf("Laufen") }
+    CompositionLocalProvider(LocalW provides pal) {
+        MaterialTheme {
+            Box(Modifier.fillMaxSize().background(pal.bg)) {
+                BackHandler(enabled = screen != "pager" && screen != "run") { screen = "pager" }
+                AnimatedContent(screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320), 0.92f)) togetherWith fadeOut(tween(120)) }, label = "w") { sc ->
+                    when (sc) {
+                        "sports" -> SportList(s) { sport = it; screen = "run" }
+                        "run" -> RunScreen(s, sport) { screen = "pager" }
+                        else -> Pages(s) { screen = it }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Pages(s: WatchState, go: (String) -> Unit) {
+    val pages = buildList { if (s.question != null) add("frage"); add("ziele"); add("form"); add("plan"); add("gewicht") }
+    val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(st, Modifier.fillMaxSize()) { i ->
+            when (pages[i]) {
+                "frage" -> Question(s)
+                "ziele" -> GoalsFace(s)
+                "form" -> FormFace(s)
+                "plan" -> PlanFace(s, go)
+                else -> WeightFace(s)
+            }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            pages.indices.forEach { i -> Box(Modifier.size(if (i == st.currentPage) 6.dp else 4.dp).clip(CircleShape).background(if (i == st.currentPage) LocalW.current.text else LocalW.current.muted.copy(alpha = 0.5f))) }
+        }
+    }
+}
+
+@Composable
+fun animIn(target: Float, delayMs: Int = 0): Float {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(delayMs.toLong()); shown = true }
+    val a by animateFloatAsState(if (shown) target.coerceIn(0f, 1f) else 0f, spring(0.75f, 40f), label = "a")
+    return a
+}
+
+@Composable
+fun GoalsFace(s: WatchState) {
+    val p = LocalW.current
+    val ctx = LocalContext.current
+    val g = listOf(
+        Triple(s.steps.toDouble() / s.stepsGoal, p.accent, "Schritte"), Triple(s.kcal / s.kcalGoal, p.warn, "Kalorien"), Triple(s.activeMin / s.activeGoal, p.blue, "Aktive Min."),
+        Triple(s.floors / s.floorsGoal, p.blue3, "Etagen"), Triple(s.distKm / s.distGoal, p.blue2, "Kilometer"), Triple(s.sleepMin / s.sleepGoal, p.muted, "Schlaf"))
+    val fr = g.mapIndexed { i, x -> animIn(x.first.toFloat(), 150 + i * 100) }
+    val reached = g.count { it.first >= 1 }
+    var party by remember { mutableStateOf(false) }
+    LaunchedEffect(reached, s.date) {
+        val key = "feier-${s.date}-$reached"
+        if (reached > 0 && s.date == LocalDate.now().toString() && !Link.flag(ctx, key)) { Link.setFlag(ctx, key); party = true; vibrate(ctx, 250); delay(4000); party = false }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 7.dp.toPx(); val tl = Offset(sw / 2 + 2, sw / 2 + 2); val sz = Size(size.width - sw - 4, size.height - sw - 4)
+            g.forEachIndexed { i, x ->
+                val start = -87f + i * 60f
+                drawArc(p.line, start, 54f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+                if (fr[i] > 0.01f) drawArc(x.second, start, 54f * fr[i], false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WText("Tagesziele", 12, FontWeight.SemiBold, p.muted)
+            Spacer(Modifier.height(4.dp))
+            val cells = listOf(
+                "%,d".format(s.steps).replace(',', '.') to "/${(s.stepsGoal / 1000).roundToInt()}k", "${s.kcal.roundToInt()}" to "/${s.kcalGoal.roundToInt()}",
+                "${s.activeMin.roundToInt()}" to "/${s.activeGoal.roundToInt()} min", "${s.floors.roundToInt()}" to "/${s.floorsGoal.roundToInt()}",
+                "%.1f".format(s.distKm).replace('.', ',') to "/${s.distGoal.roundToInt()} km", "${(s.sleepMin / 60).toInt()}:${"%02d".format((s.sleepMin % 60).toInt())}" to " Std.")
+            cells.chunked(2).forEachIndexed { r, row ->
+                Row(Modifier.width(176.dp)) {
+                    row.forEachIndexed { c, (v, u) ->
+                        val idx = r * 2 + c
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(g[idx].second)); Spacer(Modifier.width(4.dp))
+                            WText(v, 14, FontWeight.SemiBold, maxLines = 1); WText(u, 10, color = p.muted, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            WText("$reached von 6 erreicht", 12, FontWeight.SemiBold, p.accentText)
+        }
+        if (party) Celebration("Geschafft!", "$reached ${if (reached == 1) "Ziel" else "Ziele"} erreicht")
+    }
+}
+
+@Composable
+fun Celebration(title: String, sub: String) {
+    val p = LocalW.current
+    val inf = rememberInfiniteTransition(label = "c")
+    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "t")
+    val cols = listOf(p.accent, p.blue, p.warn, p.blue3)
+    Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            (0 until 16).forEach { i ->
+                val ph = (t + i * 0.37f) % 1f
+                val x = size.width * (0.1f + (i * 0.053f) % 0.8f)
+                val y = -20f + ph * (size.height + 40f)
+                rotate(ph * 540f, Offset(x, y)) { drawRect(cols[i % 4], Offset(x - 4, y - 6), Size(8.dp.toPx() / 1.5f, 12.dp.toPx() / 1.5f)) }
+            }
+        }
+        val sc = animIn(1f)
+        Column(Modifier.graphicsLayer { scaleX = 0.6f + 0.4f * sc; scaleY = 0.6f + 0.4f * sc; alpha = sc }, horizontalAlignment = Alignment.CenterHorizontally) {
+            WText(title, 28, FontWeight.Bold); WText(sub, 14, FontWeight.SemiBold, p.accentText)
+        }
+    }
+}
+
+@Composable
+fun FormFace(s: WatchState) {
+    val p = LocalW.current
+    val f = animIn((s.form ?: 0) / 100f, 100); val sl = animIn((s.sleepScore ?: 0) / 100f, 220); val en = animIn((s.energy ?: 0) / 100f, 340)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            listOf(Triple(0f, f, if ((s.form ?: 100) >= 70) p.accent else p.warn), Triple(16f, sl, p.blue), Triple(32f, en, p.warn)).forEach { (inset, v, c) ->
+                val sw = 10.dp.toPx(); val o = inset.dp.toPx() + sw / 2 + 2; val sz = Size(size.width - 2 * o, size.height - 2 * o)
+                drawArc(p.line, 120f, 300f, false, Offset(o, o), sz, style = Stroke(sw, cap = StrokeCap.Round))
+                if (v > 0.01f) drawArc(c, 120f, 300f * v, false, Offset(o, o), sz, style = Stroke(sw, cap = StrokeCap.Round))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WText("Tagesform", 12, FontWeight.SemiBold, p.accentText)
+            WText(s.form?.toString() ?: "–", 50, FontWeight.Bold)
+            Row { WText("Schlaf ${s.sleepScore ?: "–"}", 12, FontWeight.SemiBold, p.blue); Spacer(Modifier.width(10.dp)); WText("Energie ${s.energy?.let { "$it %" } ?: "–"}", 12, FontWeight.SemiBold, p.warn) }
+            Spacer(Modifier.height(4.dp))
+            WText(when { s.form == null -> "Noch keine Daten"; s.form >= 85 -> "Optimal erholt"; s.form >= 70 -> "Gut erholt"; else -> "Schone dich heute" }, 12, color = p.muted)
+        }
+    }
+}
+
+@Composable
+fun CapButton(text: String, color: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxWidth().height(58.dp).background(color).clickable(onClick = onClick).padding(bottom = 10.dp), contentAlignment = Alignment.Center) { WText(text, 15, FontWeight.SemiBold, fg) }
+}
+
+@Composable
+fun PlanFace(s: WatchState, go: (String) -> Unit) {
+    val p = LocalW.current
+    Box(Modifier.fillMaxSize().clip(CircleShape)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 9.dp.toPx(); val tl = Offset(sw / 2 + 2, sw / 2 + 2); val sz = Size(size.width - sw - 4, size.height - sw - 4)
+            val n = s.planTotal.coerceAtLeast(1); val seg = 360f / n
+            (0 until n).forEach { i -> drawArc(if (i < s.planDone) p.accent else p.line, -90f + i * seg + 3, seg - 6, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round)) }
+        }
+        Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            WText(if (s.planTotal > 0) "Heute im Plan · ${s.planDone} von ${s.planTotal}" else "Training", 12, FontWeight.SemiBold, p.muted)
+            WText(s.planToday ?: "Ruhetag", 22, FontWeight.Bold)
+            s.planNext?.let { WText(it, 12, color = p.muted) }
+        }
+        CapButton("Training starten", p.accent, p.onAccent, Modifier.align(Alignment.BottomCenter)) { go("sports") }
+    }
+}
+
+@Composable
+fun WeightFace(s: WatchState) {
+    val p = LocalW.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var t by remember(s.weight) { mutableIntStateOf(((s.weight ?: 80.0) * 10).roundToInt()) }
+    var saved by remember { mutableStateOf(false) }
+    val goal = s.weightGoal
+    val frac = if (goal != null && s.weight != null && s.weight != goal) (1 - (t / 10.0 - goal) / (s.weight - goal + 3)).toFloat().coerceIn(0.02f, 1f) else 0.5f
+    val a by animateFloatAsState(frac, spring(0.6f, 200f), label = "w")
+    Box(Modifier.fillMaxSize().clip(CircleShape)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 9.dp.toPx(); val tl = Offset(sw / 2 + 2, sw / 2 + 2); val sz = Size(size.width - sw - 4, size.height - sw - 4)
+            drawArc(p.line, 135f, 270f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(p.accent, 135f, 270f * a, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+        }
+        Column(Modifier.align(Alignment.Center).padding(bottom = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            WText("Gewicht" + (goal?.let { " · Ziel ${"%.1f".format(it).replace('.', ',')}" } ?: ""), 12, FontWeight.SemiBold, p.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundW("−") { t--; saved = false; vibrate(ctx, 15) }
+                WText("%.1f".format(t / 10.0).replace('.', ','), 36, FontWeight.Bold, modifier = Modifier.width(96.dp))
+                RoundW("+") { t++; saved = false; vibrate(ctx, 15) }
+            }
+            WText(if (saved) "Ans Handy gesendet" else "kg", 12, color = if (saved) p.accentText else p.muted)
+        }
+        CapButton(if (saved) "Gespeichert" else "Speichern", if (saved) p.card else p.accent, if (saved) p.text else p.onAccent, Modifier.align(Alignment.BottomCenter)) {
+            scope.launch { Link.send(ctx, "/weight", J.encodeToString(Measure.serializer(), Measure(LocalDate.now().toString(), java.time.LocalTime.now().withNano(0).toString(), weight = t / 10.0))); saved = true; vibrate(ctx, 120) }
+        }
+    }
+}
+
+@Composable
+fun RoundW(label: String, onClick: () -> Unit) {
+    val p = LocalW.current
+    Box(Modifier.size(44.dp).clip(CircleShape).background(p.card).clickable(onClick = onClick), contentAlignment = Alignment.Center) { WText(label, 22, FontWeight.SemiBold) }
+}
+
+@Composable
+fun Question(s: WatchState) {
+    val p = LocalW.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<String?>(null) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) { val sw = 6.dp.toPx(); drawArc(p.warn, -90f, 360f, false, Offset(sw / 2 + 2, sw / 2 + 2), Size(size.width - sw - 4, size.height - sw - 4), style = Stroke(sw)) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 26.dp)) {
+            WText(s.questionText ?: "Ungewöhnlicher Tag", 12, FontWeight.SemiBold, p.warn)
+            WText(if (picked != null) "Danke!" else "Was war los?", 20, FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            listOf(listOf("Party", "Krank"), listOf("Stress", "Anderes")).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { t ->
+                        val on = picked == t
+                        Box(Modifier.width(86.dp).height(42.dp).clip(RoundedCornerShape(21.dp)).background(if (on) p.accent else p.card).clickable {
+                            picked = t; vibrate(ctx)
+                            s.question?.let { q -> scope.launch { Link.send(ctx, "/tag", J.encodeToString(DayTag.serializer(), DayTag(q, listOf(t)))) } }
+                        }, contentAlignment = Alignment.Center) { WText(t, 13, FontWeight.SemiBold, if (on) p.onAccent else p.text) }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun SportList(s: WatchState, pick: (String) -> Unit) {
+    val p = LocalW.current
+    val ls = rememberScalingLazyListState(initialCenterItemIndex = 2)
+    val perms = buildList {
+        add(Manifest.permission.ACTIVITY_RECOGNITION); add(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 36) add("android.permission.health.READ_HEART_RATE") else add(Manifest.permission.BODY_SENSORS)
+    }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { chosen?.let(pick) }
+    ScalingLazyColumn(Modifier.fillMaxSize(), state = ls, horizontalAlignment = Alignment.CenterHorizontally) {
+        item { WText("Training starten", 13, FontWeight.SemiBold, p.muted) }
+        items(SPORTS) { sp ->
+            Box(Modifier.fillMaxWidth(0.86f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(p.card).clickable { chosen = sp; launcher.launch(perms.toTypedArray()) }, contentAlignment = Alignment.Center) {
+                WText(sp, 16, FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+fun RunScreen(s: WatchState, sport: String, done: () -> Unit) {
+    val p = LocalW.current
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val tr = remember { Tracker(ctx) }
+    var finished by remember { mutableStateOf(false) }
+    var sets by remember { mutableIntStateOf(0) }
+    var reps by remember { mutableIntStateOf(10) }
+    var restLeft by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    LaunchedEffect(Unit) {
+        val age = if (s.birthYear > 1900) LocalDate.now().year - s.birthYear else 35
+        tr.maxHrUser = (220 - age).toDouble()
+        tr.start(sport, s.autoPause)
+        while (true) { tr.tick(); if (restLeft > 0) { restLeft--; if (restLeft == 0) vibrate(ctx, 400) }; delay(1000) }
+    }
+    BackHandler { }
+    fun finish() {
+        scope.launch {
+            tr.end(); finished = true; vibrate(ctx, 300)
+            val w = Workout("w-" + UUID.randomUUID(), sport, if (tr.startedAt > 0) tr.startedAt else System.currentTimeMillis(), tr.activeMs / 60000.0,
+                (tr.dist / 1000).takeIf { it > 0.01 }, tr.kcal.takeIf { it > 0 }, tr.avgHr, tr.maxHr.takeIf { it > 0 }, "Uhr-App", zoneMin = tr.zoneMs.map { it / 60000.0 }, sets = sets.takeIf { it > 0 })
+            Link.send(ctx, "/workout", J.encodeToString(Workout.serializer(), w))
+        }
+    }
+    val zone = if (tr.hr > 0) tr.zone(tr.hr) else -1
+    val zoneCols = listOf(p.line, p.blue2, p.blue, p.accent, p.warn)
+    Box(Modifier.fillMaxSize().clip(CircleShape)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 8.dp.toPx(); val tl = Offset(sw / 2 + 2, sw / 2 + 2); val sz = Size(size.width - sw - 4, size.height - sw - 4)
+            (0..4).forEach { i -> drawArc(if (i == zone) zoneCols[i] else p.line, 200f + i * 28f, 25f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Butt)) }
+        }
+        Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            WText(tr.error ?: (sport + if (zone >= 0) " · Zone ${zone + 1}" else ""), 12, FontWeight.SemiBold, if (tr.error != null) p.warn else p.accentText)
+            val sec = tr.activeMs / 1000
+            WText(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), 44, FontWeight.Bold)
+            if (sport == "Krafttraining") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RoundW("−") { reps = (reps - 1).coerceAtLeast(0) }
+                    Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally) { WText("$reps", 24, FontWeight.Bold); WText("Wdh. · Satz ${sets + 1}", 10, color = p.muted) }
+                    RoundW("+") { reps++ }
+                }
+                WText(if (restLeft > 0) "Pause ${restLeft / 60}:${"%02d".format(restLeft % 60)}" else "${tr.hr.roundToInt().takeIf { it > 0 } ?: "–"} bpm", 13, FontWeight.SemiBold, if (restLeft > 0) p.blue else p.warn)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { WText(if (tr.hr > 0) "${tr.hr.roundToInt()}" else "–", 18, FontWeight.SemiBold, p.warn); WText("bpm", 10, color = p.muted) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { WText("%.2f".format(tr.dist / 1000).replace('.', ','), 18, FontWeight.SemiBold); WText("km", 10, color = p.muted) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val km = tr.dist / 1000; val pace = if (km > 0.05) tr.activeMs / 60000.0 / km else null
+                        WText(pace?.let { "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "${tr.kcal.roundToInt()}", 18, FontWeight.SemiBold)
+                        WText(if (pace != null) "min/km" else "kcal", 10, color = p.muted)
+                    }
+                }
+            }
+        }
+        if (finished) {
+            Celebration("Fertig!", "Training gespeichert")
+            LaunchedEffect(Unit) { delay(2500); done() }
+        } else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (sport == "Krafttraining") {
+                CapButton("Satz fertig", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; restLeft = 90; vibrate(ctx) }
+                CapButton("Ende", p.warn, Color.Black, Modifier.weight(0.6f)) { finish() }
+            } else {
+                CapButton(if (tr.paused) "Weiter" else "Pause", p.card, p.text, Modifier.weight(1f)) { scope.launch { if (tr.paused) tr.resume() else tr.pause() } }
+                CapButton("Stopp", p.warn, Color.Black, Modifier.weight(1f)) { finish() }
+            }
+        }
+    }
+}

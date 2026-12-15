@@ -1,0 +1,184 @@
+package com.grabermusik.fitness
+
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Wählt je Wert die Quelle, die du unter „Quellen“ festgelegt hast. */
+class Eff(private val s: Settings, private val data: AppData? = null) {
+    private fun pick(metric: String, hc: Double?, oura: Double?): Double? =
+        if (s.sources[metric] == OURA_API) oura ?: hc else hc ?: oura
+    fun rhr(d: Day) = pick("Ruhepuls", d.restingHr, d.oRhr)
+    fun hrv(d: Day) = pick("HRV", d.hrv, d.oHrv)
+    fun resp(d: Day) = pick("Atmung", d.resp, d.oResp)
+    fun sleep(d: Day) = pick("Schlaf", d.sleepMin, d.oSleepMin)
+    fun deep(d: Day) = pick("Schlaf", d.deepMin, d.oDeepMin)
+    fun rem(d: Day) = pick("Schlaf", d.remMin, d.oRemMin)
+    fun awake(d: Day) = pick("Schlaf", d.awakeMin, d.oAwakeMin)
+    fun inBed(d: Day) = pick("Schlaf", d.inBedMin, d.oInBedMin)
+    fun latency(d: Day) = pick("Schlaf", d.latencyMin, d.oLatencyMin)
+    fun weight(d: Day): Double? {
+        val m = data?.measures?.lastOrNull { it.date == d.date && it.weight != null }?.weight
+        return if (s.sources["Gewicht"] == MANUAL) m ?: d.weight else d.weight ?: m
+    }
+    fun bodyFat(d: Day): Double? {
+        val m = data?.measures?.lastOrNull { it.date == d.date && it.bodyFat != null }?.bodyFat
+        return if (s.sources["Körperfett"] == MANUAL) m ?: d.bodyFat else d.bodyFat ?: m
+    }
+}
+
+data class Contrib(val name: String, val weight: Int, val score: Int, val value: String)
+data class ScoreResult(val form: Int?, val sleep: Int?, val energy: Int?, val formParts: List<Contrib>, val sleepParts: List<Contrib>, val energyParts: List<Contrib>)
+
+private fun clamp(v: Double) = v.coerceIn(0.0, 100.0)
+private fun List<Double>.mean() = if (isEmpty()) null else average()
+private fun List<Double>.sd(): Double? { if (size < 4) return null; val m = average(); return sqrt(sumOf { (it - m) * (it - m) } / (size - 1)) }
+
+object Scores {
+    fun baseline(data: AppData, date: String, f: (Day) -> Double?): List<Double> =
+        (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }
+
+    private fun weighted(parts: List<Contrib>): Int? {
+        val w = parts.sumOf { it.weight }
+        return if (w == 0) null else (parts.sumOf { it.score * it.weight }.toDouble() / w).roundToInt()
+    }
+
+    fun compute(data: AppData, date: String): ScoreResult {
+        val e = Eff(data.settings, data)
+        val d = data.day(date)
+        val f = mutableListOf<Contrib>()
+        e.rhr(d)?.let { v ->
+            val b = baseline(data, date) { e.rhr(it) }.mean()
+            val sc = if (b == null) clamp(100 - max(0.0, v - 55) * 2.5) else clamp(100 - max(0.0, v - b) * 7)
+            f += Contrib("Ruhepuls nachts", 15, sc.roundToInt(), "${v.roundToInt()} bpm" + (b?.let { " · Basis ${it.roundToInt()}" } ?: ""))
+        }
+        e.hrv(d)?.let { v ->
+            val b = baseline(data, date) { e.hrv(it) }.mean()
+            val sc = if (b == null) 80.0 else clamp(60 + (v / b - 0.85) / 0.3 * 40)
+            f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: ""))
+        }
+        d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
+        val sl = e.sleep(d)
+        sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
+        if (sl != null && e.deep(d) != null && e.rem(d) != null) {
+            val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
+            f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.40 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
+        }
+        e.awake(d)?.let { v -> f += Contrib("Wachzeit", 8, clamp(100 - max(0.0, v - 20) * 1.2).roundToInt(), "${v.roundToInt()} min") }
+        d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 7, clamp(100.0 - max(0, v - 2) * 8).roundToInt(), "$v in der Nacht") }
+        e.resp(d)?.let { v ->
+            val b = baseline(data, date) { e.resp(it) }.mean()
+            f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
+        }
+        val form = weighted(f)
+
+        val s = mutableListOf<Contrib>()
+        sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
+        val ib = e.inBed(d)
+        if (sl != null && ib != null && ib > 0) { val eff = sl / ib * 100; s += Contrib("Effizienz", 10, clamp((eff - 65) / 20 * 100).roundToInt(), "${eff.roundToInt()} % der Bettzeit") }
+        d.wakeUps?.let { v -> s += Contrib("Ruhe", 10, clamp(100.0 - max(0, v - 2) * 8).roundToInt(), "$v Unterbrechungen") }
+        e.rem(d)?.let { v -> s += Contrib("REM-Schlaf", 10, clamp(v / 90 * 100).roundToInt(), hm(v) + " Std.") }
+        e.deep(d)?.let { v -> s += Contrib("Tiefschlaf", 10, clamp(v / 75 * 100).roundToInt(), hm(v) + " Std.") }
+        e.latency(d)?.let { v -> s += Contrib("Einschlafzeit", 10, (if (v < 5) 80.0 else clamp(100 - max(0.0, v - 20) * 2)).roundToInt(), "${v.roundToInt()} min") }
+        d.sleepMid?.let { v ->
+            val dist = if (v < 0) -v else if (v > 3) v - 3 else 0.0
+            val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
+            s += Contrib("Timing", 15, clamp(100 - dist * 20).roundToInt(), "Schlafmitte $t")
+        }
+        val sleep = weighted(s)
+
+        val en = mutableListOf<Contrib>()
+        var energy: Int? = null
+        if (form != null || sleep != null) {
+            val start = min(100.0, 0.6 * (form ?: sleep!!) + 0.4 * (sleep ?: form!!) + 5)
+            val act = (d.activeKcal ?: 0.0) / 30 + (d.activeMin ?: 0.0) * 0.15
+            val hours = if (date == today()) max(0.0, LocalTime.now().hour + LocalTime.now().minute / 60.0 - 7) else 16.0
+            val time = hours * 1.8
+            energy = clamp(start - act - time).roundToInt()
+            en += Contrib("Start am Morgen", 0, start.roundToInt(), "${start.roundToInt()} %")
+            en += Contrib("Aktivität", 0, act.roundToInt(), "−${act.roundToInt()}")
+            en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
+        }
+        return ScoreResult(form, sleep, energy, f, s, en)
+    }
+
+    private fun sleepTotalScore(min: Double): Double { val h = min / 60; return clamp(100 - max(0.0, 7.5 - h) * 22 - max(0.0, h - 9.5) * 15) }
+
+    fun recomputeAll(data: AppData): AppData {
+        val days = data.days.toMutableMap()
+        var cur = data
+        data.days.keys.sorted().forEach { k ->
+            val r = compute(cur, k)
+            days[k] = days[k]!!.copy(form = r.form, sleepScore = r.sleep, energy = r.energy)
+            cur = cur.copy(days = days.toMap())
+        }
+        return cur
+    }
+
+    // ---------- Monitor
+    data class Signal(val name: String, val value: String, val z: Double, val bad: Double)
+    data class Monitor(val level: Int, val unusual: Boolean, val signals: List<Signal>, val looksLike: String?)
+
+    fun monitor(data: AppData, date: String): Monitor {
+        val e = Eff(data.settings, data)
+        val d = data.day(date)
+        val sig = mutableListOf<Signal>()
+        fun z(name: String, v: Double?, f: (Day) -> Double?, badSign: Int, unit: String, minSd: Double) {
+            if (v == null) return
+            val b = Scores.baseline(data, date, f)
+            val m = b.mean() ?: return
+            val sd = max(b.sd() ?: minSd, minSd)
+            val zz = (v - m) / sd
+            val diff = v - m
+            sig += Signal(name, "${v.de(if (unit == "°C" || unit == "pro min") 1 else 0)} $unit · ${if (diff >= 0) "+" else "−"}${abs(diff).de(if (unit == "°C" || unit == "pro min") 1 else 0)}", zz, zz * badSign)
+        }
+        z("Ruhepuls nachts", e.rhr(d), { e.rhr(it) }, 1, "bpm", 1.5)
+        z("HRV", e.hrv(d), { e.hrv(it) }, -1, "ms", 4.0)
+        d.tempDev?.let { sig += Signal("Körpertemperatur", (if (it >= 0) "+" else "−") + abs(it).de(1) + " °C", it / 0.2, it / 0.2) }
+        z("Atemfrequenz", e.resp(d), { e.resp(it) }, 1, "pro min", 0.4)
+        val bad = sig.count { it.bad > 1.5 }
+        val level = when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 }
+        val formBase = baseline(data, date) { it.form?.toDouble() }.mean()
+        val formDrop = if (formBase != null && d.form != null) formBase - d.form else 0.0
+        val unusual = sig.any { abs(it.z) > 2.0 } || formDrop > 15 || level > 0
+        return Monitor(level, unusual, sig, if (unusual) looksLike(data, sig) else null)
+    }
+
+    /** Vergleicht das heutige Muster mit Tagen, die du schon erklärt hast. */
+    private fun looksLike(data: AppData, now: List<Signal>): String? {
+        val byTag = mutableMapOf<String, MutableList<List<Signal>>>()
+        data.tags.forEach { t -> val m = monitor(data.copy(tags = emptyList()), t.date).signals; t.tags.forEach { byTag.getOrPut(it) { mutableListOf() } += m } }
+        var best: Pair<String, Double>? = null
+        byTag.filter { it.value.size >= 2 }.forEach { (tag, list) ->
+            val dist = now.sumOf { s -> val avg = list.mapNotNull { l -> l.firstOrNull { it.name == s.name }?.z }.average().takeIf { !it.isNaN() } ?: 0.0; (s.z - avg) * (s.z - avg) }
+            if (best == null || dist < best!!.second) best = tag to dist
+        }
+        return best?.takeIf { it.second < 4.0 }?.first
+    }
+
+    fun pendingQuestion(data: AppData): String? = (0L..3L).map { dateMinus(today(), it) }.firstOrNull { d ->
+        data.days[d] != null && d !in data.dismissed && data.tags.none { it.date == d } && monitor(data, d).unusual
+    }
+
+    data class Learned(val tag: String, val count: Int, val text: String)
+    fun learned(data: AppData): List<Learned> {
+        val e = Eff(data.settings, data)
+        val by = mutableMapOf<String, MutableList<String>>()
+        data.tags.forEach { t -> t.tags.forEach { by.getOrPut(it) { mutableListOf() } += t.date } }
+        return by.map { (tag, dates) ->
+            val rhr = dates.mapNotNull { d -> val v = e.rhr(data.day(d)); val b = baseline(data, d) { e.rhr(it) }.mean(); if (v != null && b != null) v - b else null }
+            val form = dates.mapNotNull { d -> val v = data.day(d).form; val b = baseline(data, d) { it.form?.toDouble() }.mean(); if (v != null && b != null) v - b else null }
+            val rec = dates.mapNotNull { d -> val b = baseline(data, d) { it.form?.toDouble() }.mean() ?: return@mapNotNull null
+                (1L..7L).firstOrNull { n -> val f = data.days[LocalDate.parse(d).plusDays(n).toString()]?.form; f != null && f >= b - 5 } }
+            val parts = mutableListOf<String>()
+            rhr.mean()?.let { parts += "Ruhepuls ${if (it >= 0) "+" else "−"}${abs(it).de(0)} bpm" }
+            form.mean()?.let { parts += "Tagesform ${if (it >= 0) "+" else "−"}${abs(it).de(0)}" }
+            rec.map { it.toDouble() }.mean()?.let { parts += "erholt nach ${it.de(0)} ${if (it.roundToInt() == 1) "Tag" else "Tagen"}" }
+            Learned(tag, dates.size, if (parts.isEmpty()) "Noch zu wenig Daten" else parts.joinToString(", "))
+        }.sortedByDescending { it.count }
+    }
+}

@@ -1,0 +1,194 @@
+package com.grabermusik.fitness
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.util.Locale
+
+@Serializable
+data class Day(
+    val date: String,
+    val steps: Long? = null,
+    val distanceM: Double? = null,
+    val activeKcal: Double? = null,
+    val totalKcal: Double? = null,
+    val floors: Double? = null,
+    val activeMin: Double? = null,
+    val sleepMin: Double? = null,
+    val deepMin: Double? = null,
+    val remMin: Double? = null,
+    val awakeMin: Double? = null,
+    val inBedMin: Double? = null,
+    val wakeUps: Int? = null,
+    val sleepMid: Double? = null,
+    val latencyMin: Double? = null,
+    val restingHr: Double? = null,
+    val hrv: Double? = null,
+    val resp: Double? = null,
+    val weight: Double? = null,
+    val bodyFat: Double? = null,
+    // direkt von Oura
+    val oHrv: Double? = null,
+    val oRhr: Double? = null,
+    val oResp: Double? = null,
+    val oSleepMin: Double? = null,
+    val oDeepMin: Double? = null,
+    val oRemMin: Double? = null,
+    val oAwakeMin: Double? = null,
+    val oLatencyMin: Double? = null,
+    val oInBedMin: Double? = null,
+    val tempDev: Double? = null,
+    val ouraReadiness: Int? = null,
+    val ouraSleep: Int? = null,
+    // berechnet
+    val form: Int? = null,
+    val sleepScore: Int? = null,
+    val energy: Int? = null,
+)
+
+@Serializable
+data class Workout(
+    val id: String,
+    val sport: String,
+    val start: Long,
+    val durationMin: Double,
+    val distanceKm: Double? = null,
+    val kcal: Double? = null,
+    val avgHr: Double? = null,
+    val maxHr: Double? = null,
+    val source: String = "Eigene Eingabe",
+    val rpe: Int? = null,
+    val note: String? = null,
+    val zoneMin: List<Double> = emptyList(),
+    val sets: Int? = null,
+)
+
+@Serializable
+data class Measure(
+    val date: String,
+    val time: String = "",
+    val weight: Double? = null,
+    val bodyFat: Double? = null,
+    val restingHr: Double? = null,
+    val note: String = "",
+    val source: String = "Eigene Eingabe",
+)
+
+@Serializable
+data class DayTag(val date: String, val tags: List<String>, val note: String = "")
+
+@Serializable
+data class Goal(
+    val type: String = "Gewicht",
+    val title: String = "",
+    val target: Double = 0.0,
+    val unit: String = "kg",
+    val startValue: Double? = null,
+    val startDate: String = "",
+    val endDate: String = "",
+    val daysPerWeek: Int = 4,
+    val sport: String? = null,
+)
+
+@Serializable
+data class Settings(
+    val mode: Int = 0,               // 0 automatisch, 1 hell, 2 dunkel
+    val accent: Long = 0xFFC6F24E,
+    val goals: Map<String, Double> = DEFAULT_GOALS,
+    val adaptGoals: Boolean = true,
+    val restDay: Int = 7,
+    val notif: Map<String, Boolean> = emptyMap(),
+    val sources: Map<String, String> = emptyMap(),
+    val ouraClientId: String = "",
+    val ouraSecret: String = "",
+    val ouraAccess: String = "",
+    val ouraRefresh: String = "",
+    val ouraExpires: Long = 0,
+    val onboarded: Boolean = false,
+    val heightCm: Int = 0,
+    val birthYear: Int = 0,
+    val sex: String = "",
+    val autoPause: Boolean = true,
+    val focus: List<String> = emptyList(),
+    val favorites: List<String> = listOf("Laufen", "Radfahren", "Krafttraining", "Schwimmen", "Gehen", "Intervalle"),
+    val customSports: List<String> = emptyList(),
+)
+
+@Serializable
+data class AppData(
+    val days: Map<String, Day> = emptyMap(),
+    val workouts: List<Workout> = emptyList(),
+    val measures: List<Measure> = emptyList(),
+    val tags: List<DayTag> = emptyList(),
+    val dismissed: List<String> = emptyList(),
+    val goal: Goal? = null,
+    val planDone: Map<String, Boolean> = emptyMap(),
+    val settings: Settings = Settings(),
+    val origins: Map<String, List<String>> = emptyMap(),
+    val lastSync: Long = 0,
+    val lastError: String? = null,
+    val notified: List<String> = emptyList(),
+)
+
+val DEFAULT_GOALS = linkedMapOf(
+    "Schritte" to 10000.0,
+    "Aktive Kalorien" to 650.0,
+    "Aktive Minuten" to 30.0,
+    "Etagen" to 10.0,
+    "Distanz" to 7.0,
+    "Schlaf" to 480.0,
+)
+
+const val OURA_API = "oura-api"
+const val MANUAL = "manual"
+
+val J = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+class Store private constructor(private val ctx: Context) {
+    private val file = File(ctx.filesDir, "daten.json")
+    private val _data = MutableStateFlow(load())
+    val data: StateFlow<AppData> = _data
+    val value get() = _data.value
+
+    private fun load(): AppData = try {
+        if (file.exists()) J.decodeFromString(AppData.serializer(), file.readText()) else AppData()
+    } catch (e: Exception) {
+        AppData()
+    }
+
+    @Synchronized
+    fun update(f: (AppData) -> AppData) {
+        val n = f(_data.value)
+        _data.value = n
+        val tmp = File(ctx.filesDir, "daten.tmp")
+        tmp.writeText(J.encodeToString(AppData.serializer(), n))
+        tmp.renameTo(file)
+    }
+
+    fun exportJson(): String = J.encodeToString(AppData.serializer(), _data.value)
+
+    companion object {
+        @Volatile private var inst: Store? = null
+        fun get(ctx: Context): Store = inst ?: synchronized(this) { inst ?: Store(ctx.applicationContext).also { inst = it } }
+    }
+}
+
+// ---------- Formatierung
+private val DE = Locale.GERMANY
+fun Double.de(dec: Int = 1): String = String.format(DE, "%,.${dec}f", this)
+fun Long.de(): String = NumberFormat.getIntegerInstance(DE).format(this)
+fun Int.de(): String = NumberFormat.getIntegerInstance(DE).format(this)
+fun hm(min: Double?): String = if (min == null) "–" else "${(min / 60).toInt()}:${"%02d".format((min % 60).toInt())}"
+fun today(): String = LocalDate.now().toString()
+fun dateMinus(d: String, n: Long): String = LocalDate.parse(d).minusDays(n).toString()
+fun parseDe(s: String): Double? {
+    val t = s.trim()
+    return if (t.contains(',')) t.replace(".", "").replace(',', '.').toDoubleOrNull() else t.toDoubleOrNull()
+}
+
+fun AppData.day(d: String): Day = days[d] ?: Day(d)

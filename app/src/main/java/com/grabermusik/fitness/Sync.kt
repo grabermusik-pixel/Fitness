@@ -1,0 +1,149 @@
+package com.grabermusik.fitness
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.PutDataMapRequest
+import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.wearable.WearableListenerService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.concurrent.TimeUnit
+
+/** Zustand, den die Uhr anzeigt. Gleiche Felder wie in der Uhr-App. */
+@Serializable
+data class WatchState(
+    val date: String = "",
+    val steps: Long = 0, val stepsGoal: Double = 10000.0,
+    val kcal: Double = 0.0, val kcalGoal: Double = 650.0,
+    val activeMin: Double = 0.0, val activeGoal: Double = 30.0,
+    val floors: Double = 0.0, val floorsGoal: Double = 10.0,
+    val distKm: Double = 0.0, val distGoal: Double = 7.0,
+    val sleepMin: Double = 0.0, val sleepGoal: Double = 480.0,
+    val form: Int? = null, val sleepScore: Int? = null, val energy: Int? = null,
+    val restingHr: Double? = null, val hrv: Double? = null,
+    val weight: Double? = null, val weightGoal: Double? = null,
+    val accent: Long = 0xFFC6F24E, val mode: Int = 0,
+    val question: String? = null, val questionText: String? = null,
+    val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
+    val autoPause: Boolean = true, val birthYear: Int = 0,
+    val updated: Long = 0,
+)
+
+object Engine {
+    suspend fun syncAll(ctx: Context): List<String> {
+        val store = Store.get(ctx)
+        val errs = mutableListOf<String>()
+        errs += HealthRepo(ctx).sync(store)
+        Oura.sync(store)?.let { errs += it }
+        store.update { Scores.recomputeAll(it).copy(lastError = errs.firstOrNull()) }
+        WearSync.push(ctx)
+        notifyIfNeeded(ctx)
+        return errs
+    }
+
+    fun notifyIfNeeded(ctx: Context) {
+        val store = Store.get(ctx); val d = store.value
+        val q = Scores.pendingQuestion(d) ?: return
+        if ("q-$q" in d.notified || d.settings.notif["Nachfrage"] == false) return
+        val m = Scores.monitor(d, q)
+        val text = m.signals.filter { kotlin.math.abs(it.z) > 1.5 }.joinToString(" · ") { "${it.name} ${it.value}" }
+        notify(ctx, q.hashCode(), if (m.level >= 1) "Deine Werte zeigen Anzeichen von Belastung" else "${tagName(q)} war ungewöhnlich. Was war los?", text.ifBlank { "Tippe, um zu antworten." })
+        store.update { it.copy(notified = (it.notified + "q-$q").takeLast(50)) }
+    }
+
+    fun tagName(d: String): String = when (d) {
+        today() -> "Heute"; dateMinus(today(), 1) -> "Gestern"
+        else -> LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
+    }
+
+    fun notify(ctx: Context, id: Int, title: String, text: String) {
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("hinweise", "Hinweise", NotificationManager.IMPORTANCE_DEFAULT))
+        val pi = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).putExtra("route", "monitor"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text).setContentIntent(pi).setAutoCancel(true).build()
+        nm.notify(id, n)
+    }
+
+    fun schedule(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).build())
+    }
+}
+
+class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result = try { Engine.syncAll(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
+}
+
+object WearSync {
+    fun state(d: AppData): WatchState {
+        val t = d.day(today()); val g = d.settings.goals; val e = Eff(d.settings, d)
+        val adapt = if (d.settings.adaptGoals && (t.form ?: 100) < 70) 0.8 else 1.0
+        val q = Scores.pendingQuestion(d)
+        val plan = d.goal?.let { Plan.week(it, d) }.orEmpty()
+        val dow = LocalDate.now().dayOfWeek
+        val todayItem = plan.firstOrNull { it.day == dow }
+        val next = plan.firstOrNull { it.day.value > dow.value } ?: plan.firstOrNull()
+        val wk = Plan.weekKey()
+        val weight = (0L..30L).firstNotNullOfOrNull { e.weight(d.day(dateMinus(today(), it))) }
+        return WatchState(
+            date = today(), steps = t.steps ?: 0, stepsGoal = (g["Schritte"] ?: 10000.0) * adapt,
+            kcal = t.activeKcal ?: 0.0, kcalGoal = (g["Aktive Kalorien"] ?: 650.0) * adapt,
+            activeMin = t.activeMin ?: 0.0, activeGoal = (g["Aktive Minuten"] ?: 30.0) * adapt,
+            floors = t.floors ?: 0.0, floorsGoal = g["Etagen"] ?: 10.0,
+            distKm = (t.distanceM ?: 0.0) / 1000, distGoal = (g["Distanz"] ?: 7.0) * adapt,
+            sleepMin = e.sleep(t) ?: 0.0, sleepGoal = g["Schlaf"] ?: 480.0,
+            form = t.form, sleepScore = t.sleepScore, energy = t.energy, restingHr = e.rhr(t), hrv = e.hrv(t),
+            weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
+            accent = d.settings.accent, mode = d.settings.mode,
+            question = q, questionText = q?.let { "${Engine.tagName(it)} war ungewöhnlich" },
+            planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },
+            planDone = plan.count { d.planDone["$wk-${it.day.value}"] == true }, planTotal = plan.size,
+            autoPause = d.settings.autoPause, birthYear = d.settings.birthYear, updated = System.currentTimeMillis(),
+        )
+    }
+
+    fun push(ctx: Context) {
+        try {
+            val req = PutDataMapRequest.create("/state").apply {
+                dataMap.putString("json", J.encodeToString(WatchState.serializer(), state(Store.get(ctx).value)))
+                dataMap.putLong("t", System.currentTimeMillis())
+            }.asPutDataRequest().setUrgent()
+            Wearable.getDataClient(ctx).putDataItem(req)
+        } catch (_: Exception) { }
+    }
+}
+
+/** Empfängt Trainings, Gewicht und Antworten von der Uhr. */
+class PhoneListener : WearableListenerService() {
+    override fun onMessageReceived(e: MessageEvent) {
+        val store = Store.get(this)
+        val s = String(e.data)
+        try {
+            when (e.path) {
+                "/workout" -> { val w = J.decodeFromString(Workout.serializer(), s); store.update { d -> d.copy(workouts = (listOf(w) + d.workouts.filter { it.id != w.id }).sortedByDescending { it.start }) } }
+                "/weight" -> { val m = J.decodeFromString(Measure.serializer(), s); store.update { d -> d.copy(measures = d.measures + m) } }
+                "/tag" -> { val t = J.decodeFromString(DayTag.serializer(), s); store.update { d -> d.copy(tags = d.tags.filter { it.date != t.date } + t) } }
+                "/sync" -> runBlocking(Dispatchers.IO) { withTimeoutOrNull(25_000) { Engine.syncAll(this@PhoneListener) } }
+            }
+            store.update { Scores.recomputeAll(it) }
+            WearSync.push(this)
+        } catch (_: Exception) { }
+    }
+}
