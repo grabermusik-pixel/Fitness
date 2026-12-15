@@ -18,6 +18,12 @@ android {
             keyPassword = "fitness123"
         }
     }
+    flavorDimensions += "stil"
+    productFlavors {
+        create("zahlen") { dimension = "stil"; applicationIdSuffix = ".zahlen" }
+        create("ringe") { dimension = "stil"; applicationIdSuffix = ".ringe" }
+        create("karten") { dimension = "stil"; applicationIdSuffix = ".karten" }
+    }
     buildTypes {
         release { isMinifyEnabled = true; signingConfig = signingConfigs.getByName("release") }
         debug { signingConfig = signingConfigs.getByName("release") }

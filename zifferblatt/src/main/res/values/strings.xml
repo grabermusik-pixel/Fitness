@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fitness Coach</string>
     <string name="akzent">Akzentfarbe</string>
     <string name="c_gruen">Grün</string>
     <string name="c_blau">Blau</string>
@@ -8,17 +7,9 @@
     <string name="c_pink">Pink</string>
     <string name="c_violett">Violett</string>
     <string name="c_weiss">Weiß</string>
-    <string name="s_form">Oben links</string>
     
-    <string name="s_rechts">Oben rechts</string>
-    <string name="s_coach">Coach-Zeile</string>
-    <string name="s_jetzt">Oben Mitte</string>
-    <string name="s_ul">Unten links</string>
-    <string name="s_ur">Unten rechts</string>
-    <string name="s_taste">Taste unten</string>
     <string name="hintergrund">Hintergrund</string>
     <string name="schrift">Schrift der Uhrzeit</string>
-    <string name="s_wert">Wert unten</string>
     <string name="c_rot">Rot</string>
     <string name="c_tuerkis">Türkis</string>
     <string name="c_gelb">Gelb</string>
@@ -37,4 +28,20 @@
     <string name="f_orbitron">Orbitron – futuristisch</string>
     <string name="f_playfair">Playfair – klassisch</string>
     <string name="f_system">Standard der Uhr</string>
+    <string name="s_ring">Randring</string>
+    <string name="s_z1">Zeile 1</string>
+    <string name="s_z2">Zeile 2</string>
+    <string name="s_z3">Zeile 3</string>
+    <string name="s_z4">Zeile 4</string>
+    <string name="s_coach">Coach-Zeile</string>
+    <string name="s_taste">Coach-Taste</string>
+    <string name="s_r1">Ring außen</string>
+    <string name="s_r2">Ring Mitte</string>
+    <string name="s_r3">Ring innen</string>
+    <string name="s_oben">Wert oben</string>
+    <string name="s_unten">Wert unten</string>
+    <string name="s_k1">Karte oben links</string>
+    <string name="s_k2">Karte oben rechts</string>
+    <string name="s_k3">Karte unten links</string>
+    <string name="s_k4">Karte unten rechts</string>
 </resources>
