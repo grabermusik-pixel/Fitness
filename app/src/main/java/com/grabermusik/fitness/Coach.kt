@@ -184,4 +184,62 @@ object Coach {
         val fb = (data.recFeedback[kind(r)] ?: 0).toDouble()
         return r.base * (2 / (1 + exp(-fb * 0.6)))
     }
+
+    // ---------------- Briefing: das Wichtigste für genau jetzt
+    /** level 2 = dringend (Warnung), 1 = jetzt handeln, 0 = alles gut, nur Einordnung. */
+    data class Brief(val kicker: String, val title: String, val text: String, val action: String?, val route: String?, val level: Int)
+
+    fun briefing(d: AppData): Brief {
+        val now = java.time.LocalTime.now(); val h = now.hour + now.minute / 60.0
+        val t = d.day(today())
+        // 1. Warnungen gehen immer vor
+        Symptoms.warning(d)?.let { return Brief("Frühwarnung", "Muster wie vor „${it.symptom}“", it.text, "Ansehen", "beschwerden", 2) }
+        val mon = Scores.monitor(d, today())
+        if (mon.level >= 2) return Brief("Monitor", "Dein Körper kämpft mit etwas", "Mehrere Werte weichen deutlich ab" + (mon.looksLike?.let { " – ähnlich wie bei „$it“" } ?: "") + ". Heute kein hartes Training, viel trinken, früh schlafen.", "Werte ansehen", "monitor", 2)
+        val st = Insights.status(d)
+        if (st.name == "Überlastung") return Brief("Training", "Du bist überlastet", st.text, "Belastung ansehen", "belastung", 2)
+        if (d.trip != null && Jetlag.active(d.trip)) Jetlag.plan(d, d.trip).firstOrNull { it.day == Jetlag.dayIndex(d.trip) }?.let { return Brief("Jetlag-Plan", "Ins Bett ${it.bed}, aufstehen ${it.wake}", "${it.light}. ${it.avoid}.", "Plan öffnen", "jetlag", 1) }
+
+        val goal = d.settings.goals["Schritte"] ?: 10000.0
+        val steps = (t.steps ?: 0).toDouble()
+        val tg = Insights.strainTarget(t.form)
+        val strain = Insights.strain(t.trimp) ?: 0.0
+        val bed = Insights.bedtime(d)
+        val run = RunCoach.today(d)
+        val trained = (t.activeMin ?: 0.0) >= 15 || strain >= tg.low
+
+        // 2. Abend: Schlaf
+        if (bed != null && (h >= bed.from - 1.5 || h < 4)) {
+            val late = h > bed.to || h < 4
+            return Brief("Abend", if (late) "Zeit fürs Bett" else "Schlafen zwischen ${Insights.clock(bed.from)} und ${Insights.clock(bed.to)}",
+                (SleepLearn.tonight(d)?.reason ?: "Für ${hm(bed.need)} Std. Schlaf bis ${Insights.clock(bed.wake)}.") + if (d.journal[today()] == null && h >= 20) " Trag vorher kurz dein Tagebuch ein." else "", "Schlaf ansehen", "schlaf", if (late) 1 else 0)
+        }
+        // 3. Morgen: Einordnung der Nacht und Plan für den Tag
+        val wake = t.wakeH ?: 7.0
+        if (h < wake + 3.5 && t.form != null) {
+            val head = when { t.form >= 85 -> "Starker Tag: Tagesform ${t.form}"; t.form >= 70 -> "Guter Tag: Tagesform ${t.form}"; t.form >= 55 -> "Ruhiger angehen: Tagesform ${t.form}"; else -> "Erholungstag: Tagesform ${t.form}" }
+            val plan = when {
+                t.form < 55 -> "Heute nur leichte Bewegung."
+                run != null -> "Geplant: ${run.title}."
+                else -> "Belastungsziel ${tg.low.roundToInt()}–${tg.high.roundToInt()}."
+            }
+            val sleepTxt = t.sleepScore?.let { "Schlafwert $it" + (Eff(d.settings, d).sleep(t)?.let { m -> " nach ${hm(m)} Std." } ?: ".") } ?: ""
+            return Brief("Guten Morgen", head, listOf(sleepTxt, plan).filter { it.isNotBlank() }.joinToString(" "), if (run != null && t.form >= 55) "Zum Lauf-Coach" else "Warum?", if (run != null && t.form >= 55) "laufcoach" else "form", if (t.form < 55) 1 else 0)
+        }
+        // 4. Tagsüber: Stress, Bewegung, Training
+        if ((t.stressMin ?: 0.0) > 90 && (t.stressMin ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5)
+            return Brief("Jetzt", "Kurz durchatmen", "Schon ${t.stressMin!!.roundToInt()} Minuten Stress heute, kaum Erholung. Drei Minuten ruhiges Atmen senken den Puls.", "Atemübung", "atem:Entspannen", 1)
+        val exp = Rhythm.expectedNow(d)
+        val prof = Rhythm.profileFor(d)
+        if (exp != null && prof != null && steps < exp * 0.7 && steps < goal && h in 11.0..20.0) {
+            val miss = (goal - steps).roundToInt()
+            return Brief("Bewegung", "${(exp - steps).roundToInt().de()} Schritte hinter deinem üblichen Stand", "Bis zum Ziel fehlen ${miss.de()}. Ein Spaziergang von ${(miss / 110).coerceIn(10, 90)} Minuten holt das auf.", "Tagesrhythmus", "rhythmus", 1)
+        }
+        if (!trained && (t.form ?: 0) >= 70 && h in 15.0..19.5 && java.time.LocalDate.now().dayOfWeek.value != d.settings.restDay)
+            return Brief("Training", run?.title ?: "Gutes Fenster für Training", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}. Starte auf der Uhr.", "Training", if (run != null) "laufcoach" else "training", 1)
+        if (steps >= goal) return Brief("Heute", "Schrittziel geschafft", "${steps.roundToInt().de()} Schritte." + (if (trained) " Training ist auch erledigt – der Rest des Tages gehört der Erholung." else ""), null, null, 0)
+        // 5. Sonst: die wichtigste Empfehlung oder ein ruhiges „alles im Plan“
+        recommendations(d).firstOrNull { score(d, it) >= 0.7 }?.let { return Brief("Empfehlung", it.title, it.text, if (it.route != null) "Öffnen" else null, it.route, 1) }
+        return Brief("Heute", "Alles im Plan", "${steps.roundToInt().de()} von ${goal.roundToInt().de()} Schritten" + (if (trained) ", Training erledigt." else ", Belastung ${strain.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}."), null, null, 0)
+    }
 }

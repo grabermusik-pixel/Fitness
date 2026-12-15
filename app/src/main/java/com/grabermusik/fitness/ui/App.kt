@@ -85,6 +85,9 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
         }
     }
     vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
+    if (vm.coachOpen) CoachSheet(vm, d, nav, act)
+    // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
+    val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "tagesziele", "analyse", "verlauf", "plan")
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(p.nav).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -92,11 +95,11 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
                 Spacer(Modifier.weight(1f))
                 TabItem("Mehr", Icons.Filled.Settings, route == "einstellungen", Modifier.width(80.dp)) { nav.go("einstellungen") }
             }
-            content(Modifier.weight(1f))
+            Box(Modifier.weight(1f)) { content(Modifier.fillMaxSize()); if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(20.dp)) }
         }
     } else {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            content(Modifier.weight(1f))
+            Box(Modifier.weight(1f)) { content(Modifier.fillMaxSize()); if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(16.dp)) }
             Row(Modifier.fillMaxWidth().background(p.nav).padding(horizontal = 4.dp, vertical = 6.dp)) {
                 TABS.forEach { (k, l, i) -> TabItem(l, i, tab == k, Modifier.weight(1f)) { nav.tab(k) } }
             }

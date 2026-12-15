@@ -71,24 +71,26 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
             }
             SyncLine(vm, d)
             Spacer(Modifier.height(if (wide) 230.dp else 190.dp))
-            // Frühwarnungen stehen immer ganz oben
-            SymptomWarningCard(d, nav); JetlagCard(d, nav); MonitorBanner(d, nav)
+            // Auffällige Werte stehen ganz oben; Frühwarnung und Jetlag meldet der Coach
+            MonitorBanner(d, nav)
             val secs = healthSections(d.settings)
             @Composable fun section(sec: HealthSection, i: Int) {
                 val cards = sec.cards.filter { it.id !in d.settings.hiddenCards }
                 if (cards.isEmpty()) return
                 if (sec.name != "Heute") T(sec.name, 13, FontWeight.SemiBold, LocalPal.current.muted, Modifier.padding(top = 8.dp))
-                cards.forEach { c -> Box(Modifier.rise(i)) { c.content(vm, d, nav) } }
+                if (sec.name == "Überblick") TileGrid(d, nav, d.settings.hiddenCards, if (wide) 3 else 2)
+                else cards.forEach { c -> Box(Modifier.rise(i)) { c.content(vm, d, nav) } }
             }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filterIndexed { i, _ -> i % 2 == 0 }.forEachIndexed { i, x -> section(x, i) } }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filterIndexed { i, _ -> i % 2 == 1 }.forEachIndexed { i, x -> section(x, i) } }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filter { it.name == "Heute" }.forEachIndexed { i, x -> section(x, i) } }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filter { it.name != "Heute" }.forEachIndexed { i, x -> section(x, i + 1) } }
             } else secs.forEachIndexed { i, x -> section(x, i) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlineButton("Tagebuch", Modifier.weight(1f)) { nav.go("tagebuch") }
                 OutlineButton("Beschwerden", Modifier.weight(1f)) { nav.go("beschwerden") }
             }
             OutlineButton("Seite anpassen") { nav.go("anpassen") }
+            Spacer(Modifier.height(64.dp))
         }
     }
 }
@@ -403,21 +405,16 @@ class HealthSection(val name: String, val cards: List<HealthCard>)
 private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
         HealthCard("form", "Tagesform, Schlaf, Energie") { _, d, n -> FormHero(d, n) },
-        HealthCard("frag", "Frag deine Daten") { _, _, n -> AskCard(n) },
-        HealthCard("coach", "Empfehlungen") { v, d, n -> CoachCard(v, d, n) },
+        HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },
         HealthCard("vital", "Vitalwerte") { _, d, _ -> VitalStrip(d) },
         HealthCard("ziele", "Tagesziele") { _, d, n -> GoalsCard(d, n) },
-        HealthCard("rhythmus", "Tagesrhythmus") { _, d, n -> RhythmCard(d, n) })),
-    HealthSection("Erholung", listOf(
-        HealthCard("tagebuch", "Tagebuch") { v, d, n -> JournalCard(v, d, n) },
-        HealthCard("stress", "Stress") { _, d, n -> StressCard(d, n) },
-        HealthCard("schlaf", "Schlafenszeit") { _, d, n -> BedtimeCard(d, nav = n) })),
-    HealthSection("Körper", listOf(
-        HealthCard("gewicht", "Gewicht") { _, d, n -> WeightCard(d, n) },
-        HealthCard("herz", "Herzgesundheit") { _, d, n -> HeartCard(d, n) },
-        HealthCard("labor", "Laborwerte und Blutdruck") { _, d, n -> LabsCard(d, n) })),
-    HealthSection("Langzeit", listOf(
-        HealthCard("bioalter", "Biologisches Alter") { _, d, n -> BioAgeCard(d, n) },
+        HealthCard("tagebuch", "Tagebuch-Frage") { v, d, n -> JournalCard(v, d, n) })),
+    // Alles Weitere als kompakte Kacheln: ein Wert, ein Satz, Antippen öffnet die Details
+    HealthSection("Überblick", listOf(
+        HealthCard("rhythmus", "Tagesrhythmus") { _, _, _ -> }, HealthCard("stress", "Stress") { _, _, _ -> }, HealthCard("schlaf", "Schlafenszeit") { _, _, _ -> },
+        HealthCard("belastung", "Belastung") { _, _, _ -> }, HealthCard("gewicht", "Gewicht") { _, _, _ -> }, HealthCard("herz", "Herz") { _, _, _ -> },
+        HealthCard("bioalter", "Biologisches Alter") { _, _, _ -> }, HealthCard("labor", "Blutdruck und Laborwerte") { _, _, _ -> }, HealthCard("serie", "Serie") { _, _, _ -> })),
+    HealthSection("Verlauf", listOf(
         HealthCard("woche", "Tagesform der Woche") { _, d, n -> WeekFormCard(d, n) })),
 )
 fun healthSections(s: Settings): List<HealthSection> = HEALTH_SECTIONS.sortedBy { sec -> s.sectionOrder.indexOf(sec.name).let { if (it < 0) 100 + HEALTH_SECTIONS.indexOf(sec) else it } }

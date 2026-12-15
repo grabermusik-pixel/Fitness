@@ -30,6 +30,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var granted by mutableStateOf<Set<String>>(emptySet())
     var route by mutableStateOf<String?>(null)
     var detail by mutableStateOf<String?>(null)
+    var coachOpen by mutableStateOf(false)
 
     /** Solange die App offen ist: alle 2 Minuten heute neu laden und alles neu berechnen. */
     private var liveStarted = false
