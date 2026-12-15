@@ -115,3 +115,19 @@ fun CoachFace(s: WatchState) {
         }
     }
 }
+
+/** Tageszusammenfassung des Coachs – öffnet sich über die Coach-Taste auf dem Zifferblatt und wird vorgelesen. */
+@Composable
+fun SummaryScreen(s: WatchState) {
+    val p = LocalW.current; val ctx = LocalContext.current
+    val lines = s.summary.ifEmpty { listOf("Noch keine Werte. Öffne die App am Handy.") }
+    DisposableEffect(Unit) {
+        var tts: android.speech.tts.TextToSpeech? = null
+        if (s.voice) tts = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) { tts?.language = java.util.Locale.GERMAN; tts?.speak(lines.joinToString(" "), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tag") } }
+        onDispose { try { tts?.stop(); tts?.shutdown() } catch (_: Exception) { } }
+    }
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        item { WText("✦ Dein Tag", 13, FontWeight.SemiBold, p.accentText) }
+        lines.forEach { l -> item { WText(l, 14, modifier = Modifier.fillMaxWidth(0.82f).padding(vertical = 3.dp), maxLines = 4) } }
+    }
+}

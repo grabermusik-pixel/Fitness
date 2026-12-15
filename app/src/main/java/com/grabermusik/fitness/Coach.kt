@@ -291,4 +291,21 @@ object Coach {
             if (abs(v) >= 3) out += Factor(e.habit, "${if (v > 0) "+" else "−"}${abs(v).roundToInt()} Punkte an Tagen damit", v > 0) }
         return out
     }
+
+    /** Kurze Zusammenfassung des Tages – für die Coach-Taste auf dem Zifferblatt. */
+    fun summary(d: AppData): List<String> {
+        val t = d.day(today()); val out = mutableListOf<String>()
+        val h = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
+        t.form?.let { out += "Tagesform $it – ${if (it >= 85) "sehr gut" else if (it >= 70) "gut" else if (it >= 55) "mittel" else "schwach"}." }
+        t.sleepScore?.let { out += "Schlaf $it" + (t.sleepMin?.let { m -> ", ${hm(m)} Stunden" } ?: "") + "." }
+        t.energy?.let { out += "Energie $it Prozent." }
+        val g = d.settings.goals["Schritte"] ?: 10000.0
+        t.steps?.let { s -> out += if (s >= g) "Schrittziel erreicht: ${s.toInt().de()}." else "${s.toInt().de()} Schritte, es fehlen ${(g - s).roundToInt().de()}." }
+        Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(t.form)
+            out += "Belastung ${s.de(1)}, Ziel ${tg.low.roundToInt()} bis ${tg.high.roundToInt()}" + (if (s > tg.high + 1) " – genug für heute." else if (s < tg.low) " – da geht noch etwas." else " – im Ziel.") }
+        t.stressMin?.let { if (it > 60) out += "${it.roundToInt()} Minuten Stress, ${(t.recoveryMin ?: 0.0).roundToInt()} Minuten Erholung." }
+        try { dayPlan(d).firstOrNull { it.hour >= h }?.let { out += "Als Nächstes um ${Insights.clock(it.hour)}: ${it.title}." } } catch (e: Exception) { }
+        if (out.isEmpty()) out += "Noch keine Werte für heute."
+        return out
+    }
 }
