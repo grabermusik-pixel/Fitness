@@ -121,7 +121,7 @@ object WearSync {
             activeMin = t.activeMin ?: 0.0, activeGoal = (g["Aktive Minuten"] ?: 30.0) * adapt,
             floors = t.floors ?: 0.0, floorsGoal = g["Etagen"] ?: 10.0,
             distKm = (t.distanceM ?: 0.0) / 1000, distGoal = (g["Distanz"] ?: 7.0) * adapt,
-            sleepMin = e.sleep(t) ?: 0.0, sleepGoal = g["Schlaf"] ?: 480.0,
+            sleepMin = (e.sleep(t) ?: 0.0) + (t.napMin ?: 0.0), sleepGoal = g["Schlaf"] ?: 480.0,
             form = t.form, sleepScore = t.sleepScore, energy = t.energy, restingHr = e.rhr(t), hrv = e.hrv(t),
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
             favorites = (d.settings.favorites + d.workouts.take(30).map { it.sport }).distinct().filter { sportDef(it) != null }.take(10),

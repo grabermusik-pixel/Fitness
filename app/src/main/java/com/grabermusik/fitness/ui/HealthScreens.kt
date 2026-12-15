@@ -231,7 +231,7 @@ fun FormScreen(d: AppData, nav: Nav) {
         val parts = when (tab) { "Tagesform" -> r.formParts; "Schlaf" -> r.sleepParts; else -> r.energyParts }
         T(when (tab) {
             "Tagesform" -> verdict(r.form) + (parts.minByOrNull { it.score }?.let { ". Am meisten kostet: ${it.name}." } ?: "")
-            "Schlaf" -> (if ((r.sleep ?: 0) >= 85) "Sehr guter Schlaf" else if ((r.sleep ?: 0) >= 70) "Guter Schlaf" else "Unruhige oder kurze Nacht") + (parts.minByOrNull { it.score }?.let { ". Schwächster Punkt: ${it.name}." } ?: "")
+            "Schlaf" -> (if ((r.sleep ?: 0) >= 85) "Sehr guter Schlaf" else if ((r.sleep ?: 0) >= 70) "Guter Schlaf" else "Unruhige oder kurze Nacht") + (parts.filter { it.weight > 0 }.minByOrNull { it.score }?.let { ". Schwächster Punkt: ${it.name}." } ?: "")
             else -> if ((r.energy ?: 0) >= 60) "Noch genug im Tank für ein Training." else "Der Tank wird leer. Plane Ruhe ein."
         }, 14)
         CardBox(pad = 14.dp) {

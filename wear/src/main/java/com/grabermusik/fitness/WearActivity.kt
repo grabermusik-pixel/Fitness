@@ -249,7 +249,7 @@ fun GoalsFace(s: WatchState) {
                 "${s.activeMin.roundToInt()}" to "/${s.activeGoal.roundToInt()} min", "${s.floors.roundToInt()}" to "/${s.floorsGoal.roundToInt()}",
                 "%.1f".format(s.distKm).replace('.', ',') to "/${s.distGoal.roundToInt()} km", "${(s.sleepMin / 60).toInt()}:${"%02d".format((s.sleepMin % 60).toInt())}" to " Std.")
             cells.chunked(2).forEachIndexed { r, row ->
-                Row(Modifier.width(176.dp)) {
+                Row(Modifier.fillMaxWidth(0.72f)) {
                     row.forEachIndexed { c, (v, u) ->
                         val idx = r * 2 + c
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -302,17 +302,18 @@ fun FormFace(s: WatchState) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             WText("Tagesform", 12, FontWeight.SemiBold, p.accentText)
-            WText(s.form?.toString() ?: "–", 50, FontWeight.Bold)
-            Row { WText("Schlaf ${s.sleepScore ?: "–"}", 12, FontWeight.SemiBold, p.blue); Spacer(Modifier.width(10.dp)); WText("Energie ${s.energy?.let { "$it %" } ?: "–"}", 12, FontWeight.SemiBold, p.warn) }
-            Spacer(Modifier.height(4.dp))
-            WText(when { s.form == null -> "Noch keine Daten"; s.form >= 85 -> "Optimal erholt"; s.form >= 70 -> "Gut erholt"; else -> "Schone dich heute" }, 12, color = p.muted)
+            WText(s.form?.toString() ?: "–", 44, FontWeight.Bold, maxLines = 1)
+            WText("Schlaf ${s.sleepScore ?: "–"}", 12, FontWeight.SemiBold, p.blue, maxLines = 1)
+            WText("Energie ${s.energy?.let { "$it %" } ?: "–"}", 12, FontWeight.SemiBold, p.warn, maxLines = 1)
         }
+        // Kurztext in der Lücke der Ringe unten
+        WText(when { s.form == null -> "Keine Daten"; s.form >= 85 -> "Optimal"; s.form >= 70 -> "Gut erholt"; else -> "Schonen" }, 11, FontWeight.SemiBold, p.muted, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), maxLines = 1)
     }
 }
 
 @Composable
 fun CapButton(text: String, color: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().height(58.dp).background(color).clickable(onClick = onClick).padding(bottom = 10.dp), contentAlignment = Alignment.Center) { WText(text, 15, FontWeight.SemiBold, fg) }
+    Box(modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) { WText(text, 13, FontWeight.SemiBold, fg, maxLines = 1) }
 }
 
 @Composable
@@ -324,12 +325,12 @@ fun PlanFace(s: WatchState, go: (String) -> Unit) {
             val n = s.planTotal.coerceAtLeast(1); val seg = 360f / n
             (0 until n).forEach { i -> drawArc(if (i < s.planDone) p.accent else p.line, -90f + i * seg + 3, seg - 6, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round)) }
         }
-        Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.Center).padding(bottom = 46.dp).fillMaxWidth(0.72f), horizontalAlignment = Alignment.CenterHorizontally) {
             WText(if (s.planTotal > 0) "Heute im Plan · ${s.planDone} von ${s.planTotal}" else "Training", 12, FontWeight.SemiBold, p.muted)
             WText(s.planToday ?: "Ruhetag", 22, FontWeight.Bold)
             s.planNext?.let { WText(it, 12, color = p.muted) }
         }
-        CapButton("Training starten", p.accent, p.onAccent, Modifier.align(Alignment.BottomCenter)) { go("sports") }
+        CapButton("Training starten", p.accent, p.onAccent, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).fillMaxWidth(0.6f)) { go("sports") }
     }
 }
 
@@ -349,16 +350,16 @@ fun WeightFace(s: WatchState) {
             drawArc(p.line, 135f, 270f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
             drawArc(p.accent, 135f, 270f * a, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
         }
-        Column(Modifier.align(Alignment.Center).padding(bottom = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.Center).padding(bottom = 46.dp).fillMaxWidth(0.8f), horizontalAlignment = Alignment.CenterHorizontally) {
             WText("Gewicht" + (goal?.let { " · Ziel ${"%.1f".format(it).replace('.', ',')}" } ?: ""), 12, FontWeight.SemiBold, p.muted)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundW("−") { t--; saved = false; vibrate(ctx, 15) }
-                WText("%.1f".format(t / 10.0).replace('.', ','), 36, FontWeight.Bold, modifier = Modifier.width(96.dp))
+                WText("%.1f".format(t / 10.0).replace('.', ','), 30, FontWeight.Bold, modifier = Modifier.width(80.dp), maxLines = 1)
                 RoundW("+") { t++; saved = false; vibrate(ctx, 15) }
             }
             WText(if (saved) "Ans Handy gesendet" else "kg", 12, color = if (saved) p.accentText else p.muted)
         }
-        CapButton(if (saved) "Gespeichert" else "Speichern", if (saved) p.card else p.accent, if (saved) p.text else p.onAccent, Modifier.align(Alignment.BottomCenter)) {
+        CapButton(if (saved) "Gespeichert" else "Speichern", if (saved) p.card else p.accent, if (saved) p.text else p.onAccent, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).fillMaxWidth(0.6f)) {
             scope.launch { Link.send(ctx, "/weight", J.encodeToString(Measure.serializer(), Measure(LocalDate.now().toString(), java.time.LocalTime.now().withNano(0).toString(), weight = t / 10.0))); saved = true; vibrate(ctx, 120) }
         }
     }
@@ -367,7 +368,7 @@ fun WeightFace(s: WatchState) {
 @Composable
 fun RoundW(label: String, onClick: () -> Unit) {
     val p = LocalW.current
-    Box(Modifier.size(44.dp).clip(CircleShape).background(p.card).clickable(onClick = onClick), contentAlignment = Alignment.Center) { WText(label, 22, FontWeight.SemiBold) }
+    Box(Modifier.size(38.dp).clip(CircleShape).background(p.card).clickable(onClick = onClick), contentAlignment = Alignment.Center) { WText(label, 22, FontWeight.SemiBold) }
 }
 
 @Composable
@@ -378,7 +379,7 @@ fun Question(s: WatchState) {
     var picked by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) { val sw = 6.dp.toPx(); drawArc(p.warn, -90f, 360f, false, Offset(sw / 2 + 2, sw / 2 + 2), Size(size.width - sw - 4, size.height - sw - 4), style = Stroke(sw)) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 26.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(0.7f)) {
             WText(s.questionText ?: "Ungewöhnlicher Tag", 12, FontWeight.SemiBold, p.warn)
             WText(if (picked != null) "Danke!" else "Was war los?", 20, FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
@@ -386,7 +387,7 @@ fun Question(s: WatchState) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { t ->
                         val on = picked == t
-                        Box(Modifier.width(86.dp).height(42.dp).clip(RoundedCornerShape(21.dp)).background(if (on) p.accent else p.card).clickable {
+                        Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(19.dp)).background(if (on) p.accent else p.card).clickable {
                             picked = t; vibrate(ctx)
                             s.question?.let { q -> scope.launch { Link.send(ctx, "/tag", J.encodeToString(DayTag.serializer(), DayTag(q, listOf(t)))) } }
                         }, contentAlignment = Alignment.Center) { WText(t, 13, FontWeight.SemiBold, if (on) p.onAccent else p.text) }
@@ -501,7 +502,7 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
             val sw = 8.dp.toPx(); val tl = Offset(sw / 2 + 2, sw / 2 + 2); val sz = Size(size.width - sw - 4, size.height - sw - 4)
             (0..4).forEach { i -> drawArc(if (i == zone) zoneCols[i] else p.line, 200f + i * 28f, 25f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Butt)) }
         }
-        Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.Center).padding(bottom = 46.dp).fillMaxWidth(0.74f), horizontalAlignment = Alignment.CenterHorizontally) {
             WText(tr.error ?: (sport + if (zone >= 0) " · Zone ${zone + 1}" else ""), 12, FontWeight.SemiBold, if (tr.error != null) p.warn else p.accentText)
             guide?.let { g -> key(stepIdx) {
                 val st = g.step
@@ -512,7 +513,7 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
                 } else WText("Einheit geschafft", 12, FontWeight.SemiBold, p.accentText)
             } }
             val sec = tr.activeMs / 1000
-            WText(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), 44, FontWeight.Bold)
+            WText(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), if (guide != null) 32 else 40, FontWeight.Bold, maxLines = 1)
             val def = wsport(sport)
             val counter = def?.counter
             val showDist = def?.gps == true || def?.kind == "run"
@@ -545,10 +546,10 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
         if (finished) {
             Celebration("Fertig!", "Training gespeichert")
             LaunchedEffect(Unit) { delay(2500); done() }
-        } else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        } else Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).fillMaxWidth(0.66f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val bdef = wsport(sport)
             if (bdef?.kind == "gym") {
-                CapButton("Satz fertig", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; restLeft = 90; vibrate(ctx) }
+                CapButton("Satz +", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; restLeft = 90; vibrate(ctx) }
                 CapButton("Ende", p.warn, Color.Black, Modifier.weight(0.6f)) { finish() }
             } else if (bdef?.counter != null) {
                 CapButton("${bdef.counter} +", p.accent, p.onAccent, Modifier.weight(1f)) { sets++; if (bdef.kind == "fight") restLeft = 60; vibrate(ctx) }

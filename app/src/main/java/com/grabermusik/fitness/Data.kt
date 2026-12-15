@@ -26,6 +26,8 @@ data class Day(
     val inBedMin: Double? = null,
     val wakeUps: Int? = null,
     val sleepMid: Double? = null,
+    val napMin: Double? = null,       // Schlaf in Nickerchen tagsüber
+    val napText: String? = null,      // z. B. „15:44–17:52“
     val latencyMin: Double? = null,
     val restingHr: Double? = null,
     val hrv: Double? = null,

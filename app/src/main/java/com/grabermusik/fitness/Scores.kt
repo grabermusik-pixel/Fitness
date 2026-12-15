@@ -63,7 +63,9 @@ object Scores {
         }
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
         val sl = e.sleep(d)
-        sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
+        val nap = d.napMin ?: 0.0
+        val napNote = if (nap > 0) " inkl. ${hm(nap)} Nickerchen" else ""
+        sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
         if (sl != null && e.deep(d) != null && e.rem(d) != null) {
             val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
             f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.45 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
@@ -77,7 +79,7 @@ object Scores {
         val form = weighted(f)
 
         val s = mutableListOf<Contrib>()
-        sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
+        sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
         val ib = e.inBed(d)
         if (sl != null && ib != null && ib > 0) { val eff = sl / ib * 100; s += Contrib("Effizienz", 10, effScore(eff).roundToInt(), "${eff.roundToInt()} % der Bettzeit") }
         d.wakeUps?.let { v -> s += Contrib("Ruhe", 10, restScore(v).roundToInt(), "$v Unterbrechungen") }
@@ -90,18 +92,26 @@ object Scores {
             s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
         val sleep = weighted(s)
+        // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
+        if (nap > 0 && sl != null && sleep != null) {
+            val night = weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it })
+            if (night != null) s += Contrib("Nickerchen ${d.napText ?: ""}".trim(), 0, 100, "Nacht $night · +${(sleep - night).coerceAtLeast(0)}")
+        }
 
         val en = mutableListOf<Contrib>()
         var energy: Int? = null
         if (form != null || sleep != null) {
             val start = min(100.0, 0.6 * (form ?: sleep!!) + 0.4 * (sleep ?: form!!) + 5)
             val act = (d.activeKcal ?: 0.0) / 30 + (d.activeMin ?: 0.0) * 0.15
-            val hours = if (date == today()) max(0.0, LocalTime.now().hour + LocalTime.now().minute / 60.0 - 7) else 16.0
+            val wake = d.wakeH ?: 7.0
+            val hours = if (date == today()) max(0.0, LocalTime.now().hour + LocalTime.now().minute / 60.0 - wake) else 16.0
             val time = hours * 1.8
-            energy = clamp(start - act - time).roundToInt()
+            val napGain = nap * 0.2
+            energy = clamp(start - act - time + napGain).roundToInt()
             en += Contrib("Start am Morgen", 0, start.roundToInt(), "${start.roundToInt()} %")
             en += Contrib("Aktivität", 0, act.roundToInt(), "−${act.roundToInt()}")
             en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
+            if (nap > 0) en += Contrib("Nickerchen", 0, napGain.roundToInt(), "+${napGain.roundToInt()}")
         }
         return ScoreResult(form, sleep, energy, f, s, en)
     }

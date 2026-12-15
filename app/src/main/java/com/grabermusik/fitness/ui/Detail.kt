@@ -43,7 +43,7 @@ fun metricDefs(): Map<String, MetricDef> {
                     rem?.let { "REM-Schlaf" to hm(it) + " Std." + (sl?.let { s -> " · ${(it / s * 100).roundToInt()} %" } ?: "") },
                     if (sl != null && deep != null && rem != null) "Leichtschlaf" to hm(sl - deep - rem) + " Std." else null,
                     e.awake(d)?.let { "Wach" to "${it.roundToInt()} min" }, e.latency(d)?.let { "Einschlafzeit" to "${it.roundToInt()} min" },
-                    d.wakeUps?.let { "Unterbrechungen" to "$it" }, e.inBed(d)?.let { ib -> sl?.let { "Effizienz" to "${(it / ib * 100).roundToInt()} %" } })
+                    d.wakeUps?.let { "Unterbrechungen" to "$it" }, d.napMin?.let { "Nickerchen ${d.napText ?: ""}".trim() to hm(it) + " Std." }, d.napMin?.let { n -> sl?.let { "Gesamt mit Nickerchen" to hm(it + n) + " Std." } }, e.inBed(d)?.let { ib -> sl?.let { "Effizienz" to "${(it / ib * 100).roundToInt()} %" } })
             }),
         MetricDef("Ruhepuls", "bpm", 0, false, { LocalPal.current.warn }, explain = "Niedrigster Puls im Schlaf. Steigt bei Krankheit, Alkohol, Stress und spätem Training.",
             value = { a, d -> Eff(a.settings, a).rhr(d) }),

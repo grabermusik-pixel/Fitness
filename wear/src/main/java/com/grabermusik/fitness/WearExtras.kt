@@ -53,12 +53,12 @@ fun StrainFace(s: WatchState, go: (String) -> Unit) {
             drawArc(p.accent.copy(alpha = 0.35f), 135f + (s.strainLow / 21 * 270).toFloat(), ((s.strainHigh - s.strainLow) / 21 * 270).toFloat(), false, tl, sz, style = Stroke(sw, cap = StrokeCap.Butt))
             drawArc(p.blue, 135f, 270f * a, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth(0.72f), horizontalAlignment = Alignment.CenterHorizontally) {
             WText("Belastung", 12, FontWeight.SemiBold, p.muted)
             WText(s.strain?.let { de1(it) } ?: "–", 36, FontWeight.Bold)
             WText("Ziel ${s.strainLow.roundToInt()}–${s.strainHigh.roundToInt()}", 13, FontWeight.SemiBold, p.accentText)
             Spacer(Modifier.height(6.dp))
-            s.stressMin?.let { WText("Stress ${it.roundToInt()} min · Ruhe ${(s.recMin ?: 0.0).roundToInt()} min", 11, color = p.muted) }
+            s.stressMin?.let { WText("Stress ${it.roundToInt()} · Ruhe ${(s.recMin ?: 0.0).roundToInt()} min", 11, color = p.muted, maxLines = 1) }
             s.bedtime?.let { WText("Ins Bett ab $it", 11, color = p.blue) }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.clip(CircleShape).background(p.card).clickable { go("atem") }.padding(horizontal = 14.dp, vertical = 8.dp)) { WText("Atmen", 13, FontWeight.SemiBold) }
