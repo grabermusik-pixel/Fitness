@@ -145,7 +145,7 @@ data class Settings(
     val voice: Boolean = true,
     val lastZone: String = "",
     val bikeAs: String = "Radfahren",   // als was Radfahrten der Uhr gezählt werden
-    val focus: String = "",              // worauf der Coach achten soll
+    val coachFocus: String = "",         // worauf der Coach achten soll
     val calib: Map<String, List<Double>> = emptyMap(),  // Abgleich mit Oura: Schlüssel → [a, b, Tage, Abweichung vorher, nachher]
     val backupUri: String = "",          // Ordner für die tägliche Sicherung
     val lastBackup: String = "",

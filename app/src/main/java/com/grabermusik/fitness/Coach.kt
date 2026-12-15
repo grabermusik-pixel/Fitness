@@ -182,7 +182,7 @@ object Coach {
     fun kind(r: Rec) = r.id.substringBefore('-')
     fun score(data: AppData, r: Rec): Double {
         val fb = (data.recFeedback[kind(r)] ?: 0).toDouble()
-        val boost = if (kind(r) in (FOCUS[data.settings.focus] ?: emptySet())) 1.5 else 1.0
+        val boost = if (kind(r) in (FOCUS[data.settings.coachFocus] ?: emptySet())) 1.5 else 1.0
         return r.base * boost * (2 / (1 + exp(-fb * 0.6)))
     }
 

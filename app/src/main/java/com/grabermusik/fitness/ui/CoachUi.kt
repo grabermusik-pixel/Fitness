@@ -79,7 +79,7 @@ fun CoachSheet(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
             }
             // Fokus: worauf der Coach achten soll
             Lbl("Mein Fokus")
-            Pills(Coach.FOCUS.keys.toList(), { it == d.settings.focus }) { f -> vm.update { x -> x.copy(settings = x.settings.copy(focus = if (x.settings.focus == f) "" else f)) } }
+            Pills(Coach.FOCUS.keys.toList(), { it == d.settings.coachFocus }) { f -> vm.update { x -> x.copy(settings = x.settings.copy(coachFocus = if (x.settings.coachFocus == f) "" else f)) } }
             val fac = rememberAsync(d) { Coach.factors(d) }.orEmpty()
             if (fac.isNotEmpty()) CardBox(pad = 14.dp) {
                 fac.filter { it.good }.take(3).let { g -> if (g.isNotEmpty()) { Lbl("Hilft dir heute", p.accentText); g.forEach { T("▲ ${it.name} · ${it.text}", 13) } } }
@@ -174,7 +174,7 @@ fun DayPlanCard(d: AppData, nav: Nav) {
     val now = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
     val next = plan.firstOrNull { it.hour >= now - 0.5 }
     CardBox(pad = 16.dp) {
-        Lbl("Dein Tag mit dem Coach" + if (d.settings.focus.isNotEmpty()) " · Fokus: ${d.settings.focus}" else "")
+        Lbl("Dein Tag mit dem Coach" + if (d.settings.coachFocus.isNotEmpty()) " · Fokus: ${d.settings.coachFocus}" else "")
         Spacer(Modifier.height(6.dp))
         plan.forEach { it2 ->
             val past = it2.hour < now - 0.5; val isNext = it2 === next
