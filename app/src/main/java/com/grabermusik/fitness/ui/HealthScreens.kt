@@ -70,7 +70,7 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
                 CircleBtn(Icons.Filled.Add, true, "Eintrag hinzufügen") { nav.go("nachtragen:Messwert") }
             }
             SyncLine(vm, d)
-            Spacer(Modifier.height(if (wide) 70.dp else 40.dp))
+            Spacer(Modifier.height(if (wide) 230.dp else 190.dp))
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { FormHero(d, nav); VitalStrip(d); GoalsCard(d, nav) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { MonitorBanner(d, nav); WeightCard(d, nav); WeekFormCard(d, nav) }

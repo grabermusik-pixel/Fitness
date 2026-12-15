@@ -109,22 +109,30 @@ class HealthRepo(private val ctx: Context) {
         fun nightDate(t: Instant): String { val l = t.atZone(zone); return (if (l.hour >= 18) l.toLocalDate().plusDays(1) else l.toLocalDate()).toString() }
         val origins = store.value.origins.toMutableMap()
         fun seen(metric: String, recs: List<Record>) { origins[metric] = (origins[metric].orEmpty() + recs.map { it.metadata.dataOrigin.packageName }).distinct() }
+        // Bei „Automatisch“ nie Geräte mischen: für Nachtwerte zählt der Ring, sonst die Quelle mit den meisten Daten
+        fun <T : Record> pref(metric: String, recs: List<T>): List<T> {
+            if (origin(s, metric).isNotEmpty()) return recs
+            val pk = recs.map { it.metadata.dataOrigin.packageName }
+            val p = pk.firstOrNull { it.contains("ouraring", true) } ?: pk.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            return recs.filter { it.metadata.dataOrigin.packageName == p }
+        }
 
         safe(errors, "HRV") {
             val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
-            recs.groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
+            pref("HRV", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
         }
         safe(errors, "Atmung") {
             val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
-            recs.groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
+            pref("Atmung", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
         }
         safe(errors, "Körperfett") {
             val recs = read(BodyFatRecord::class, startI, endI, origin(s, "Körperfett")); seen("Körperfett", recs)
             recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
         }
+        val nights = mutableMapOf<String, Pair<Instant, Instant>>()
         safe(errors, "Schlaf") {
             val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
-            recs.groupBy { it.endTime.atZone(zone).toLocalDate().toString() }.forEach { (k, list) ->
+            pref("Schlaf", recs).groupBy { it.endTime.atZone(zone).toLocalDate().toString() }.forEach { (k, list) ->
                 var sleep = 0.0; var deep = 0.0; var rem = 0.0; var awake = 0.0; var inBed = 0.0; var ups = 0; var latency: Double? = null
                 list.forEach { ses ->
                     inBed += Duration.between(ses.startTime, ses.endTime).toMinutes()
@@ -145,7 +153,25 @@ class HealthRepo(private val ctx: Context) {
                 val main = list.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
                 val mid = main.startTime.plus(Duration.between(main.startTime, main.endTime).dividedBy(2))
                 val midH = Duration.between(LocalDate.parse(k).atStartOfDay(zone).toInstant(), mid).toMinutes() / 60.0
+                nights[k] = main.startTime to main.endTime
                 upd(k) { it.copy(sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = awake, inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+            }
+        }
+        // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
+        safe(errors, "Ruhepuls nachts") {
+            nights.forEach { (k, w) ->
+                if (days[k]?.restingHr != null) return@forEach
+                val hr = pref("Ruhepuls", read(HeartRateRecord::class, w.first, w.second, origin(s, "Ruhepuls")))
+                val smp = hr.flatMap { it.samples }.sortedBy { it.time }
+                if (smp.size < 10) return@forEach
+                var best = Double.MAX_VALUE; var j = 0; var sum = 0.0
+                for (i in smp.indices) {
+                    sum += smp[i].beatsPerMinute
+                    while (Duration.between(smp[j].time, smp[i].time).toMinutes() >= 5) { sum -= smp[j].beatsPerMinute; j++ }
+                    val n = i - j + 1
+                    if (n >= 3 && Duration.between(smp[j].time, smp[i].time).toMinutes() >= 3) best = minOf(best, sum / n)
+                }
+                if (best < 200) upd(k) { it.copy(restingHr = best) }
             }
         }
         // Quellen sichtbar machen (eine Woche reicht)

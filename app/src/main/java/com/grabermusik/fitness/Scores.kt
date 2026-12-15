@@ -66,10 +66,10 @@ object Scores {
         sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
         if (sl != null && e.deep(d) != null && e.rem(d) != null) {
             val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
-            f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.40 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
+            f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.45 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
         }
         e.awake(d)?.let { v -> f += Contrib("Wachzeit", 8, clamp(100 - max(0.0, v - 20) * 1.2).roundToInt(), "${v.roundToInt()} min") }
-        d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 7, clamp(100.0 - max(0, v - 2) * 8).roundToInt(), "$v in der Nacht") }
+        d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 7, restScore(v).roundToInt(), "$v in der Nacht") }
         e.resp(d)?.let { v ->
             val b = baseline(data, date) { e.resp(it) }.mean()
             f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
@@ -79,15 +79,15 @@ object Scores {
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v).roundToInt(), hm(v) + " Std.") }
         val ib = e.inBed(d)
-        if (sl != null && ib != null && ib > 0) { val eff = sl / ib * 100; s += Contrib("Effizienz", 10, clamp((eff - 65) / 20 * 100).roundToInt(), "${eff.roundToInt()} % der Bettzeit") }
-        d.wakeUps?.let { v -> s += Contrib("Ruhe", 10, clamp(100.0 - max(0, v - 2) * 8).roundToInt(), "$v Unterbrechungen") }
-        e.rem(d)?.let { v -> s += Contrib("REM-Schlaf", 10, clamp(v / 90 * 100).roundToInt(), hm(v) + " Std.") }
-        e.deep(d)?.let { v -> s += Contrib("Tiefschlaf", 10, clamp(v / 75 * 100).roundToInt(), hm(v) + " Std.") }
-        e.latency(d)?.let { v -> s += Contrib("Einschlafzeit", 10, (if (v < 5) 80.0 else clamp(100 - max(0.0, v - 20) * 2)).roundToInt(), "${v.roundToInt()} min") }
+        if (sl != null && ib != null && ib > 0) { val eff = sl / ib * 100; s += Contrib("Effizienz", 10, effScore(eff).roundToInt(), "${eff.roundToInt()} % der Bettzeit") }
+        d.wakeUps?.let { v -> s += Contrib("Ruhe", 10, restScore(v).roundToInt(), "$v Unterbrechungen") }
+        e.rem(d)?.let { v -> s += Contrib("REM-Schlaf", 10, clamp(v / 115 * 100).roundToInt(), hm(v) + " Std.") }
+        e.deep(d)?.let { v -> s += Contrib("Tiefschlaf", 10, clamp(v / 90 * 100).roundToInt(), hm(v) + " Std.") }
+        e.latency(d)?.let { v -> s += Contrib("Einschlafzeit", 10, (if (v < 5) 80.0 else clamp(100 - max(0.0, v - 15) * 3)).roundToInt(), "${v.roundToInt()} min") }
         d.sleepMid?.let { v ->
-            val dist = if (v < 0) -v else if (v > 3) v - 3 else 0.0
+            val dist = abs(v - 2.0)
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
-            s += Contrib("Timing", 15, clamp(100 - dist * 20).roundToInt(), "Schlafmitte $t")
+            s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
         val sleep = weighted(s)
 
@@ -106,7 +106,19 @@ object Scores {
         return ScoreResult(form, sleep, energy, f, s, en)
     }
 
-    private fun sleepTotalScore(min: Double): Double { val h = min / 60; return clamp(100 - max(0.0, 7.5 - h) * 22 - max(0.0, h - 9.5) * 15) }
+    // Kurven an Oura-Werten kalibriert (Oura veröffentlicht die genauen Formeln nicht)
+    private fun sleepTotalScore(min: Double): Double {
+        val h = min / 60
+        val sc = when {
+            h >= 8.25 -> 100.0
+            h >= 7 -> 65 + 35 * (h - 7) / 1.25
+            h >= 6 -> 45 + 20 * (h - 6)
+            else -> 45 - 20 * (6 - h)
+        }
+        return clamp(sc - max(0.0, h - 9.5) * 15)
+    }
+    private fun effScore(eff: Double) = clamp(when { eff >= 95 -> 100.0; eff >= 85 -> 85 + 1.5 * (eff - 85); else -> 85 - 3 * (85 - eff) })
+    private fun restScore(ups: Int) = clamp(100.0 - ups * 9)
 
     fun recomputeAll(data: AppData): AppData {
         val days = data.days.toMutableMap()

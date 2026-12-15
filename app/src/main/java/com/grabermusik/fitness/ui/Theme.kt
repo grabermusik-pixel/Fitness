@@ -1,5 +1,11 @@
 package com.grabermusik.fitness.ui
 
+import androidx.compose.foundation.background
+
+import androidx.compose.animation.core.LinearEasing
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -227,39 +233,32 @@ fun Modifier.rise(i: Int): Modifier = composed {
 }
 
 /** Landschaft hinter der Gesundheitsseite: grün bei guter Tagesform, rote Wolken bei schlechter. */
-@Composable fun Scene(form: Int?, modifier: Modifier = Modifier) {
+/** Echtes Landschaftsfoto wie bei Oura: Wiese bei guter Tagesform, Morgenlicht im Mittelfeld, Unwetter wenn es dir schlecht geht. */
+@Composable fun Scene(form: Int?, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 560.dp) {
     val p = LocalPal.current
-    val good = (form ?: 80) >= 70
+    val f = form ?: 80
+    val alt = java.time.LocalDate.now().dayOfYear % 2 == 0
+    val res = when {
+        f >= 85 -> if (alt) com.grabermusik.fitness.R.drawable.bg_opt2 else com.grabermusik.fitness.R.drawable.bg_opt1
+        f >= 70 -> if (alt) com.grabermusik.fitness.R.drawable.bg_good2 else com.grabermusik.fitness.R.drawable.bg_good1
+        else -> if (alt) com.grabermusik.fitness.R.drawable.bg_bad2 else com.grabermusik.fitness.R.drawable.bg_bad1
+    }
     val inf = rememberInfiniteTransition(label = "scene")
-    val sway by inf.animateFloat(-3f, 3f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "sway")
-    val drift by inf.animateFloat(-14f, 14f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift")
-    val glow by inf.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
-    val c = if (good) (if (p.dark) listOf(0xFF10291B, 0xFF1A4028, 0xFF22572F, 0xFF2F7A3F, if ((form ?: 0) >= 85) 0xFFF2F7B0 else 0xFFB9C98A) else listOf(0xFFDCEFD9, 0xFFB4DBAE, 0xFF8CC886, 0xFF4E9E55, if ((form ?: 0) >= 85) 0xFFFFD84D else 0xFFF2E3A0))
-    else (if (p.dark) listOf(0xFF2A1114, 0xFF4A1A1E, 0xFF6B2326, 0xFF8C2F2F, 0xFF7A3A33) else listOf(0xFFF8E1DC, 0xFFEFC0B8, 0xFFE6A398, 0xFFD98577, 0xFFE9B9A8))
-    val col = c.map { Color(it) }
-    val s0 by animateColorAsState(col[0], tween(900), label = "s0")
-    Canvas(modifier.fillMaxWidth().height(230.dp)) {
-        val sx = size.width / 390f; val sy = size.height / 230f
-        fun P(x: Float, y: Float) = Offset(x * sx, y * sy)
-        drawRect(s0)
-        drawCircle(col[4], 22f * sx * glow, P(332f, 126f))
-        if (good) {
-            drawPath(Path().apply { moveTo(0f, 150 * sy); cubicTo(80 * sx, 110 * sy, 150 * sx, 120 * sy, 220 * sx, 140 * sy); cubicTo(290 * sx, 160 * sy, 340 * sx, 120 * sy, 390 * sx, 135 * sy); lineTo(390 * sx, 230 * sy); lineTo(0f, 230 * sy); close() }, col[1])
-            listOf(Triple(60f, 132f, 12f), Triple(96f, 128f, 9f), Triple(252f, 142f, 13f), Triple(300f, 138f, 8f)).forEachIndexed { i, (x, b, r) ->
-                rotate(if (i % 2 == 0) sway else -sway, P(x, b)) {
-                    drawLine(col[3], P(x, b), P(x, b - 14), 3.dp.toPx(), StrokeCap.Round)
-                    drawCircle(col[3], r * sx, P(x, b - 22))
-                }
-            }
-            drawPath(Path().apply { moveTo(0f, 170 * sy); cubicTo(70 * sx, 140 * sy, 140 * sx, 150 * sy, 200 * sx, 165 * sy); cubicTo(260 * sx, 180 * sy, 330 * sx, 150 * sy, 390 * sx, 160 * sy); lineTo(390 * sx, 230 * sy); lineTo(0f, 230 * sy); close() }, col[2])
-            drawPath(Path().apply { moveTo(0f, 196 * sy); cubicTo(100 * sx, 176 * sy, 260 * sx, 186 * sy, 390 * sx, 178 * sy); lineTo(390 * sx, 230 * sy); lineTo(0f, 230 * sy); close() }, p.bg)
-        } else {
-            fun cloud(x: Float, y: Float, color: Color, dx: Float) = translate(dx * sx, 0f) {
-                drawOval(color, P(x - 62, y - 20), Size(124 * sx, 40 * sy)); drawOval(color, P(x - 60, y - 32), Size(60 * sx, 40 * sy)); drawOval(color, P(x - 12, y - 38), Size(68 * sx, 44 * sy))
-            }
-            cloud(270f, 146f, col[1], drift); cloud(92f, 124f, col[2], -drift * 0.7f); cloud(190f, 106f, col[3], drift * 0.5f)
-            listOf(40f, 150f, 260f, 360f).forEach { x -> drawOval(p.bg, P(x - 80, 176f), Size(160 * sx, 60 * sy)) }
-            drawRect(p.bg, P(0f, 206f), Size(size.width, 24 * sy))
+    val zoom by inf.animateFloat(1.04f, 1.14f, infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
+    val pan by inf.animateFloat(-12f, 12f, infiniteRepeatable(tween(36000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pan")
+    Box(modifier.fillMaxWidth().height(height)) {
+        androidx.compose.animation.Crossfade(res, animationSpec = tween(1400), label = "photo") { r ->
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(r), contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.dp.toPx() }
+            )
         }
+        // oben leicht abdunkeln für Lesbarkeit, unten weich in den Seitenhintergrund auslaufen
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = if (p.dark) 0.45f else 0.25f),
+            0.35f to Color.Black.copy(alpha = if (p.dark) 0.15f else 0.05f),
+            0.7f to p.bg.copy(alpha = 0.55f),
+            1f to p.bg)))
     }
 }
