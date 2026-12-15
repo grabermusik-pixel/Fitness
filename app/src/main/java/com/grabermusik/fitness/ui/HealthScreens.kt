@@ -72,14 +72,20 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
             SyncLine(vm, d)
             Spacer(Modifier.height(if (wide) 230.dp else 190.dp))
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { FormHero(d, nav); VitalStrip(d); GoalsCard(d, nav) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { MonitorBanner(d, nav); WeightCard(d, nav); WeekFormCard(d, nav) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { FormHero(d, nav); VitalStrip(d); JournalCard(vm, d, nav); GoalsCard(d, nav); StressCard(d, nav); BedtimeCard(d) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { MonitorBanner(d, nav); WeightCard(d, nav); BioAgeCard(d, nav); WeekFormCard(d, nav); LabsCard(d, nav) }
             } else {
                 Box(Modifier.rise(0)) { FormHero(d, nav) }
                 Box(Modifier.rise(1)) { MonitorBanner(d, nav) }
                 Box(Modifier.rise(2)) { VitalStrip(d) }
                 Box(Modifier.rise(3)) { GoalsCard(d, nav) }
-                Box(Modifier.rise(4)) { WeightCard(d, nav) }
+                Box(Modifier.rise(3)) { JournalCard(vm, d, nav) }
+                Box(Modifier.rise(4)) { StressCard(d, nav) }
+                Box(Modifier.rise(4)) { BedtimeCard(d) }
+                Box(Modifier.rise(5)) { WeightCard(d, nav) }
+                Box(Modifier.rise(5)) { BioAgeCard(d, nav) }
+                Box(Modifier.rise(6)) { LabsCard(d, nav) }
+                OutlineButton("Tagebuch") { nav.go("tagebuch") }
             }
         }
     }

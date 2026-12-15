@@ -137,6 +137,12 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "hinweise" -> NotifScreen(vm, d, act, nav)
         "export" -> ExportScreen(d, act, nav)
         "oura" -> OuraScreen(vm, d, act, nav)
+        "belastung" -> StrainScreen(d, nav)
+        "stress" -> StressScreen(d, nav)
+        "atem" -> BreathScreen(arg, nav)
+        "tagebuch" -> JournalScreen(vm, d, nav)
+        "bioalter" -> BioAgeScreen(d, nav)
+        "labor" -> LabsScreen(vm, d, nav)
         else -> HealthTab(vm, d, nav)
     }
 }

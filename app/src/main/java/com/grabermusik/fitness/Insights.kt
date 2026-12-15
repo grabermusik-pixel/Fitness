@@ -1,0 +1,197 @@
+package com.grabermusik.fitness
+
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Auswertungen nach dem Vorbild von Oura, Whoop und Garmin. Alles aus deinen eigenen Daten berechnet. */
+object Insights {
+    private fun d(data: AppData, n: Long) = data.day(dateMinus(today(), n))
+    private fun List<Double>.avg() = if (isEmpty()) null else average()
+    fun age(s: Settings) = if (s.birthYear > 0) LocalDate.now().year - s.birthYear else null
+    fun hrMax(s: Settings) = 208 - 0.7 * (age(s) ?: 35)
+
+    // ---------------- Belastung (wie Whoop Strain, 0–21)
+    fun strain(trimp: Double?): Double? = trimp?.let { 21 * (1 - exp(-it / 180)) }
+
+    data class StrainTarget(val low: Double, val high: Double, val text: String)
+    fun strainTarget(form: Int?): StrainTarget = when {
+        form == null -> StrainTarget(8.0, 12.0, "Noch keine Tagesform – mittlere Belastung")
+        form >= 85 -> StrainTarget(14.0, 18.0, "Sehr gut erholt – heute darf es fordernd werden")
+        form >= 70 -> StrainTarget(10.0, 14.0, "Gut erholt – normales Training")
+        form >= 55 -> StrainTarget(6.0, 10.0, "Mäßig erholt – locker bleiben")
+        else -> StrainTarget(0.0, 6.0, "Erholung zuerst – Spaziergang, Dehnen, Ruhe")
+    }
+
+    // ---------------- Trainingszustand (wie Garmin)
+    data class Status(val name: String, val text: String, val acute: Double, val chronic: Double, val ratio: Double?, val focus: List<Double>, val recoveryH: Int, val vo2: Double?, val vo2Estimated: Boolean)
+    fun status(data: AppData): Status {
+        val t = (0L..27L).map { d(data, it).trimp ?: 0.0 }
+        val acute = t.take(7).sum()
+        val chronic = t.sum() / 4
+        val ratio = if (chronic > 30) acute / chronic else null
+        val hrv7 = (0L..6L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
+        val hrv28 = (0L..27L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
+        val tired = hrv7 != null && hrv28 != null && hrv7 < hrv28 * 0.9
+        val (name, text) = when {
+            ratio == null -> "Aufbau" to "Noch zu wenig Trainingsdaten. Nach etwa zwei Wochen mit Training gibt es einen Zustand."
+            ratio > 1.5 -> "Überlastung" to "Deine Belastung der letzten 7 Tage liegt weit über deinem Schnitt. Plane Ruhetage ein."
+            ratio > 1.15 && tired -> "Angestrengt" to "Du trainierst viel, deine HRV sinkt aber. Der Körper kommt mit der Erholung nicht nach."
+            ratio > 1.15 -> "Produktiv" to "Mehr Belastung als üblich und der Körper hält mit – so wird deine Form besser."
+            ratio >= 0.85 -> "Halten" to "Belastung wie gewohnt. Deine Form bleibt stabil."
+            ratio >= 0.6 -> "Erholung" to "Weniger Belastung als üblich. Gut nach harten Wochen, danach wieder steigern."
+            else -> "Abbau" to "Deutlich weniger Training als sonst. Ohne Steigerung baut die Form ab."
+        }
+        val z = (0L..27L).map { d(data, it).zoneMin }.filter { it.size == 5 }
+        val low = z.sumOf { it[0] + it[1] }; val high = z.sumOf { it[2] + it[3] }; val ana = z.sumOf { it[4] }
+        val tot = low + high + ana
+        val focus = if (tot > 0) listOf(low / tot, high / tot, ana / tot) else emptyList()
+        // Erholungszeit: abklingende Belastung der letzten 3 Tage, verlängert bei schlechter Tagesform
+        val hourNow = java.time.LocalTime.now().hour
+        var load = 0.0
+        (0L..2L).forEach { n -> val tr = d(data, n).trimp ?: 0.0; val hoursAgo = n * 24 + (hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
+        val form = d(data, 0).form ?: 75
+        val rec = (load * 0.35 * (1.6 - form / 100.0) - 6).coerceIn(0.0, 72.0).roundToInt()
+        val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 }
+        val rhr = (0L..13L).mapNotNull { Eff(data.settings, data).rhr(d(data, it)) }.avg()
+        val vo2 = vo2m ?: rhr?.let { 15.3 * hrMax(data.settings) / it }
+        return Status(name, text, acute, chronic, ratio, focus, rec, vo2, vo2m == null && vo2 != null)
+    }
+
+    // ---------------- Stress tagsüber, Resilienz, kumulativer Stress (wie Oura)
+    data class Stress(val stressMin: Double?, val recoveryMin: Double?, val dayText: String, val resilience: String?, val resilienceScore: Int?, val cumulative: String?, val cumulativeScore: Int?, val cumulativeText: String)
+    fun stress(data: AppData): Stress {
+        val t = d(data, 0)
+        val dayText = when {
+            t.stressMin == null -> "Noch kein Tagespuls von heute"
+            t.stressMin < 30 && (t.recoveryMin ?: 0.0) > 60 -> "Entspannter Tag"
+            t.stressMin > (t.recoveryMin ?: 0.0) * 1.5 && t.stressMin > 60 -> "Stressiger Tag – plane eine Pause ein"
+            else -> "Ausgeglichen"
+        }
+        // Resilienz: Verhältnis Erholung zu Stress über 14 Tage plus Schlaf-Erholung
+        val days = (0L..13L).map { d(data, it) }.filter { it.stressMin != null }
+        var res: Int? = null; var resName: String? = null
+        if (days.size >= 5) {
+            val bal = days.map { val s = it.stressMin!!; val r = it.recoveryMin ?: 0.0; if (s + r < 1) 0.5 else r / (s + r) }.average()
+            val sleep = days.mapNotNull { it.sleepScore?.toDouble() }.avg() ?: 70.0
+            res = (bal * 60 + sleep * 0.4).roundToInt().coerceIn(0, 100)
+            resName = when { res >= 85 -> "Außergewöhnlich"; res >= 72 -> "Stark"; res >= 60 -> "Solide"; res >= 45 -> "Angemessen"; else -> "Eingeschränkt" }
+        }
+        // Kumulativer Stress: die letzten 4 Wochen gegen die 4 Wochen davor
+        val e = Eff(data.settings, data)
+        fun span(a: Long, b: Long, f: (Day) -> Double?) = (a..b).mapNotNull { f(d(data, it)) }.avg()
+        val parts = mutableListOf<Double>()
+        val r1 = span(0, 27) { e.rhr(it) }; val r0 = span(28, 55) { e.rhr(it) }
+        if (r1 != null && r0 != null) parts += ((r1 - r0) / 3.0).coerceIn(-1.0, 2.0)
+        val h1 = span(0, 27) { e.hrv(it) }; val h0 = span(28, 55) { e.hrv(it) }
+        if (h1 != null && h0 != null && h0 > 0) parts += ((h0 - h1) / h0 * 8).coerceIn(-1.0, 2.0)
+        val s1 = span(0, 27) { it.stressMin }; val s0 = span(28, 55) { it.stressMin }
+        if (s1 != null && s0 != null) parts += ((s1 - s0) / 30.0).coerceIn(-1.0, 2.0)
+        val sl1 = span(0, 27) { e.sleep(it) }; val sl0 = span(28, 55) { e.sleep(it) }
+        if (sl1 != null && sl0 != null) parts += ((sl0 - sl1) / 30.0).coerceIn(-1.0, 2.0)
+        if (s1 != null && s0 == null) parts += ((s1 - 45) / 45.0).coerceIn(-1.0, 2.0)
+        var cum: Int? = null; var cumName: String? = null
+        if (parts.size >= 2) {
+            cum = (35 + parts.average() * 30).roundToInt().coerceIn(0, 100)
+            cumName = when { cum >= 75 -> "Hoch"; cum >= 55 -> "Erhöht"; cum >= 35 -> "Mäßig"; else -> "Niedrig" }
+        }
+        val cumText = when (cumName) {
+            null -> "Braucht etwa vier Wochen Daten."
+            "Hoch" -> "Dein Körper steht seit Wochen unter Druck. Mehr Schlaf, weniger Intensität."
+            "Erhöht" -> "Die Belastung hat sich über Wochen aufgebaut. Plane bewusst Erholung ein."
+            "Mäßig" -> "Normale Belastung über den Monat."
+            else -> "Dein Körper ist über den Monat gut erholt."
+        }
+        return Stress(t.stressMin, t.recoveryMin, dayText, resName, res, cumName, cum, cumText)
+    }
+
+    // ---------------- Biologisches Alter (wie Whoop Healthspan)
+    data class AgePart(val name: String, val value: String, val years: Double)
+    data class BioAge(val age: Double, val real: Int, val parts: List<AgePart>, val pace: Double?)
+    fun bioAge(data: AppData, offset: Long = 0): BioAge? {
+        val real = age(data.settings) ?: return null
+        val e = Eff(data.settings, data)
+        fun span(f: (Day) -> Double?) = (offset..offset + 29).mapNotNull { f(d(data, it)) }.avg()
+        val parts = mutableListOf<AgePart>()
+        span { e.rhr(it) }?.let { parts += AgePart("Ruhepuls", "${it.roundToInt()} bpm", ((it - 60) * 0.25).coerceIn(-3.0, 4.0)) }
+        span { e.hrv(it) }?.let { val norm = (62 - 0.7 * (real - 20)).coerceAtLeast(18.0); parts += AgePart("HRV", "${it.roundToInt()} ms · üblich ${norm.roundToInt()}", (-(it - norm) / norm * 6).coerceIn(-3.0, 3.0)) }
+        val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: span { e.rhr(it) }?.let { 15.3 * hrMax(data.settings) / it }
+        vo2?.let { val norm = (if (data.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (real - 20); parts += AgePart("VO₂max", "${it.de(1)} · üblich ${norm.de(0)}", (-(it - norm) * 0.4).coerceIn(-5.0, 5.0)) }
+        span { e.sleep(it) }?.let { h -> val hh = h / 60; parts += AgePart("Schlafdauer", hm(h) + " Std.", if (hh in 7.0..8.75) -0.7 else (abs(hh - 7.8) * 1.2).coerceAtMost(3.0)) }
+        val mids = (offset..offset + 13).mapNotNull { d(data, it).sleepMid }
+        if (mids.size >= 5) { val m = mids.average(); val sd = sqrt(mids.sumOf { (it - m) * (it - m) } / mids.size); parts += AgePart("Schlafrhythmus", "±${(sd * 60).roundToInt()} min", when { sd < 0.5 -> -0.6; sd < 0.9 -> 0.0; else -> (sd - 0.9) * 2.0 }.coerceAtMost(2.0)) }
+        span { it.steps?.toDouble() }?.let { parts += AgePart("Schritte", it.roundToInt().de() + " am Tag", when { it >= 10000 -> -1.0; it >= 7000 -> -0.5; it >= 5000 -> 0.3; else -> 1.5 }) }
+        val zMin = (offset..offset + 27).sumOf { val z = d(data, it).zoneMin; if (z.size == 5) z[1] + z[2] + z[3] + z[4] else 0.0 } / 4
+        if ((offset..offset + 27).any { d(data, it).zoneMin.size == 5 }) parts += AgePart("Ausdauer", "${zMin.roundToInt()} min pro Woche ab Zone 2", when { zMin >= 150 -> -1.2; zMin >= 75 -> -0.3; else -> 1.0 })
+        val since = System.currentTimeMillis() - (offset + 28) * 86_400_000L; val until = System.currentTimeMillis() - offset * 86_400_000L
+        val strength = data.workouts.count { it.start in since..until && (it.sport.contains("Kraft") || it.sport.contains("HIIT") || it.sport.contains("Functional")) } / 4.0
+        parts += AgePart("Krafttraining", "${strength.de(1)} pro Woche", when { strength >= 2 -> -0.8; strength >= 1 -> -0.3; else -> 0.5 })
+        val w = (offset..offset + 29).firstNotNullOfOrNull { e.weight(d(data, it)) }
+        if (w != null && data.settings.heightCm > 0) { val bmi = w / (data.settings.heightCm / 100.0).let { it * it }; parts += AgePart("BMI", bmi.de(1), when { bmi < 18.5 -> 0.8; bmi < 25 -> -0.3; bmi < 30 -> 0.8; else -> 2.0 }) }
+        val bp = (offset..offset + 89).firstNotNullOfOrNull { n -> d(data, n).bpSys } ?: data.labs.filter { it.key == "Blutdruck" }.maxByOrNull { it.date }?.value
+        bp?.let { parts += AgePart("Blutdruck", "${it.roundToInt()} systolisch", when { it >= 140 -> 2.0; it >= 130 -> 1.0; it < 120 -> -0.3; else -> 0.2 }) }
+        if (parts.size < 3) return null
+        val age = (real + parts.sumOf { it.years }).coerceIn(real - 12.0, real + 12.0)
+        val pace = if (offset == 0L) bioAge(data, 30)?.let { prev -> (1 + (age - prev.age) * 2).coerceIn(0.0, 3.0) } else null
+        return BioAge(age, real, parts.sortedByDescending { abs(it.years) }, pace)
+    }
+
+    // ---------------- Schlafenszeit (wie Oura)
+    data class Bedtime(val from: Double, val to: Double, val need: Double, val debt: Double, val wake: Double)
+    fun bedtime(data: AppData): Bedtime? {
+        val e = Eff(data.settings, data)
+        val wakes = (0L..13L).mapNotNull { d(data, it).wakeH }.sorted()
+        if (wakes.size < 3) return null
+        val wake = wakes[wakes.size / 2]
+        val goal = data.settings.goals["Schlaf"] ?: 480.0
+        val debt = (0L..6L).mapNotNull { e.sleep(d(data, it)) }.sumOf { (goal - it).coerceAtLeast(0.0) } / 7
+        val need = goal + debt.coerceAtMost(60.0)
+        val lat = (0L..13L).mapNotNull { e.latency(d(data, it)) }.avg() ?: 15.0
+        val awake = (0L..13L).mapNotNull { e.awake(d(data, it)) }.avg()?.coerceAtMost(60.0) ?: 30.0
+        val bed = wake + 24 - (need + lat + awake * 0.6) / 60
+        return Bedtime(bed - 0.25, bed + 0.25, need, debt, wake)
+    }
+    fun clock(h: Double): String { val x = ((h % 24) + 24) % 24; return "%02d:%02d".format(x.toInt(), ((x % 1) * 60).roundToInt().coerceAtMost(59)) }
+
+    // ---------------- Tagebuch (wie Oura-Gewohnheiten / Whoop Journal)
+    val HABITS = listOf("Alkohol", "Koffein nach 14 Uhr", "Spät gegessen", "Bildschirm im Bett", "Training am Abend", "Auftritt / lange Nacht", "Stress bei der Arbeit", "Meditation", "Sauna", "Draußen gewesen", "Nickerchen", "Reise", "Krank")
+    data class Effect(val habit: String, val n: Int, val sleep: Double?, val form: Double?, val hrv: Double?)
+    fun effects(data: AppData): List<Effect> {
+        val e = Eff(data.settings, data)
+        val answered = data.journal.keys
+        return HABITS.mapNotNull { h ->
+            val yes = answered.filter { data.journal[it]!!.contains(h) }
+            val no = answered.filter { !data.journal[it]!!.contains(h) }
+            if (yes.size < 3 || no.size < 3) return@mapNotNull null
+            fun next(k: String) = data.day(LocalDate.parse(k).plusDays(1).toString())
+            fun diff(f: (Day) -> Double?): Double? { val a = yes.mapNotNull { f(next(it)) }; val b = no.mapNotNull { f(next(it)) }; return if (a.size >= 2 && b.size >= 2) a.average() - b.average() else null }
+            Effect(h, yes.size, diff { it.sleepScore?.toDouble() }, diff { it.form?.toDouble() }, diff { e.hrv(it) })
+        }.sortedByDescending { abs(it.form ?: it.sleep ?: 0.0) }
+    }
+
+    // ---------------- Laborwerte und Blutdruck
+    data class LabDef(val key: String, val unit: String, val low: Double?, val high: Double?, val hint: String, val two: Boolean = false)
+    val LABS = listOf(
+        LabDef("Blutdruck", "mmHg", 90.0, 129.0, "Optimal unter 120/80", true),
+        LabDef("LDL-Cholesterin", "mg/dl", null, 115.0, "Je niedriger, desto besser fürs Herz"),
+        LabDef("HDL-Cholesterin", "mg/dl", 40.0, null, "Höher ist besser"),
+        LabDef("Gesamtcholesterin", "mg/dl", null, 200.0, "Unter 200 erwünscht"),
+        LabDef("Triglyceride", "mg/dl", null, 150.0, "Nüchtern unter 150"),
+        LabDef("HbA1c", "%", null, 5.6, "Langzeitzucker, unter 5,7 normal"),
+        LabDef("Nüchternzucker", "mg/dl", 70.0, 99.0, "70 bis 99 normal"),
+        LabDef("Vitamin D", "ng/ml", 30.0, 100.0, "30 bis 100 ausreichend"),
+        LabDef("Ferritin", "ng/ml", 30.0, 300.0, "Eisenspeicher"),
+        LabDef("CRP", "mg/l", null, 5.0, "Entzündungswert"),
+        LabDef("TSH", "mU/l", 0.4, 4.0, "Schilddrüse"),
+        LabDef("Testosteron", "ng/ml", 3.0, 10.0, "Bei Männern"),
+    )
+    fun labStatus(def: LabDef, v: Double, v2: Double? = null): Int = when {
+        def.key == "Blutdruck" -> when { v >= 140 || (v2 ?: 0.0) >= 90 -> 2; v >= 130 || (v2 ?: 0.0) >= 80 -> 1; else -> 0 }
+        def.high != null && v > def.high * 1.15 -> 2
+        def.low != null && v < def.low * 0.85 -> 2
+        (def.high != null && v > def.high) || (def.low != null && v < def.low) -> 1
+        else -> 0
+    }
+}

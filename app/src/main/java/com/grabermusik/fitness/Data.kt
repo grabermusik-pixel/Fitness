@@ -45,6 +45,16 @@ data class Day(
     val tempDev: Double? = null,
     val ouraReadiness: Int? = null,
     val ouraSleep: Int? = null,
+    // aus dem Tagespuls (Health Connect)
+    val trimp: Double? = null,          // Trainingsbelastung nach Banister
+    val zoneMin: List<Double> = emptyList(), // Minuten in Zone 1–5 (ganzer Tag)
+    val stressMin: Double? = null,      // Minuten mit erhöhtem Puls in Ruhe (tagsüber)
+    val recoveryMin: Double? = null,    // Minuten mit entspanntem Puls (tagsüber)
+    val wakeH: Double? = null,          // Aufwachzeit in Stunden (z. B. 6,75)
+    val bedH: Double? = null,           // Einschlafzeit in Stunden (z. B. 23,5)
+    val vo2: Double? = null,
+    val bpSys: Double? = null,
+    val bpDia: Double? = null,
     // berechnet
     val form: Int? = null,
     val sleepScore: Int? = null,
@@ -135,7 +145,12 @@ data class AppData(
     val lastSync: Long = 0,
     val lastError: String? = null,
     val notified: List<String> = emptyList(),
+    val journal: Map<String, List<String>> = emptyMap(),  // Tagebuch: Datum → Gewohnheiten des Tages
+    val labs: List<Lab> = emptyList(),
 )
+
+@Serializable
+data class Lab(val date: String, val key: String, val value: Double, val value2: Double? = null)
 
 val DEFAULT_GOALS = linkedMapOf(
     "Schritte" to 10000.0,

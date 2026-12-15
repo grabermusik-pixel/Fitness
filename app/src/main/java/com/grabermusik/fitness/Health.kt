@@ -26,7 +26,7 @@ class HealthRepo(private val ctx: Context) {
             StepsRecord::class, DistanceRecord::class, ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class,
             FloorsClimbedRecord::class, ExerciseSessionRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class,
             HeartRateVariabilityRmssdRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class,
-            RespiratoryRateRecord::class, SkinTemperatureRecord::class,
+            RespiratoryRateRecord::class, SkinTemperatureRecord::class, Vo2MaxRecord::class, BloodPressureRecord::class,
         )
         val PERMISSIONS: Set<String> = TYPES.map { HealthPermission.getReadPermission(it) }.toSet() +
             "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
@@ -161,7 +161,10 @@ class HealthRepo(private val ctx: Context) {
                 val mid = main.startTime.plus(Duration.between(main.startTime, main.endTime).dividedBy(2))
                 val midH = Duration.between(LocalDate.parse(k).atStartOfDay(zone).toInstant(), mid).toMinutes() / 60.0
                 nights[k] = main.startTime to main.endTime
-                upd(k) { it.copy(sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = awake, inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+                val eL = main.endTime.atZone(zone); val sL = main.startTime.atZone(zone)
+                val wakeH = eL.hour + eL.minute / 60.0
+                val bedH = (sL.hour + sL.minute / 60.0).let { if (it < 12) it + 24 else it }
+                upd(k) { it.copy(wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = awake, inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
             }
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
@@ -187,6 +190,55 @@ class HealthRepo(private val ctx: Context) {
                     if (n >= 2 && Duration.between(smp[j].time, smp[i].time).toMinutes() >= 2) best = minOf(best, sum / n)
                 }
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
+            }
+        }
+        safe(errors, "VO2max") {
+            val recs = read(Vo2MaxRecord::class, startI, endI, emptySet()); seen("VO2max", recs)
+            pref("VO2max", recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(vo2 = v.last().vo2MillilitersPerMinuteKilogram) } }
+        }
+        safe(errors, "Blutdruck") {
+            val recs = read(BloodPressureRecord::class, startI, endI, emptySet()); seen("Blutdruck", recs)
+            recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) ->
+                upd(k) { it.copy(bpSys = v.map { r -> r.systolic.inMillimetersOfMercury }.average(), bpDia = v.map { r -> r.diastolic.inMillimetersOfMercury }.average()) }
+            }
+        }
+        // Tagespuls auswerten: Belastung, Pulszonen, Stress und Erholung tagsüber
+        safe(errors, "Tagespuls") {
+            val age = if (s.birthYear > 0) to.year - s.birthYear else 35
+            val hrMax = 208 - 0.7 * age
+            val sessions = read(ExerciseSessionRecord::class, startI, endI, emptySet()).map { it.startTime to it.endTime }
+            var day = maxOf(from, to.minusDays(27))
+            while (!day.isAfter(to)) {
+                val k = day.toString(); day = day.plusDays(1)
+                val old = days[k] ?: store.value.days[k]
+                if (old?.trimp != null && LocalDate.parse(k).isBefore(to.minusDays(2))) continue
+                val ds = LocalDate.parse(k).atStartOfDay(zone).toInstant(); val de = ds.plus(Duration.ofDays(1))
+                val smp = pref("Puls", read(HeartRateRecord::class, ds, de, origin(s, "Puls"))).flatMap { it.samples }
+                    .filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
+                if (smp.size < 30) continue
+                val rhr = days[k]?.restingHr ?: days[dateMinus(k, 1)]?.restingHr ?: store.value.days[dateMinus(k, 1)]?.restingHr ?: 60.0
+                val moving = HashSet<Long>()
+                pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
+                    val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
+                    if (r.count / mins >= 40) { var t = r.startTime; while (t.isBefore(r.endTime)) { moving.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
+                }
+                val night = nights[k]
+                var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
+                for (i in smp.indices) {
+                    val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble()
+                    val dt = if (i + 1 < smp.size) minOf(5.0, Duration.between(t, smp[i + 1].time).seconds / 60.0) else 1.0
+                    val pct = ((hr - rhr) / (hrMax - rhr)).coerceIn(0.0, 1.2)
+                    if (pct > 0.3) trimp += dt * pct * 0.64 * kotlin.math.exp(1.92 * pct)
+                    when { pct >= 0.9 -> z[4] += dt; pct >= 0.8 -> z[3] += dt; pct >= 0.7 -> z[2] += dt; pct >= 0.6 -> z[1] += dt; pct >= 0.5 -> z[0] += dt }
+                    val h = t.atZone(zone).hour
+                    val asleep = night != null && !t.isBefore(night.first) && t.isBefore(night.second)
+                    val inEx = sessions.any { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
+                        if (hr >= rhr + maxOf(15.0, 0.22 * (hrMax - rhr)) && pct < 0.6) stress += dt
+                        else if (hr <= rhr + 8) rec += dt
+                    }
+                }
+                upd(k) { it.copy(trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec) }
             }
         }
         // Quellen sichtbar machen (eine Woche reicht)

@@ -54,6 +54,8 @@ object Engine {
         store.update { Scores.recomputeAll(it).copy(lastError = errs.firstOrNull()) }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
+        try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
+        try { FitnessWidget.refresh(ctx) } catch (_: Exception) { }
         return errs
     }
 

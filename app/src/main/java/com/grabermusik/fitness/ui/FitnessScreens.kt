@@ -74,6 +74,7 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
             Spacer(Modifier.width(8.dp))
             CircleBtn(Icons.Filled.Add, true, "Training nachtragen") { nav.go("nachtragen:Training") }
         }
+        StrainCard(d, nav, Modifier.rise(0))
         CardBox(Modifier.rise(0)) {
             Lbl("Letzte 7 Tage")
             Spacer(Modifier.height(8.dp))
@@ -251,6 +252,14 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
             Lbl(w.rpe?.let { "$it von 5, ${listOf("", "sehr leicht", "leicht", "mittel", "hart", "sehr hart")[it]}. Fließt in deine Trainingsbelastung ein." } ?: "Tippe eine Zahl an.")
         }
         w.note?.takeIf { it.isNotBlank() }?.let { CardBox(pad = 14.dp) { Lbl("Notiz"); T(it, 14) } }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        BigButton("Als Bild teilen") {
+            val pace = if ((w.distanceKm ?: 0.0) > 0.05) w.durationMin / w.distanceKm!! else null
+            val stats = listOfNotNull("Zeit" to hm(w.durationMin) + " Std.", pace?.let { "Tempo" to "%d:%02d /km".format(it.toInt(), ((it % 1) * 60).toInt()) },
+                w.avgHr?.let { "Ø Puls" to "${it.roundToInt()} bpm" }, w.kcal?.let { "Kalorien" to "${it.roundToInt()} kcal" })
+            val (big, unit) = w.distanceKm?.takeIf { it > 0.05 }?.let { it.de(2) to "km" } ?: (w.durationMin.roundToInt().toString() to "min")
+            ShareCard.share(ctx, p.accent.toArgbInt(), newMiles.firstOrNull()?.let { "Neuer Meilenstein · ${it.mile.label}" } ?: dt.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), w.sport, big, unit, stats)
+        }
         if (!w.id.startsWith("hc-")) OutlineButton("Training löschen") { vm.update { a -> a.copy(workouts = a.workouts.filter { it.id != w.id }) }; nav.back() }
     }
 }

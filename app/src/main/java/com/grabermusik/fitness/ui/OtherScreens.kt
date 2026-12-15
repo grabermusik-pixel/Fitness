@@ -289,7 +289,7 @@ fun NotifScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         H1("Hinweise")
         if (Build.VERSION.SDK_INT >= 33) OutlineButton("Benachrichtigungen erlauben") { act.requestPerms(listOf(Manifest.permission.POST_NOTIFICATIONS)) }
         CardBox(pad = 12.dp) {
-            listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung").forEach { (k, sub) ->
+            listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung", "Schlafenszeit" to "45 Minuten vor deiner idealen Schlafenszeit").forEach { (k, sub) ->
                 Toggle(k, sub, d.settings.notif[k] != false) { v -> vm.update { it.copy(settings = it.settings.copy(notif = it.settings.notif + (k to v))) } }
             }
         }

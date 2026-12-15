@@ -263,3 +263,5 @@ fun Modifier.rise(i: Int): Modifier = composed {
             1f to p.bg)))
     }
 }
+
+fun Color.toArgbInt(): Int = this.toArgb()

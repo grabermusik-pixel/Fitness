@@ -232,7 +232,10 @@ fun Achievements(d: AppData, nav: Nav) {
         CardBox(pad = 12.dp) {
             list.forEachIndexed { i, m ->
                 val now = i == cur
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).rise(i), verticalAlignment = Alignment.CenterVertically) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).rise(i).then(if (m.done) Modifier.clickable {
+                    ShareCard.share(ctx, p.accent.toArgbInt(), "Meilenstein erreicht", sport, "✓", "", listOf("Erfolg" to m.mile.label, "Meilensteine" to "${all.count { it.done }} von ${all.size}"))
+                } else Modifier), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                         when {
                             m.done -> Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(p.accent), contentAlignment = Alignment.Center) { T("✓", 15, FontWeight.Bold, p.onAccent) }
@@ -248,6 +251,7 @@ fun Achievements(d: AppData, nav: Nav) {
                 }
             }
         }
+        Lbl("Tippe einen erreichten Meilenstein an, um ihn als Bild zu teilen.")
         Lbl("Meilensteine zählen Trainings aller Quellen: Pixel Watch, Uhr-App, Handy und eigene Einträge.")
     }
 }
