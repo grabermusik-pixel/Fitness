@@ -29,8 +29,9 @@ class WorkoutService : Service() {
         return START_STICKY
     }
     companion object {
-        fun start(c: Context) { try { c.startForegroundService(Intent(c, WorkoutService::class.java)) } catch (_: Exception) { } }
-        fun stop(c: Context) { try { c.stopService(Intent(c, WorkoutService::class.java)) } catch (_: Exception) { } }
+        @Volatile var active = false
+        fun start(c: Context) { active = true; try { c.startForegroundService(Intent(c, WorkoutService::class.java)) } catch (_: Exception) { } }
+        fun stop(c: Context) { active = false; try { c.stopService(Intent(c, WorkoutService::class.java)) } catch (_: Exception) { } }
     }
 }
 
@@ -46,6 +47,23 @@ class PassiveService : PassiveListenerService() {
         dataPoints.getData(DataType.FLOORS_DAILY).lastOrNull()?.let { e.putFloat("floors", it.value.toFloat()) }
         e.apply()
         Surfaces.refresh(this)
+        try { autoDetect(p.getLong("steps", 0)) } catch (_: Exception) { }
+    }
+
+    /** Trainingserkennung: viele Schritte in kurzer Zeit → fragen, ob aufgezeichnet werden soll. */
+    private fun autoDetect(steps: Long) {
+        val a = getSharedPreferences("auto", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val samples = (a.getString("s", "") ?: "").split(";").mapNotNull { x ->
+            val q = x.split(":"); val t = q.getOrNull(0)?.toLongOrNull(); val v = q.getOrNull(1)?.toLongOrNull()
+            if (t != null && v != null) t to v else null }
+            .filter { now - it.first < 20 * 60_000L && it.second <= steps } + (now to steps)
+        a.edit().putString("s", samples.joinToString(";") { "${it.first}:${it.second}" }).apply()
+        val ref = samples.filter { now - it.first in 7 * 60_000L..14 * 60_000L }.maxByOrNull { it.first } ?: return
+        val perMin = (steps - ref.second) / ((now - ref.first) / 60_000.0)
+        if (perMin < 85 || WorkoutService.active || now - a.getLong("asked", 0) < 2 * 3_600_000L) return
+        a.edit().putLong("asked", now).apply()
+        WatchNotify.show(this, 71, if (perMin > 140) "Läufst du gerade?" else "Unterwegs?", "Seit ${((now - ref.first) / 60_000)} Minuten in Bewegung. Tippe, um das Training aufzuzeichnen.", "sports")
     }
     companion object {
         fun register(c: Context) {
@@ -64,6 +82,39 @@ class PassiveService : PassiveListenerService() {
             return if (s.date == today) s.copy(steps = maxOf(s.steps, steps), distKm = maxOf(s.distKm, dist), floors = maxOf(s.floors, floors))
             // neuer Tag, das Handy hat noch nichts geschickt: Tageszähler beginnen mit den Werten der Uhr
             else s.copy(date = today, steps = steps, distKm = dist, floors = floors, kcal = 0.0, activeMin = 0.0)
+        }
+    }
+}
+
+/** Meldungen direkt auf der Uhr, mit Vibration. */
+object WatchNotify {
+    fun show(c: Context, id: Int, title: String, text: String, screen: String) {
+        if (c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = c.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("coach", "Coach", android.app.NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 120, 90, 120) })
+        val pi = android.app.PendingIntent.getActivity(c, id, android.content.Intent(c, WearActivity::class.java).putExtra("screen", screen).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(id, android.app.Notification.Builder(c, "coach").setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+    }
+}
+
+/** Empfängt Daten vom Handy auch dann, wenn die App auf der Uhr geschlossen ist: Zifferblatt bleibt aktuell, Hinweise tippen an. */
+class WatchListener : com.google.android.gms.wearable.WearableListenerService() {
+    override fun onDataChanged(buf: com.google.android.gms.wearable.DataEventBuffer) {
+        buf.forEach { e ->
+            try {
+                if (e.type != com.google.android.gms.wearable.DataEvent.TYPE_CHANGED) return@forEach
+                val m = com.google.android.gms.wearable.DataMapItem.fromDataItem(e.dataItem).dataMap
+                when (e.dataItem.uri.path) {
+                    "/state" -> m.getString("json")?.let { Link.save(this, it) }
+                    "/nudge" -> if (System.currentTimeMillis() - m.getLong("t") < 10 * 60_000L) {
+                        val stress = m.getString("type") == "stress"
+                        WatchNotify.show(this, 72, m.getString("title") ?: "Coach", (m.getString("text") ?: "") + if (stress) " Tippe für die Atemübung." else "", if (stress) "atem" else "pager")
+                    }
+                    "/answer" -> getSharedPreferences("fitness", Context.MODE_PRIVATE).edit().putString("answer", m.getString("a")).putString("answer_q", m.getString("q")).putLong("answer_t", System.currentTimeMillis()).apply()
+                }
+            } catch (_: Exception) { }
         }
     }
 }

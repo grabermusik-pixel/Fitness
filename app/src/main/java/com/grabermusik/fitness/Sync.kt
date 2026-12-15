@@ -41,7 +41,7 @@ data class WatchState(
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
     val favorites: List<String> = emptyList(),
     val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
-    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null, val summary: List<String> = emptyList(),
+    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null, val summary: List<String> = emptyList(), val plan: List<String> = emptyList(), val energyNote: String? = null, val habits: List<String> = emptyList(), val journalToday: List<String>? = null, val bedAt: Long? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
@@ -95,14 +95,22 @@ object Engine {
         else -> LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
     }
 
-    fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor") {
+    fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor", type: String? = null) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("hinweise", "Hinweise", NotificationManager.IMPORTANCE_DEFAULT))
         val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java).putExtra("route", route), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
-            .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build()
-        nm.notify(id, n)
+        val b = android.app.Notification.Builder(ctx, "hinweise").setSmallIcon(R.drawable.ic_fg).setContentTitle(title).setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true)
+        if (type != null) {
+            // Antworten direkt in der Meldung (auch auf der Uhr): der Coach lernt daraus
+            fun act(label: String, ans: String, rc: Int) = android.app.Notification.Action.Builder(null as android.graphics.drawable.Icon?, label,
+                PendingIntent.getBroadcast(ctx, id * 2 + rc, Intent(ctx, CoachReplyReceiver::class.java).putExtra("id", id).putExtra("type", type).putExtra("ans", ans), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+            b.addAction(act("Mach ich", "ja", 0)).addAction(act("Später", "spaeter", 1))
+            // Sitzen und Stress tippen die Uhr direkt an – dort mit Atemübung
+            if (type == "sitzen" || type == "stress") { b.setLocalOnly(true); WearSync.nudge(ctx, type, title, text) }
+        }
+        nm.notify(id, b.build())
         // Was der Coach gerade sagt, erscheint auch auf dem Zifferblatt
         ctx.getSharedPreferences("coach", Context.MODE_PRIVATE).edit().putString("title", title).putString("text", text).putLong("t", System.currentTimeMillis()).apply()
         WearSync.push(ctx)
@@ -152,12 +160,25 @@ object WearSync {
             runToday = RunCoach.today(d), bestDist = d.workouts.groupBy { it.sport }.mapValues { e -> e.value.maxOf { it.distanceKm ?: 0.0 } }, voice = d.settings.voice,
             strain = Insights.strain(t.trimp), strainLow = Insights.strainTarget(t.form).low, strainHigh = Insights.strainTarget(t.form).high,
             stressMin = t.stressMin, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
+            plan = try { Coach.dayPlan(d).map { "${Insights.clock(it.hour)} ${it.title}" } } catch (e: Exception) { emptyList() },
+            energyNote = try { Scores.compute(d, today()).energyParts.filter { it.value.startsWith("−") }.maxByOrNull { it.score }?.let { "Größter Verbrauch: ${it.name}" } } catch (e: Exception) { null },
+            habits = Insights.HABITS.take(9), journalToday = d.journal[today()],
+            bedAt = Insights.bedtime(d)?.let { b -> val f = if (b.from < 12) b.from + 24 else b.from
+                java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + (f * 3_600_000).toLong() },
             accent = accentFor(d), mode = d.settings.mode,
             question = q, questionText = q?.let { "${Engine.tagName(it)} war ungewöhnlich" },
             planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },
             planDone = plan.count { d.planDone["$wk-${it.day.value}"] == true }, planTotal = plan.size,
             autoPause = d.settings.autoPause, birthYear = d.settings.birthYear, updated = System.currentTimeMillis(),
         )
+    }
+
+    fun nudge(ctx: Context, type: String, title: String, text: String) = put(ctx, "/nudge", mapOf("type" to type, "title" to title, "text" to text))
+    fun put(ctx: Context, path: String, m: Map<String, String>) {
+        try {
+            val req = PutDataMapRequest.create(path).apply { m.forEach { (k, v) -> dataMap.putString(k, v) }; dataMap.putLong("t", System.currentTimeMillis()) }.asPutDataRequest().setUrgent()
+            Wearable.getDataClient(ctx).putDataItem(req)
+        } catch (_: Exception) { }
     }
 
     fun push(ctx: Context) {
@@ -184,10 +205,28 @@ class PhoneListener : WearableListenerService() {
                 "/workout" -> { val w = J.decodeFromString(Workout.serializer(), s); store.update { d -> d.copy(workouts = (listOf(w) + d.workouts.filter { it.id != w.id }).sortedByDescending { it.start }) } }
                 "/weight" -> { val m = J.decodeFromString(Measure.serializer(), s); store.update { d -> d.copy(measures = d.measures + m) } }
                 "/tag" -> { val t = J.decodeFromString(DayTag.serializer(), s); store.update { d -> d.copy(tags = d.tags.filter { it.date != t.date } + t) } }
+                "/ask" -> { WearSync.put(this, "/answer", mapOf("q" to s, "a" to Ask.answer(s, store.value))); return }
+                "/journal" -> { val l = s.split("\n"); val day = l.first(); store.update { d -> d.copy(journal = d.journal + (day to l.drop(1).filter { it.isNotBlank() })) } }
                 "/sync" -> runBlocking(Dispatchers.IO) { withTimeoutOrNull(25_000) { Engine.syncAll(this@PhoneListener) } }
             }
             store.update { Scores.recomputeAll(it) }
             WearSync.push(this)
         } catch (_: Exception) { }
+    }
+}
+
+/** Antwort auf eine Coach-Meldung: „Mach ich“ zählt als Treffer, „Später“ lässt den Hinweis noch einmal kommen. */
+class CoachReplyReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, i: Intent) {
+        val type = i.getStringExtra("type") ?: return; val ans = i.getStringExtra("ans")
+        ctx.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("id", 0))
+        val store = Store.get(ctx)
+        store.update { d ->
+            val idx = d.nudges.indexOfLast { it.type == type }
+            val fb = d.recFeedback + ("antwort-$type" to ((d.recFeedback["antwort-$type"] ?: 0) + if (ans == "ja") 1 else 0))
+            if (idx < 0) d.copy(recFeedback = fb)
+            else if (ans == "ja") d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it[idx] = it[idx].copy(hit = true) })
+            else d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it.removeAt(idx) })
+        }
     }
 }

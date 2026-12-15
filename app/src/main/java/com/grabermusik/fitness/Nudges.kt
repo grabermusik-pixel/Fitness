@@ -94,7 +94,7 @@ object Nudges {
             x to (if (x.type == "geschafft" || n < 4) x.prio else x.prio * (0.3 + r)) * (if (hn >= 4) (0.5 + hr) else 1.0)
         }.filter { (x, s) -> x.type == "geschafft" || s >= 0.45 || Math.random() < s }
             .maxByOrNull { it.second }?.first ?: return
-        Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route)
+        Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route, pick.type)
         store.update { it.copy(nudges = (it.nudges + NudgeLog(nowMs, pick.type, steps, if (pick.type == "geschafft") true else null)).takeLast(300)) }
     }
 

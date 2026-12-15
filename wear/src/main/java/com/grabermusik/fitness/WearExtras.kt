@@ -26,6 +26,7 @@ import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Aktualisiert Kacheln und Zifferblatt-Anzeigen, sobald neue Daten vom Handy kommen. */
@@ -33,6 +34,7 @@ object Surfaces {
     fun refresh(c: Context) {
         try { TileService.getUpdater(c).requestUpdate(FormTile::class.java) } catch (_: Exception) { }
         try { TileService.getUpdater(c).requestUpdate(GoalsTile::class.java) } catch (_: Exception) { }
+        listOf(CoachTile::class.java, EnergyTile::class.java, PlanTile::class.java).forEach { try { TileService.getUpdater(c).requestUpdate(it) } catch (_: Exception) { } }
         listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java, CoachComplication::class.java, NowComplication::class.java).forEach {
             try { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, it)).requestUpdateAll() } catch (_: Exception) { }
         }
@@ -116,18 +118,63 @@ fun CoachFace(s: WatchState) {
     }
 }
 
-/** Tageszusammenfassung des Coachs – öffnet sich über die Coach-Taste auf dem Zifferblatt und wird vorgelesen. */
+/** Tageszusammenfassung des Coachs – öffnet sich über die Coach-Taste auf dem Zifferblatt und wird vorgelesen. Fragen per Sprache. */
 @Composable
-fun SummaryScreen(s: WatchState) {
+fun SummaryScreen(s: WatchState, go: (String) -> Unit) {
     val p = LocalW.current; val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val lines = s.summary.ifEmpty { listOf("Noch keine Werte. Öffne die App am Handy.") }
+    var question by remember { mutableStateOf<String?>(null) }
+    var answer by remember { mutableStateOf<String?>(null) }
+    val tts = remember { arrayOfNulls<android.speech.tts.TextToSpeech>(1) }
+    fun say(t: String) { if (s.voice) try { tts[0]?.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "coach") } catch (_: Exception) { } }
     DisposableEffect(Unit) {
-        var tts: android.speech.tts.TextToSpeech? = null
-        if (s.voice) tts = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) { tts?.language = java.util.Locale.GERMAN; tts?.speak(lines.joinToString(" "), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tag") } }
-        onDispose { try { tts?.stop(); tts?.shutdown() } catch (_: Exception) { } }
+        tts[0] = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) { tts[0]?.language = java.util.Locale.GERMAN; say(lines.joinToString(" ")) } }
+        onDispose { try { tts[0]?.stop(); tts[0]?.shutdown() } catch (_: Exception) { } }
+    }
+    val speech = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val q = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (q != null) {
+            question = q; answer = null
+            val asked = System.currentTimeMillis()
+            scope.launch {
+                Link.send(ctx, "/ask", q)
+                val pr = ctx.getSharedPreferences("fitness", Context.MODE_PRIVATE)
+                var n = 0
+                while (isActive && n < 40) { delay(500); n++
+                    if (pr.getLong("answer_t", 0) >= asked - 2000 && pr.getString("answer_q", "") == q) { answer = pr.getString("answer", ""); say(answer ?: ""); break } }
+                if (answer == null) answer = "Keine Antwort vom Handy. Ist es in der Nähe?"
+            }
+        }
     }
     androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("✦ Dein Tag", 13, FontWeight.SemiBold, p.accentText) }
-        lines.forEach { l -> item { WText(l, 14, modifier = Modifier.fillMaxWidth(0.82f).padding(vertical = 3.dp), maxLines = 4) } }
+        if (question != null) {
+            item { WText("„$question“", 12, color = p.muted, modifier = Modifier.fillMaxWidth(0.8f), maxLines = 3) }
+            item { WText(answer ?: "Ich schaue nach …", 14, modifier = Modifier.fillMaxWidth(0.82f).padding(vertical = 3.dp), maxLines = 12) }
+        } else lines.forEach { l -> item { WText(l, 14, modifier = Modifier.fillMaxWidth(0.82f).padding(vertical = 3.dp), maxLines = 4) } }
+        item { CapButton("Frag mich", p.accent, p.onAccent, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) {
+            try { speech.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "de-DE")) } catch (_: Exception) { question = "Sprache"; answer = "Spracheingabe ist auf dieser Uhr nicht verfügbar." }
+        } }
+        item { CapButton(if (s.journalToday == null) "Tagebuch" else "Tagebuch ✓", p.card, p.text, Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) { go("tagebuch") } }
+    }
+}
+
+/** Tagebuch am Handgelenk: antippen, was heute zutraf. */
+@Composable
+fun JournalWatch(s: WatchState, done: () -> Unit) {
+    val p = LocalW.current; val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sel by remember { mutableStateOf(s.journalToday.orEmpty().toSet()) }
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        item { WText("Was war heute?", 13, FontWeight.SemiBold, p.accentText) }
+        s.habits.forEach { h -> item {
+            val on = h in sel
+            CapButton(h, if (on) p.accent else p.card, if (on) p.onAccent else p.text, Modifier.fillMaxWidth(0.86f).padding(vertical = 2.dp)) { sel = if (on) sel - h else sel + h }
+        } }
+        item { CapButton("Speichern", p.blue, p.onAccent, Modifier.fillMaxWidth(0.7f).padding(top = 6.dp)) {
+            scope.launch { Link.send(ctx, "/journal", (listOf(java.time.LocalDate.now().toString()) + sel).joinToString("\n")) }
+            vibrate(ctx); done()
+        } }
     }
 }

@@ -77,7 +77,7 @@ data class WatchState(
     val strain: Double? = null, val strainLow: Double = 8.0, val strainHigh: Double = 12.0,
     val favorites: List<String> = emptyList(),
     val runToday: RunSession? = null, val bestDist: Map<String, Double> = emptyMap(), val voice: Boolean = true,
-    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null, val summary: List<String> = emptyList(),
+    val stressMin: Double? = null, val recMin: Double? = null, val bedtime: String? = null, val bioAge: Double? = null, val coachTitle: String? = null, val coachText: String? = null, val summary: List<String> = emptyList(), val plan: List<String> = emptyList(), val energyNote: String? = null, val habits: List<String> = emptyList(), val journalToday: List<String>? = null, val bedAt: Long? = null,
     val accent: Long = 0xFFC6F24E, val mode: Int = 0,
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
@@ -142,15 +142,18 @@ class WearActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = Link.load(this)
-        if (checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION), 1) } catch (_: Exception) { }
+        if (checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.POST_NOTIFICATIONS), 1) } catch (_: Exception) { }
         if (intent?.getBooleanExtra("summary", false) == true) startScreen = "summary"
+        intent?.getStringExtra("screen")?.let { startScreen = it }
+
         setContent { WearApp(state) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra("summary", false)) { startScreen = "summary"; setContent { WearApp(state) } }
+        val sc = if (intent.getBooleanExtra("summary", false)) "summary" else intent.getStringExtra("screen")
+        if (sc != null) { startScreen = sc; setContent { WearApp(state) } }
     }
 
     override fun onResume() {
@@ -194,7 +197,8 @@ fun WearApp(s: WatchState) {
                         "sports" -> SportList(s) { sport = it; screen = "run" }
                         "run" -> RunScreen(s, sport.removePrefix("coach:"), if (sport.startsWith("coach:")) s.runToday else null) { screen = "pager" }
                         "atem" -> BreathWatch { screen = "pager" }
-                        "summary" -> SummaryScreen(s)
+                        "summary" -> SummaryScreen(s) { screen = it }
+                        "tagebuch" -> JournalWatch(s) { screen = "pager" }
                         else -> Pages(s) { screen = it }
                     }
                 }

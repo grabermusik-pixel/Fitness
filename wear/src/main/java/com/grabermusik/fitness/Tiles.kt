@@ -149,6 +149,18 @@ class NowComplication : SuspendingComplicationDataSourceService() {
     private fun build(type: ComplicationType, p: Triple<String, String, Float>): ComplicationData? {
         val txt = PlainComplicationText.Builder(p.second).build(); val ttl = PlainComplicationText.Builder(p.first).build()
         val desc = PlainComplicationText.Builder("${p.first} ${p.second}").build()
+        // Schlafenszeit-Modus: zwei Stunden vorher läuft ein Countdown
+        val bed = Link.load(this).bedAt; val now = System.currentTimeMillis()
+        if (bed != null && now > bed - 120 * 60_000L && now < bed) {
+            val cd = TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.SHORT_DUAL_UNIT, CountDownTimeReference(java.time.Instant.ofEpochMilli(bed))).setMinimumTimeUnit(java.util.concurrent.TimeUnit.MINUTES).build()
+            val t2 = PlainComplicationText.Builder("Schlafen").build(); val d2 = PlainComplicationText.Builder("Schlafenszeit").build()
+            val fr = (1f - (bed - now) / (120 * 60_000f)).coerceIn(0f, 1f)
+            return when (type) {
+                ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(fr, 0f, 1f, d2).setText(cd).setTitle(t2).setTapAction(tap()).build()
+                ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(cd, d2).setTitle(t2).setTapAction(tap()).build()
+                else -> null
+            }
+        }
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(p.third.coerceIn(0f, 1f), 0f, 1f, desc).setText(txt).setTitle(ttl).setTapAction(tap()).build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(txt, desc).setTitle(ttl).setTapAction(tap()).build()
@@ -168,4 +180,39 @@ class AskComplication : SuspendingComplicationDataSourceService() {
     }
     override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type)
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? = build(request.complicationType)
+}
+
+private fun wrap(t: String, n: Int = 24, max: Int = 3): List<String> {
+    val out = mutableListOf<String>(); var cur = ""
+    t.split(" ").forEach { w -> if (cur.isEmpty()) cur = w else if (cur.length + 1 + w.length <= n) cur += " $w" else { out += cur; cur = w } }
+    if (cur.isNotEmpty()) out += cur
+    return if (out.size > max) out.take(max - 1) + (out[max - 1].take(n - 1) + "…") else out
+}
+
+class CoachTile : BaseTile() {
+    override fun content(s: WatchState) = ((s.form ?: 0) / 100f) to (listOf("Coach" to Typography.TYPOGRAPHY_CAPTION1) +
+        wrap(s.coachTitle ?: "Noch keine Werte", 18, 2).map { it to Typography.TYPOGRAPHY_TITLE3 } +
+        wrap(s.coachText ?: "", 26, 3).map { it to Typography.TYPOGRAPHY_CAPTION2 })
+}
+
+class EnergyTile : BaseTile() {
+    override fun content(s: WatchState) = ((s.energy ?: 0) / 100f) to (listOf(
+        "Energie-Konto" to Typography.TYPOGRAPHY_CAPTION1,
+        (s.energy?.let { "$it %" } ?: "–") to Typography.TYPOGRAPHY_DISPLAY1) +
+        wrap(s.energyNote ?: "", 26, 2).map { it to Typography.TYPOGRAPHY_CAPTION2 } +
+        listOfNotNull(s.bedtime?.let { "Ins Bett ab $it" to Typography.TYPOGRAPHY_CAPTION2 }))
+}
+
+class PlanTile : BaseTile() {
+    override fun content(s: WatchState): Pair<Float, List<Pair<String, Int>>> {
+        val now = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        fun min(l: String) = l.substringBefore(' ').split(":").let { (it[0].toIntOrNull() ?: 0) * 60 + (it.getOrNull(1)?.toIntOrNull() ?: 0) }
+        val next = s.plan.filter { min(it) >= now - 20 }
+        val first = next.firstOrNull()
+        return (if (s.plan.isEmpty()) 0f else 1f - next.size / s.plan.size.toFloat()) to (listOf(
+            "Dein Tag" to Typography.TYPOGRAPHY_CAPTION1,
+            (first?.substringBefore(' ') ?: "✓") to Typography.TYPOGRAPHY_DISPLAY2) +
+            wrap(first?.substringAfter(' ') ?: "Für heute alles erledigt", 22, 2).map { it to Typography.TYPOGRAPHY_CAPTION1 } +
+            next.drop(1).take(2).map { it.take(26) to Typography.TYPOGRAPHY_CAPTION2 })
+    }
 }
