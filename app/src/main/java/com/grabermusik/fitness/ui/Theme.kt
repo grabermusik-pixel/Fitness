@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -246,7 +247,7 @@ fun Modifier.rise(i: Int): Modifier = composed {
     val inf = rememberInfiniteTransition(label = "scene")
     val zoom by inf.animateFloat(1.04f, 1.14f, infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
     val pan by inf.animateFloat(-12f, 12f, infiniteRepeatable(tween(36000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pan")
-    Box(modifier.fillMaxWidth().height(height)) {
+    Box(modifier.fillMaxWidth().height(height).clipToBounds()) {
         androidx.compose.animation.Crossfade(res, animationSpec = tween(1400), label = "photo") { r ->
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(r), contentDescription = null,

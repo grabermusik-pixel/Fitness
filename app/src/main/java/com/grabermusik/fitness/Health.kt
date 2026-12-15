@@ -102,7 +102,6 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
         safe(errors, "Etagen") { agg("Etagen", setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(floors = r.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]) } } }
         safe(errors, "Aktive Minuten") { agg("Training", setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeMin = r.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble()) } } }
-        safe(errors, "Ruhepuls") { agg("Ruhepuls", setOf(RestingHeartRateRecord.BPM_AVG)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(restingHr = r.result[RestingHeartRateRecord.BPM_AVG]?.toDouble()) } } }
         safe(errors, "Gewicht") { agg("Gewicht", setOf(WeightRecord.WEIGHT_AVG)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(weight = r.result[WeightRecord.WEIGHT_AVG]?.inKilograms) } } }
 
         // Nachtwerte gehören zum Morgen: alles ab 18 Uhr zählt zum nächsten Tag
@@ -166,18 +165,26 @@ class HealthRepo(private val ctx: Context) {
             }
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
+        // Ruhepuls-Einträge gehören zur Nacht, nicht zum Kalendertag des Eintrags
+        safe(errors, "Ruhepuls") {
+            val recs = read(RestingHeartRateRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Ruhepuls")); seen("Ruhepuls", recs)
+            pref("Ruhepuls", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(restingHr = v.map { r -> r.beatsPerMinute.toDouble() }.average()) } }
+        }
         safe(errors, "Ruhepuls nachts") {
-            nights.forEach { (k, w) ->
-                if (days[k]?.restingHr != null) return@forEach
-                val hr = pref("Ruhepuls", read(HeartRateRecord::class, w.first, w.second, origin(s, "Ruhepuls")))
+            var day = from
+            while (!day.isAfter(to)) {
+                val k = day.toString(); day = day.plusDays(1)
+                if (days[k]?.restingHr != null) continue
+                val w = nights[k] ?: (LocalDate.parse(k).minusDays(1).atTime(21, 0).atZone(zone).toInstant() to LocalDate.parse(k).atTime(10, 0).atZone(zone).toInstant())
+                val hr = pref("Ruhepuls", read(HeartRateRecord::class, w.first.minus(Duration.ofMinutes(30)), w.second.plus(Duration.ofMinutes(30)), origin(s, "Ruhepuls")))
                 val smp = hr.flatMap { it.samples }.sortedBy { it.time }
-                if (smp.size < 10) return@forEach
+                if (smp.size < 5) continue
                 var best = Double.MAX_VALUE; var j = 0; var sum = 0.0
                 for (i in smp.indices) {
                     sum += smp[i].beatsPerMinute
                     while (Duration.between(smp[j].time, smp[i].time).toMinutes() >= 5) { sum -= smp[j].beatsPerMinute; j++ }
                     val n = i - j + 1
-                    if (n >= 3 && Duration.between(smp[j].time, smp[i].time).toMinutes() >= 3) best = minOf(best, sum / n)
+                    if (n >= 2 && Duration.between(smp[j].time, smp[i].time).toMinutes() >= 2) best = minOf(best, sum / n)
                 }
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
             }

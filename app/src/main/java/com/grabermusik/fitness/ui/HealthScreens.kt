@@ -110,7 +110,8 @@ fun VitalStrip(d: AppData) {
     CardBox(pad = 14.dp) {
         Row {
             listOf(Triple("Ruhepuls", e.rhr(t)?.roundToInt()?.toString(), "bpm"), Triple("HRV", e.hrv(t)?.roundToInt()?.toString(), "ms"),
-                Triple("Schlaf", e.sleep(t)?.let { hm(it) }, "Std."), Triple("Atmung", e.resp(t)?.de(1), "pro min")).forEach { (l, v, u) ->
+                Triple("Schlaf", e.sleep(t)?.let { hm(it) }, "Std."), Triple("Atmung", e.resp(t)?.de(1), "pro min"),
+                Triple("Temperatur", t.tempDev?.let { (if (it >= 0) "+" else "−") + kotlin.math.abs(it).de(1) }, "°C")).filter { it.second != null }.take(4).forEach { (l, v, u) ->
                 Column(Modifier.weight(1f)) { Lbl(l); T(v ?: "–", 20, FontWeight.Bold); Lbl(u) }
             }
         }
