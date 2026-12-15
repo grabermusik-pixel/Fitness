@@ -19,7 +19,7 @@ android {
         }
     }
     buildTypes {
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") }
+        release { isMinifyEnabled = true; signingConfig = signingConfigs.getByName("release") }
         debug { signingConfig = signingConfigs.getByName("release") }
     }
 }
