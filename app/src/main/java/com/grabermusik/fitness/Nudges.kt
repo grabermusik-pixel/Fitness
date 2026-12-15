@@ -45,7 +45,9 @@ object Nudges {
 
         weekly(ctx, store)
         if (d.settings.notif["Bewegungshinweise"] == false) return
-        if (h < 9 || h >= 21) return
+        // Wache Zeit aus deinem Rhythmus statt fester Uhrzeiten
+        val (wake, bed) = Rhythm.wakeBed(d)
+        if (h < (wake + 1.5).toInt().coerceIn(6, 11) || h >= (bed - 1.5).toInt().coerceIn(19, 23)) return
         val todays = d.nudges.filter { java.time.Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now() }
         fun sentToday(type: String) = todays.any { it.type == type }
         val recent = todays.maxOfOrNull { it.time }?.let { nowMs - it < 100 * 60_000 } ?: false
@@ -59,9 +61,19 @@ object Nudges {
         val c = mutableListOf<C>()
         if (steps >= goal && !sentToday("geschafft")) c += C("geschafft", "Schrittziel geschafft", "${steps.de()} Schritte – stark! Jeder weitere Schritt ist ein Bonus.", "tagesziele", 2.0)
         if (h == 9 && (t.form ?: 100) < 60 && !sentToday("erholung")) c += C("erholung", "Heute auf Erholung setzen", "Tagesform ${t.form}. Leichte Bewegung ja, hartes Training lieber morgen.", "form", 1.5)
-        if (lastHour < 250 && h in 10..19 && steps < goal && !recent) c += C("sitzen", "Zeit für eine Bewegungspause", "In der letzten Stunde kaum Schritte. 250 Schritte – einmal um den Block – halten den Kreislauf in Schwung.", "tagesziele", 1.0)
-        val expected = goal * ((h - 7).coerceIn(0, 14) / 14.0)
-        if (h in 14..19 && steps < expected * 0.7 && !sentToday("tempo")) {
+        val prof = Rhythm.profileFor(d)
+        val prevLow = t.hourSteps.size == 24 && h >= 1 && t.hourSteps[h - 1] < 250
+        val usualBusy = prof?.let { it[h] >= 400 } ?: false
+        if (lastHour < 250 && steps < goal && !recent) {
+            val sitBlock = prof?.let { Rhythm.sitting(it, wake, bed) }?.let { h in it.from until it.to } ?: false
+            when {
+                prevLow -> c += C("sitzen", "Schon zwei Stunden fast still", "Steh kurz auf und geh 250 Schritte – nach langem Sitzen wirkt das am meisten.", "tagesziele", 1.2)
+                sitBlock -> c += C("sitzen", "Deine typische Sitzphase", "Um diese Zeit bewegst du dich meist wenig. Eine kurze Runde jetzt bricht das Muster.", "tagesziele", 1.0)
+                usualBusy -> c += C("sitzen", "Ruhiger als sonst", "Normalerweise bist du um diese Zeit unterwegs. 250 Schritte genügen schon.", "tagesziele", 0.9)
+            }
+        }
+        val expected = Rhythm.expectedNow(d)?.let { it * goal / (prof?.sum()?.coerceAtLeast(1.0) ?: goal) } ?: goal * ((h - 7).coerceIn(0, 14) / 14.0)
+        if (h in 13..19 && steps < expected * 0.75 && !sentToday("tempo")) {
             val miss = (goal - steps).roundToInt()
             c += C("tempo", "Noch ${miss.de()} Schritte bis zum Ziel", "Ein zügiger Spaziergang von ${(miss / 110).coerceAtLeast(10)} Minuten bringt dich ans Ziel.", "tagesziele", 1.2)
         }
@@ -74,7 +86,8 @@ object Nudges {
         // 2. Lernen: Arten, die bei dir selten wirken, kommen seltener (außer Erfolgsmeldungen)
         val pick = c.filter { it.type == "geschafft" || todays.size < MAX_PER_DAY }.map { x ->
             val (r, n) = rate(d, x.type)
-            x to if (x.type == "geschafft" || n < 4) x.prio else x.prio * (0.3 + r)
+            val (hr, hn) = Rhythm.nudgeHourRate(d, h)
+            x to (if (x.type == "geschafft" || n < 4) x.prio else x.prio * (0.3 + r)) * (if (hn >= 4) (0.5 + hr) else 1.0)
         }.filter { (x, s) -> x.type == "geschafft" || s >= 0.45 || Math.random() < s }
             .maxByOrNull { it.second }?.first ?: return
         Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route)

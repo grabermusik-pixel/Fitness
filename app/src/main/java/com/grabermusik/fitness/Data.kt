@@ -56,6 +56,7 @@ data class Day(
     val bpSys: Double? = null,
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
+    val hourSteps: List<Int> = emptyList(),      // Schritte je Stunde 0–23 (Tagesrhythmus)
     // berechnet
     val form: Int? = null,
     val sleepScore: Int? = null,

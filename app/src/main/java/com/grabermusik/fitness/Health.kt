@@ -7,6 +7,7 @@ import androidx.health.connect.client.records.*
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Duration
@@ -76,6 +77,18 @@ class HealthRepo(private val ctx: Context) {
         f()
     } catch (e: SecurityException) { null } catch (e: Exception) { errors += "$what: ${e.message}"; null }
 
+    private suspend fun hourly(from: LocalDate, to: LocalDate, zone: ZoneId, s: Settings): Map<String, List<Int>> {
+        val r = client.aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL),
+            TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant()), Duration.ofHours(1), origin(s, "Schritte")))
+        val out = mutableMapOf<String, IntArray>()
+        r.forEach { b ->
+            val z = b.startTime.atZone(zone)
+            val arr = out.getOrPut(z.toLocalDate().toString()) { IntArray(24) }
+            arr[z.hour] += (b.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
+        }
+        return out.mapValues { it.value.toList() }
+    }
+
     /** Schnell: Schritte, Kalorien, Etagen und aktive Minuten von heute und die Schritte der letzten Stunde. */
     suspend fun quick(store: Store): Long? {
         if (!available) return null
@@ -85,7 +98,8 @@ class HealthRepo(private val ctx: Context) {
             TimeRangeFilter.between(start, now), origin(s, "Schritte"))) } catch (e: Exception) { return null }
         val last = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(now.minus(Duration.ofMinutes(60)), now), origin(s, "Schritte")))[StepsRecord.COUNT_TOTAL] ?: 0L } catch (e: Exception) { 0L }
         val k = LocalDate.now().toString()
-        store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(
+        val hs = try { hourly(LocalDate.now(), LocalDate.now(), zone, s)[k] } catch (e: Exception) { null }
+        store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(hourSteps = hs ?: day.hourSteps,
             steps = r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
             floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
             activeMin = r[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble() ?: day.activeMin))) }
@@ -208,6 +222,11 @@ class HealthRepo(private val ctx: Context) {
                 }
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
             }
+        }
+        // Tagesrhythmus: Schritte je Stunde der letzten 4 Wochen
+        safe(errors, "Stundenschritte") {
+            val hs = hourly(maxOf(from, to.minusDays(27)), to, zone, s)
+            hs.forEach { (k, arr) -> upd(k) { it.copy(hourSteps = arr) } }
         }
         // Körperzusammensetzung der Waage (Fitdays schreibt je nach Einstellung diese Werte)
         fun comp(k: String, date: String, v: Double) = upd(date) { it.copy(comp = it.comp + (k to v)) }

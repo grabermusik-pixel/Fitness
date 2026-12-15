@@ -126,6 +126,9 @@ fun DetailSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                     }
                 }
             }
+            if (m.key == "Schritte" && latestDay.hourSteps.size == 24) CardBox(pad = 14.dp) {
+                Lbl("Je Stunde · Linie = dein üblicher Tag"); Spacer(Modifier.height(6.dp)); DayCurve(latestDay.hourSteps, Rhythm.profileFor(d, latestDay.date))
+            }
             val parts = m.parts(d, latestDay)
             if (parts.isNotEmpty()) CardBox(pad = 12.dp) {
                 Lbl("Darin enthalten")
