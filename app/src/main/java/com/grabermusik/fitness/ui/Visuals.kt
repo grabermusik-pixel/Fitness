@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -186,7 +187,7 @@ private fun Modifier.graphicsLayerRotate(deg: Float) = this.then(Modifier.graphi
                     }
                 }
                 fill.lineTo(x(pts.last().first), size.height); fill.close()
-                androidx.compose.ui.graphics.drawscope.clipRect(right = size.width * a) {
+                clipRect(right = size.width * a) {
                     drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f))))
                     drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
@@ -284,7 +285,7 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
                 drawLine(p.muted.copy(alpha = 0.6f), Offset(0f, y(avg)), Offset(size.width, y(avg)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                 val path = Path()
                 pts.forEachIndexed { k, (i, v) -> if (k == 0) path.moveTo(x(i), y(v.toDouble())) else path.lineTo(x(i), y(v.toDouble())) }
-                androidx.compose.ui.graphics.drawscope.clipRect(right = size.width * a) { drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                clipRect(right = size.width * a) { drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 val low = pts.minBy { it.value }
                 drawCircle(color, 6.dp.toPx() * a, Offset(x(low.index), y(low.value.toDouble())))
                 drawCircle(p.card, 3.dp.toPx() * a, Offset(x(low.index), y(low.value.toDouble())))
@@ -314,7 +315,7 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
                 else { val (ph, pv) = pts[k - 1]; val cx = (x(ph) + x(h)) / 2; path.cubicTo(cx, y(pv), cx, y(v), x(h), y(v)); fill.cubicTo(cx, y(pv), cx, y(v), x(h), y(v)) }
             }
             fill.lineTo(x(last), size.height); fill.close()
-            androidx.compose.ui.graphics.drawscope.clipRect(left = x(first), right = x(first) + (x(last) - x(first)) * a) {
+            clipRect(left = x(first), right = x(first) + (x(last) - x(first)) * a) {
                 drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0.02f))))
                 drawPath(path, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
