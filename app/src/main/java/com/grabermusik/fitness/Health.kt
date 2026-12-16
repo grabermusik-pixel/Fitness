@@ -90,6 +90,10 @@ class HealthRepo(private val ctx: Context) {
         val hr = read(HeartRateRecord::class, ds, de, emptySet())
         val st = read(StepsRecord::class, ds, de, emptySet())
         val rhr = Store.get(ctx).value.day(day.toString()).restingHr
+        // Schritte heute je Quelle – zeigt, ob eine Quelle fehlt oder verspätet ist
+        val stepTotals = st.groupBy { it.metadata.dataOrigin.packageName.substringAfterLast('.') }.mapValues { e -> e.value.sumOf { it.count } }
+        val lastStep = st.maxOfOrNull { it.endTime }?.atZone(zone)?.toLocalTime()?.let { "%d:%02d".format(it.hour, it.minute) } ?: "–"
+        listOf("— Schritte heute je Quelle (letzter Eintrag $lastStep Uhr): " + (if (stepTotals.isEmpty()) "keine" else stepTotals.entries.joinToString(" | ") { "${it.key} ${it.value}" }) + " · in der App ${Store.get(ctx).value.day(day.toString()).steps ?: 0} —") +
         listOf("— Puls heute je Stunde (Ruhepuls ${rhr?.roundToInt() ?: "?"}, Grenze mind. ${rhr?.let { (it + 12).roundToInt() } ?: "?"}) —") +
         (9..20).filter { it <= java.time.LocalTime.now().hour }.map { h ->
             val a = day.atTime(h, 0).atZone(zone).toInstant(); val b = a.plusSeconds(3600)
