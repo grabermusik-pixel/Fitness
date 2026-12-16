@@ -1,5 +1,6 @@
 package com.grabermusik.fitness.ui
 
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.background
@@ -173,9 +174,18 @@ fun OuraScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     val p = LocalPal.current
     val hc = d.origins.values.flatten().any { it.contains("ouraring") }
     val imp = d.settings.ouraImported
+    var raw by remember { mutableStateOf<List<String>?>(null) }
+    val rawScope = rememberCoroutineScope()
     Page {
         BackRow("Zurück", nav.back)
         H1("Oura Ring")
+        CardBox(pad = 14.dp) {
+            T("Schlaf-Rohdaten prüfen", 16, FontWeight.SemiBold)
+            Lbl("Zeigt, welche Schlaf-Einträge der letzten 3 Tage wirklich in Health Connect liegen.")
+            Spacer(Modifier.height(6.dp))
+            OutlineButton("Anzeigen") { rawScope.launch { raw = vm.health.rawSleep() } }
+            raw?.forEach { Spacer(Modifier.height(6.dp)); T(it, 13) }
+        }
         Lbl("Ohne Entwicklerkonto: Die laufenden Werte kommen über Health Connect, Temperatur, Atmung und Ouras eigene Scores über den Datenexport.")
         CardBox(pad = 14.dp, border = if (hc) p.accent else null) {
             T("1 · Health Connect", 16, FontWeight.SemiBold)

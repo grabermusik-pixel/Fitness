@@ -45,6 +45,20 @@ class HealthRepo(private val ctx: Context) {
         return if (p == null || p == "auto" || p == OURA_API || p == MANUAL) emptySet() else setOf(DataOrigin(p))
     }
 
+    /** Rohdaten zur Kontrolle: alle Schlaf-Einträge der letzten 3 Tage aus Health Connect, aus jeder Quelle, ungefiltert. */
+    suspend fun rawSleep(): List<String> = try {
+        val zone = ZoneId.systemDefault()
+        val recs = read(SleepSessionRecord::class, Instant.now().minus(Duration.ofDays(3)), Instant.now(), emptySet())
+        val f = java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm")
+        if (recs.isEmpty()) listOf("Keine Schlaf-Einträge in Health Connect gefunden.")
+        else recs.sortedBy { it.startTime }.map { r ->
+            val asleep = r.stages.filter { it.stage in setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING) }.sumOf { Duration.between(it.startTime, it.endTime).seconds / 60.0 }
+            val first = r.stages.minByOrNull { it.startTime }
+            "${r.startTime.atZone(zone).format(f)} – ${r.endTime.atZone(zone).format(f)} · ${r.metadata.dataOrigin.packageName.substringAfterLast('.')} · Schlaf ${asleep.toInt()} min · ${r.stages.size} Phasen" +
+                (first?.let { " · erste Phase Typ ${it.stage}, ${Duration.between(it.startTime, it.endTime).toMinutes()} min, Beginn +${Duration.between(r.startTime, it.startTime).toMinutes()} min" } ?: "")
+        }
+    } catch (e: Exception) { listOf("Fehler: ${e.message}") }
+
     private suspend fun <T : Record> read(type: KClass<T>, start: Instant, end: Instant, orig: Set<DataOrigin>): List<T> {
         val out = mutableListOf<T>()
         var token: String? = null
