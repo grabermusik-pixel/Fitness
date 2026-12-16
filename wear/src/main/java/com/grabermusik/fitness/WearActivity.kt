@@ -82,6 +82,7 @@ data class WatchState(
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
     val autoPause: Boolean = true, val birthYear: Int = 0,
+    val activityScore: Int? = null, val activityParts: List<String> = emptyList(), val hrNow: Int? = null, val hrNowAt: Int? = null, val hrDayMin: Int? = null, val hrDayMax: Int? = null, val kcalTarget: Double? = null,
     val updated: Long = 0,
 )
 

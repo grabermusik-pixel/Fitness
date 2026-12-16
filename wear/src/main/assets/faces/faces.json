@@ -241,6 +241,44 @@
      "prov": "StrainComplication"
     }
    ]
+  },
+  {
+   "id": "heute",
+   "title": "Heute",
+   "fonts": true,
+   "bg": 6,
+   "slots": [
+    {
+     "id": 7,
+     "label": "Bogen oben",
+     "prov": "KcalComplication"
+    },
+    {
+     "id": 0,
+     "label": "Kreis 1",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Kreis 2",
+     "prov": "SleepComplication"
+    },
+    {
+     "id": 2,
+     "label": "Kreis 3",
+     "prov": "ActivityComplication"
+    },
+    {
+     "id": 3,
+     "label": "Kreis 4",
+     "prov": "PulseComplication"
+    },
+    {
+     "id": 4,
+     "label": "Kreis 5",
+     "prov": "StressComplication"
+    }
+   ]
   }
  ],
  "accents": [

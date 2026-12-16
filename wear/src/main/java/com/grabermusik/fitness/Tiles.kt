@@ -257,6 +257,8 @@ class HrvComplication : BaseComplication() { override val page = "info:hrv"; ove
 class KcalComplication : BaseComplication() { override val page = "info:kalorien"; override val title = "Kalorien"; override val max = 650f; override fun range(s: WatchState) = s.kcalGoal.toFloat(); override fun value(s: WatchState) = s.kcal.toFloat() }
 class ActiveComplication : BaseComplication() { override val page = "info:aktiv"; override val title = "Aktiv"; override val max = 30f; override fun range(s: WatchState) = s.activeGoal.toFloat(); override fun value(s: WatchState) = s.activeMin.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
 class DistComplication : BaseComplication() { override val page = "info:strecke"; override val title = "Kilometer"; override val max = 7f; override fun range(s: WatchState) = s.distGoal.toFloat(); override fun value(s: WatchState) = s.distKm.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
+class ActivityComplication : BaseComplication() { override val page = "info:aktivitaet"; override val title = "Aktivität"; override val max = 100f; override fun value(s: WatchState) = s.activityScore?.toFloat() }
+class PulseComplication : BaseComplication() { override val page = "info:puls"; override val title = "Puls"; override val max = 200f; override fun value(s: WatchState) = s.hrNow?.toFloat() }
 class WeightComplication : BaseComplication() { override val page = "info:gewicht"; override val title = "Gewicht"; override val max = 150f; override fun value(s: WatchState) = s.weight?.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
 
 /** Öffnet die Uhr-App direkt auf einer Seite ("seite") oder einem Bildschirm ("bildschirm:atem"). */

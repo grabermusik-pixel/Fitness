@@ -450,6 +450,65 @@ def face_i():
       </Complication>
     </ComplicationSlot>{pill(1,"s_p1",127,"EnergyComplication",BLUE)}{pill(2,"s_p3",231,"StrainComplication",ORANGE)}{ask(205,372,36,False)}'''+TAIL
 # Zeiger
+
+# ================= J: Heute (wie die Startseite der App: Kalorienbogen, fünf Kreise)
+HB=[(0,"s_h1","FormComplication"),(1,"s_h2","SleepComplication"),(2,"s_h3","ActivityComplication"),(3,"s_h4","PulseComplication"),(4,"s_h5","StressComplication")]
+HX=[69,147,225,303,381]; HY=258; HD=70
+def bubble(slot,name,cx,prov):
+    w=HD+8; h=HD+24; o=4; r=HD//2
+    circ=f'<PartDraw x="0" y="0" width="{w}" height="{h}"><Ellipse x="{o}" y="0" width="{HD}" height="{HD}"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>'
+    ring=f'<PartDraw x="0" y="0" width="{w}" height="{h}"><Arc centerX="{o+r}" centerY="{r}" width="{HD-4}" height="{HD-4}" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{ACC}" thickness="3" cap="ROUND" /></Arc></PartDraw>'
+    val=txt(o,r-17,HD,32,24,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_medium")
+    lab=txt(0,HD+3,w,19,13,"#FFDDE3E8","[COMPLICATION.TITLE]","outfit_medium")
+    return f'''
+    <ComplicationSlot slotId="{slot}" displayName="{name}" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="{cx-w//2}" y="{HY-r}" width="{w}" height="{h}" isCustomizable="TRUE">
+      {policy(prov,"RANGED_VALUE")}
+      <BoundingOval x="{o}" y="0" width="{HD}" height="{HD}" />
+      <Complication type="RANGED_VALUE">
+          {circ}
+          {ring}
+          {val}
+          {lab}
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          {circ}
+          {val}
+          {lab}
+      </Complication>
+    </ComplicationSlot>'''
+def face_j():
+    def clk(f):
+        s=round(f[3]*0.62)
+        return f'''        <DigitalClock x="25" y="96" width="400" height="{s+8}">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="{s+8}" alpha="255"><Font family="{f[1]}" size="{s}"{wt(f)} color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="{s+8}" alpha="255"><Font family="{f[2]}" size="{s}" color="#FFFFFFFF" /></TimeText>
+        </DigitalClock>'''
+    dots=''.join(f'<Ellipse x="{round(225+205*math.sin(math.radians(a))-3)}" y="{round(225-205*math.cos(math.radians(a))-3)}" width="6" height="6"><Fill color="#CCFFFFFF" /></Ellipse>' for a in (-36,-12,12,36))
+    kcal=f'''
+    <ComplicationSlot slotId="7" displayName="s_kcal" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="100" isCustomizable="TRUE">
+      {policy("KcalComplication","RANGED_VALUE","STEP_COUNT","RANGED_VALUE")}
+      <BoundingBox x="60" y="0" width="330" height="100" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="450" height="450">
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Stroke color="#B3FFFFFF" thickness="1.5" /></Arc>
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Transform target="endAngle" value="300 + {FRC} * 120" /><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Arc>
+          </PartDraw>
+          {txt(125,44,200,26,22,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_medium")}
+          {txt(125,68,200,18,11,"#FFDDE3E8","[COMPLICATION.TITLE]","outfit_semibold")}
+      </Complication>
+    </ComplicationSlot>'''
+    sky='''
+    <PartDraw x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Rectangle x="0" y="0" width="450" height="450"><Fill color="#00000000"><LinearGradient startX="225" startY="0" endX="225" endY="450" colors="#00000000 #00000000 #3AE8A27A #55301828" positions="0.0 0.45 0.78 1.0" /></Fill></Rectangle>
+    </PartDraw>'''
+    return head(6)+sky+f'''
+    <PartDraw x="0" y="0" width="450" height="450"><Variant mode="AMBIENT" target="alpha" value="0" />{dots}</PartDraw>
+{clocks(clk)}
+{date(100,180,250,"CENTER")}
+{kcal}
+{"".join(bubble(sl,n,x,p) for (sl,n,p),x in zip(HB,HX))}
+{coachline(80,318,290,15)}{ask(203,354,44,False)}'''+TAIL
 def hands():
     d0='zifferblatt/src/main/res/drawable-nodpi'; os.makedirs(d0,exist_ok=True)
     def hand(name,w,h,inset,bottom,hollow):
@@ -551,14 +610,33 @@ def prev_i():
     for x,l,v,c in ((127,'Energie','71',Bc),(231,'Last','9,4',Oc)):
         d.rounded_rectangle([x*K,316*K,(x+92)*K,368*K],radius=18*K,fill=(255,255,255,23)); d.ellipse([(x+12)*K,326*K,(x+20)*K,334*K],fill=c); T(d,x+24,330,l,'medium',12,G,'lm'); T(d,x+46,352,v,'semibold',22,Wc)
     spark(d,225,390,11,A); return fin(im,'segmente')
+def prev_j():
+    im,d=canvas((6,38,46))
+    sky=Image.new('RGBA',(S,S),(0,0,0,0)); sd2=ImageDraw.Draw(sky)
+    for yy in range(S):
+        fy=yy/S; a=0 if fy<0.45 else (int(58*(fy-0.45)/0.33) if fy<0.78 else 58+int(27*(fy-0.78)/0.22))
+        m=0 if fy<0.78 else (fy-0.78)/0.22
+        col=(int(232+(48-232)*m),int(162+(24-162)*m),int(122+(40-122)*m),a)
+        sd2.line([(0,yy),(S,yy)],fill=col)
+    im=Image.alpha_composite(im.convert('RGBA'),sky).convert('RGB'); d=ImageDraw.Draw(im,'RGBA')
+    arc(d,194,300,420,(255,255,255,180),1.5,False); arc(d,194,300,300+120*0.36,Wc,5)
+    for a in (-36,-12,12,36):
+        x=225+205*math.sin(math.radians(a)); y=225-205*math.cos(math.radians(a)); d.ellipse([(x-3)*K,(y-3)*K,(x+3)*K,(y+3)*K],fill=(255,255,255,204))
+    T(d,225,57,'141','medium',22,Wc); T(d,225,77,'KALORIEN','semibold',11,(221,227,232))
+    T(d,220,138,'10','semibold',84,Wc,'rm'); T(d,230,138,'08','semibold',84,Wc,'lm'); T(d,225,191,'Mi 16. Dez','medium',15,G)
+    for x,v,l,fr in zip(HX,('82','79','43','72','9m'),('Form','Schlaf','Aktivität','Puls','Stress'),(.82,.79,.43,.6,.05)):
+        d.ellipse([(x-35)*K,(HY-35)*K,(x+35)*K,(HY+35)*K],fill=(255,255,255,36),outline=(255,255,255,56),width=int(1.5*K))
+        d.arc([(x-33)*K,(HY-33)*K,(x+33)*K,(HY+33)*K],-90,-90+360*fr,fill=A,width=3*K)
+        T(d,x,HY,v,'medium',24,Wc); T(d,x,HY+46,l,'medium',13,(221,227,232))
+    T(d,225,332,'Guter Tag fürs Training','medium',15,Wc); spark(d,225,376,13,A); return fin(im,'heute')
 import json, re, shutil
-FACES=(('zahlen','Zahlen',face_a(),prev_a),('ringe','Ringe',face_b(),prev_b),('karten','Karten',face_c(),prev_c),('analog','Analog',face_d(),prev_d),('minimal','Minimal',face_e(),prev_e),('tacho','Tacho',face_f(),prev_f),('balken','Balken',face_g(),prev_g),('orbit','Orbit',face_h(),prev_h),('segmente','Segmente',face_i(),prev_i))
+FACES=(('zahlen','Zahlen',face_a(),prev_a),('ringe','Ringe',face_b(),prev_b),('karten','Karten',face_c(),prev_c),('analog','Analog',face_d(),prev_d),('minimal','Minimal',face_e(),prev_e),('tacho','Tacho',face_f(),prev_f),('balken','Balken',face_g(),prev_g),('orbit','Orbit',face_h(),prev_h),('segmente','Segmente',face_i(),prev_i),('heute','Heute',face_j(),prev_j))
 strs=open('zifferblatt/src/main/res/values/strings.xml').read(); names=dict(re.findall(r'<string name="(\w+)">(.*?)</string>',strs))
 AS='wear/src/main/assets/faces'; shutil.rmtree(AS,ignore_errors=True); os.makedirs(AS+'/font'); os.makedirs(AS+'/img')
 for fn in os.listdir('zifferblatt/src/main/res/font'): shutil.copy('zifferblatt/src/main/res/font/'+fn,AS+'/font/'+fn)
 for fn in ('hand_hour','hand_minute','hand_second'): shutil.copy(f'zifferblatt/src/main/res/drawable-nodpi/{fn}.png',AS+'/img/'+fn+'.png')
 open(AS+'/strings.xml','w').write(strs)
-sheet=Image.new('RGB',(3*310+10,3*350+10),(18,18,18)); sd=ImageDraw.Draw(sheet); sf=ImageFont.truetype('zifferblatt/src/main/res/font/outfit_semibold.ttf',22); meta=[]
+sheet=Image.new('RGB',(3*310+10,4*350+10),(18,18,18)); sd=ImageDraw.Draw(sheet); sf=ImageFont.truetype('zifferblatt/src/main/res/font/outfit_semibold.ttf',22); meta=[]
 for i,(name,title,xml,pv) in enumerate(FACES):
     os.makedirs(f'zifferblatt/src/{name}/res/raw',exist_ok=True); os.makedirs(f'zifferblatt/src/{name}/res/values',exist_ok=True)
     open(f'zifferblatt/src/{name}/res/raw/watchface.xml','w').write(xml)

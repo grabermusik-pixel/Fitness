@@ -27,7 +27,7 @@ object Faces {
     val PROVIDERS = listOf(
         "FormComplication" to "Tagesform", "EnergyComplication" to "Energie", "StrainComplication" to "Belastung", "StepsComplication" to "Schritte",
         "NowComplication" to "Jetzt wichtig", "SleepComplication" to "Schlafwert", "SleepTimeComplication" to "Schlafzeit", "StressComplication" to "Stress",
-        "RestHrComplication" to "Ruhepuls", "HrvComplication" to "HRV", "KcalComplication" to "Kalorien", "ActiveComplication" to "Aktive Minuten",
+        "RestHrComplication" to "Ruhepuls", "HrvComplication" to "HRV", "KcalComplication" to "Kalorien", "ActiveComplication" to "Aktive Minuten", "ActivityComplication" to "Aktivität", "PulseComplication" to "Puls",
         "DistComplication" to "Kilometer", "WeightComplication" to "Gewicht")
     fun providerName(cls: String) = PROVIDERS.firstOrNull { it.first == cls }?.second ?: cls
 

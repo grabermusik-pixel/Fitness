@@ -1,5 +1,6 @@
 package com.grabermusik.fitness
 
+import kotlin.math.roundToInt
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -46,6 +47,7 @@ data class WatchState(
     val question: String? = null, val questionText: String? = null,
     val planToday: String? = null, val planNext: String? = null, val planDone: Int = 0, val planTotal: Int = 0,
     val autoPause: Boolean = true, val birthYear: Int = 0,
+    val activityScore: Int? = null, val activityParts: List<String> = emptyList(), val hrNow: Int? = null, val hrNowAt: Int? = null, val hrDayMin: Int? = null, val hrDayMax: Int? = null, val kcalTarget: Double? = null,
     val updated: Long = 0,
 )
 
@@ -184,6 +186,8 @@ object WearSync {
             planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },
             planDone = plan.count { d.planDone["$wk-${it.day.value}"] == true }, planTotal = plan.size,
             autoPause = d.settings.autoPause, birthYear = d.settings.birthYear, updated = System.currentTimeMillis(),
+            activityScore = Daily.activityScore(d)?.first, activityParts = Daily.activityScore(d)?.second.orEmpty().map { "${it.name}|${it.value}|${it.score}" },
+            hrNow = Daily.currentHr(d)?.first, hrNowAt = Daily.currentHr(d)?.second, hrDayMin = t.hrMin?.roundToInt(), hrDayMax = t.hrMax?.roundToInt(), kcalTarget = Daily.kcalTarget(d),
         )
     }
 

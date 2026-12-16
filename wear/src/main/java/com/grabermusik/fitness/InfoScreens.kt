@@ -124,6 +124,18 @@ fun InfoScreen(s: WatchState, key: String, go: (String) -> Unit) {
                 item { Line("Tagesform", s.form?.toString() ?: "–") }
                 item { CapButton("Training starten", p.accent, p.onAccent, Modifier.fillMaxWidth(0.7f).padding(top = 6.dp)) { go("sports") } }
             }
+            "aktivitaet" -> {
+                item { Hero("Aktivität", s.activityScore?.toString() ?: "–", "Bewertung", s.activityScore?.let { it / 100f }, p.accent) }
+                item { Line("Aktive kcal", "${s.kcal.roundToInt()} / ${(s.kcalTarget ?: s.kcalGoal).roundToInt()}") }
+                item { Line("Schritte", "${s.steps}") }
+                s.activityParts.forEach { pt -> val x = pt.split("|"); if (x.size == 3) item { Line(x[0], x[1]) } }
+            }
+            "puls" -> {
+                item { Hero("Puls", s.hrNow?.toString() ?: "–", s.hrNowAt?.let { "S/min · zuletzt $it Uhr" } ?: "S/min", s.hrNow?.let { (it / 200f) }, p.warn) }
+                item { Line("Ruhepuls", s.restingHr?.let { "${it.roundToInt()} S/min" } ?: "–") }
+                if (s.hrDayMin != null && s.hrDayMax != null) item { Line("Heute", "${s.hrDayMin}–${s.hrDayMax} S/min") }
+                item { Line("HRV", s.hrv?.let { "${it.roundToInt()} ms" } ?: "–") }
+            }
             "stress" -> {
                 item { Hero("Stress", s.stressMin?.roundToInt()?.toString() ?: "–", "Minuten heute", s.stressMin?.let { (it / 180).toFloat() }, p.warn) }
                 item { Line("Erholung", s.recMin?.let { "${it.roundToInt()} min" } ?: "–") }
