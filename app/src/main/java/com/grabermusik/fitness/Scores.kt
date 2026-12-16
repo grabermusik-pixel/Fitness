@@ -44,6 +44,14 @@ private fun List<Double>.sd(): Double? { if (size < 4) return null; val m = aver
 object Scores {
     fun baseline(data: AppData, date: String, f: (Day) -> Double?): List<Double> =
         (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }
+    /** Langzeit-Basis wie bei Oura (rund zwei bis drei Monate) */
+    fun longBase(data: AppData, date: String, days: Long, f: (Day) -> Double?): Double? =
+        (1L..days).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }.takeIf { it.size >= 10 }?.sorted()?.let { l -> l.subList(l.size / 10, l.size - l.size / 10).average() }
+    /** Gewichteter 14-Tage-Schnitt einschließlich heute – die letzten Tage zählen stärker */
+    fun recent14(data: AppData, date: String, f: (Day) -> Double?): Double? {
+        val xs = (0L..13L).mapNotNull { i -> data.days[dateMinus(date, i)]?.let(f)?.let { it to (14 - i).toDouble() } }
+        return if (xs.size < 3) null else xs.sumOf { it.first * it.second } / xs.sumOf { it.second }
+    }
 
     private fun weighted(parts: List<Contrib>): Int? {
         val w = parts.sumOf { it.weight }
@@ -57,16 +65,32 @@ object Scores {
         val d = data.day(date)
         val f = mutableListOf<Contrib>()
         e.rhr(d)?.let { v ->
-            val b = baseline(data, date) { e.rhr(it) }.mean()
-            val sc = if (b == null) clamp(100 - max(0.0, v - 55) * 2.5) else clamp(100 - max(0.0, v - b) * 7)
+            val b = longBase(data, date, 60) { e.rhr(it) } ?: baseline(data, date) { e.rhr(it) }.mean()
+            val sc = if (b == null) clamp(100 - max(0.0, v - 55) * 2.5)
+                     else clamp(100 - max(0.0, v - b - 1) * 8 - max(0.0, b - v - 10) * 4)
             f += Contrib("Ruhepuls nachts", 15, sc.roundToInt(), "${v.roundToInt()} bpm" + (b?.let { " · Basis ${it.roundToInt()}" } ?: ""))
         }
         e.hrv(d)?.let { v ->
-            val b = baseline(data, date) { e.hrv(it) }.mean()
-            val sc = if (b == null) 80.0 else clamp(60 + (v / b - 0.85) / 0.3 * 40)
+            val b = longBase(data, date, 90) { e.hrv(it) } ?: baseline(data, date) { e.hrv(it) }.mean()
+            val r14 = recent14(data, date) { e.hrv(it) }
+            val ratio = if (b == null) null else ((r14 ?: v) / b) * 0.7 + (v / b) * 0.3
+            val sc = if (ratio == null) 80.0 else clamp(60 + (ratio - 0.85) / 0.3 * 40)
             f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: ""))
         }
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
+        // Zeit im Erholungszustand: erreicht der Puls seinen Tiefpunkt früh in der Nacht, hat sich der Körper gut erholt
+        d.nightHr.takeIf { it.count { x -> x > 0 } >= 24 }?.let { bins ->
+            val win = 6
+            val avgs = (0..bins.size - win).map { i -> bins.subList(i, i + win).filter { it > 0 }.takeIf { it.size >= 4 }?.average() }
+            val low = avgs.withIndex().filter { it.value != null }.minByOrNull { it.value!! }
+            if (low != null) {
+                val frac = (low.index + win / 2.0) / bins.size
+                f += Contrib("Zeit im Erholungszustand", 7, clamp(if (frac <= 0.5) 100.0 else 100 - (frac - 0.5) * 160).roundToInt(),
+                    "Tiefpunkt nach ${hm((low.index + win / 2) * 5.0)} Std.")
+            }
+        }
+        // Nächtliche Atmung: Sauerstoffsättigung vom Ring
+        d.spo2?.takeIf { it in 70.0..100.0 }?.let { v -> f += Contrib("Nächtliche Atmung", 4, clamp(100 - max(0.0, 96 - v) * 12).roundToInt(), "SpO₂ ${v.roundToInt()} %") }
         val sl = e.sleep(d)
         // Tagschlaf: aus Health Connect, oder aus dem Puls erkannt und von dir bestätigt
         val nap = Daily.napTotal(data, date)

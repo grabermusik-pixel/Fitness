@@ -29,9 +29,9 @@ fun groupScore(parts: List<Contrib>): Int? {
 }
 
 val FORM_GROUPS = listOf(
-    Triple("Erholung", "♡", setOf("HRV-Balance", "Ruhepuls nachts")),
+    Triple("Erholung", "♡", setOf("HRV-Balance", "Ruhepuls nachts", "Zeit im Erholungszustand")),
     Triple("Schlaf", "☾", setOf("Gesamtschlaf", "Erholsamer Schlaf", "Wachzeit", "Unterbrechungen")),
-    Triple("Körper", "✧", setOf("Körpertemperatur", "Atemfrequenz")),
+    Triple("Körper", "✧", setOf("Körpertemperatur", "Atemfrequenz", "Nächtliche Atmung")),
 )
 private val SLEEP_GROUPS = listOf(
     Triple("Dauer", "◔", setOf("Gesamtschlaf", "Effizienz")),

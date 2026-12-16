@@ -85,4 +85,24 @@ class RulesTest {
         assertEquals(r?.score, a.resilienceScore)
         assertEquals(StressLogic.cumulativeScore(d, LocalDate.now()), a.cumulativeScore)
     }
+
+    @Test fun ruhepulsGegenLangzeitBasis() {
+        // 60 Tage Ruhepuls 52, heute 56 → spürbar schlechter; heute 52 → volle Punkte
+        val days = (1L..60L).associate { i -> val k = today.minusDays(i).toString(); k to Day(k, restingHr = 52.0) }
+        val k = today.toString()
+        val high = AppData(days = days + (k to Day(k, restingHr = 56.0)))
+        val same = AppData(days = days + (k to Day(k, restingHr = 52.0)))
+        val sh = Scores.compute(high, k).formParts.first { it.name == "Ruhepuls nachts" }.score
+        val ss = Scores.compute(same, k).formParts.first { it.name == "Ruhepuls nachts" }.score
+        assertEquals(100, ss); assertTrue("4 Schläge über der Basis kosten Punkte: $sh", sh in 60..85)
+    }
+
+    @Test fun erholungszustandTiefpunktFrueh() {
+        val k = today.toString()
+        val early = List(96) { i -> if (i in 10..20) 48 else 58 }
+        val late = List(96) { i -> if (i in 80..90) 48 else 58 }
+        val e = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = early))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
+        val l = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = late))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
+        assertEquals(100, e); assertTrue("später Tiefpunkt gibt weniger Punkte: $l", l < 60)
+    }
 }
