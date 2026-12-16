@@ -51,7 +51,7 @@ fun statusOf(score: Int?): Pair<String, Color> = when {
     score >= 85 -> "Optimal" to Good
     score >= 70 -> "Gut" to Good
     score >= 55 -> "Mittelmäßig" to Okay
-    else -> "Pass auf" to Low
+    else -> "Luft nach oben" to Low
 }
 
 @Composable private fun animTo(v: Float, ms: Int = 900, label: String = "a"): Float {

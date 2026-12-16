@@ -133,7 +133,7 @@ object Daily {
         if (beds.size < 5) return null
         val s = sd(beds)
         val score = (100 - s * 60).roundToInt().coerceIn(0, 100)
-        return Triple(when { s < 0.5 -> "Optimal"; s < 0.8 -> "Gut"; s < 1.2 -> "Mittelmäßig"; else -> "Pass auf" }, score, beds)
+        return Triple(when { s < 0.5 -> "Optimal"; s < 0.8 -> "Gut"; s < 1.2 -> "Mittelmäßig"; else -> "Luft nach oben" }, score, beds)
     }
     /** Schlafdefizit der letzten 14 Tage gegen dein Schlafziel; Nickerchen zählen mit */
     fun sleepDebt(d: AppData, date: String = today()): Triple<String, Double, List<Double>>? {

@@ -32,7 +32,7 @@ object StressLogic {
         val loadScore = (100 - load / 1.5).coerceIn(0.0, 100.0)
         val score = (night * 0.4 + recDay * 0.35 + loadScore * 0.25).roundToInt().coerceIn(0, 100)
         val level = when { score >= 82 -> 4; score >= 70 -> 3; score >= 58 -> 2; score >= 45 -> 1; else -> 0 }  // Grenzen auch in der Kurve
-        fun lab(x: Double) = when { x >= 80 -> "Optimal"; x >= 65 -> "Gut"; x >= 50 -> "Mittelmäßig"; else -> "Pass auf" }
+        fun lab(x: Double) = when { x >= 80 -> "Optimal"; x >= 65 -> "Gut"; x >= 50 -> "Mittelmäßig"; else -> "Luft nach oben" }
         val loadLabel = when { load < 45 -> "Gering"; load < 100 -> "Mäßig"; else -> "Hoch" }
         return Resilience(score, level, listOf(
             Factor("Erholung nachts", night.roundToInt(), lab(night)),
