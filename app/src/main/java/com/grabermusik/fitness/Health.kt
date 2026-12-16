@@ -163,7 +163,11 @@ class HealthRepo(private val ctx: Context) {
         fun <T : Record> pref(metric: String, recs: List<T>): List<T> {
             if (origin(s, metric).isNotEmpty()) return recs
             val pk = recs.map { it.metadata.dataOrigin.packageName }
-            val p = pk.firstOrNull { it.contains("ouraring", true) } ?: pk.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            // Nachtwerte vom Ring; was tagsüber entsteht (Schritte, VO2max), lieber von der Uhr
+            val dayMetric = metric in setOf("Schritte", "VO2max")
+            val ring = pk.firstOrNull { it.contains("ouraring", true) }
+            val other = pk.filterNot { it.contains("ouraring", true) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            val p = if (dayMetric) other ?: ring else ring ?: other
             return recs.filter { it.metadata.dataOrigin.packageName == p }
         }
 
