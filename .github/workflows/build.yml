@@ -21,12 +21,17 @@ jobs:
       - name: Logik testen
         continue-on-error: true
         run: gradle --no-daemon :app:testReleaseUnitTest 2>&1 | tail -60 > test.log
+      - name: Lint
+        continue-on-error: true
+        run: gradle --no-daemon :app:lintRelease :wear:lintRelease -Pandroid.lint.abortOnError=false 2>&1 | tail -40 > lint.log
       - name: Protokoll ablegen
         if: always()
         run: |
           mkdir -p /tmp/out && cp build.log /tmp/out/ 2>/dev/null || echo "kein Protokoll" > /tmp/out/build.log
           grep -E "^e: |error:|FAILURE|What went wrong" -A3 build.log > /tmp/out/fehler.txt || true
           cp test.log /tmp/out/test.log 2>/dev/null || true
+          cp lint.log /tmp/out/lint.log 2>/dev/null || true
+          for m in app wear; do f=$(ls $m/build/intermediates/lint_intermediate_text_report/*/*/lint-results*.txt $m/build/reports/lint-results*.txt 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" /tmp/out/lint-$m.txt; done
           cp app/build/fuzz-report.txt /tmp/out/fuzz.txt 2>/dev/null || echo "kein Testbericht" > /tmp/out/fuzz.txt
           echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/out/status.txt
           cp app/build/outputs/apk/release/app-release.apk /tmp/out/Fitness.apk 2>/dev/null || true
