@@ -1,0 +1,166 @@
+package com.grabermusik.fitness.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.grabermusik.fitness.*
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Zusammenfassung einer Gruppe von Bausteinen zu einer Zahl (gewichteter Schnitt). */
+fun groupScore(parts: List<Contrib>): Int? {
+    val w = parts.filter { it.weight > 0 }
+    if (w.isEmpty()) return null
+    return (w.sumOf { it.score * it.weight }.toDouble() / w.sumOf { it.weight }).roundToInt()
+}
+
+val FORM_GROUPS = listOf(
+    Triple("Erholung", "♡", setOf("HRV-Balance", "Ruhepuls nachts")),
+    Triple("Schlaf", "☾", setOf("Gesamtschlaf", "Erholsamer Schlaf", "Wachzeit", "Unterbrechungen")),
+    Triple("Körper", "✧", setOf("Körpertemperatur", "Atemfrequenz")),
+)
+private val SLEEP_GROUPS = listOf(
+    Triple("Dauer", "◔", setOf("Gesamtschlaf", "Effizienz")),
+    Triple("Qualität", "☾", setOf("REM-Schlaf", "Tiefschlaf", "Ruhe")),
+    Triple("Rhythmus", "◷", setOf("Einschlafzeit", "Timing")),
+)
+
+fun formHeadline(f: Int) = when { f >= 85 -> "Bereit für mehr"; f >= 70 -> "Gut erholt"; f >= 55 -> "Halte heute Maß"; else -> "Erholung hat Vorrang" }
+private fun sleepHeadline(s: Int) = when { s >= 85 -> "Eine erholsame Nacht"; s >= 70 -> "Eine solide Nacht"; s >= 55 -> "Da geht noch mehr"; else -> "Eine unruhige Nacht" }
+private fun energyHeadline(e: Int) = when { e >= 70 -> "Viel Energie übrig"; e >= 45 -> "Noch gut im Tank"; e >= 25 -> "Langsam leerer"; else -> "Zeit zum Auftanken" }
+
+/** Ein Satz, der erklärt, was heute hilft und was bremst. */
+private fun whyText(parts: List<Contrib>): String {
+    val w = parts.filter { it.weight > 0 }
+    if (w.isEmpty()) return ""
+    val best = w.maxBy { it.score }; val worst = w.minBy { it.score }
+    return if (worst.score >= 70) "Alle Bausteine liegen im guten Bereich, am stärksten ${best.name}."
+    else "Am meisten hilft heute ${best.name} (${best.value}). Am meisten bremst ${worst.name} (${worst.value})."
+}
+
+private fun dayLabels(range: Long): List<String> {
+    val now = LocalDate.now()
+    return if (range <= 7) (range - 1 downTo 0L).map { now.minusDays(it).let { x -> if (it == 0L) "Heute" else x.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2) } }
+    else listOf(now.minusDays(range - 1), now.minusDays(range / 2), now).map { "%d.%d.".format(it.dayOfMonth, it.monthValue) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
+    val p = LocalPal.current
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val t = d.day(today())
+    val r = remember(d) { Scores.compute(d, today()) }
+    val e = Eff(d.settings, d)
+    ModalBottomSheet(onDismissRequest = close, sheetState = state, containerColor = p.bg) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            T(key, 15, FontWeight.Medium, p.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
+            when (key) {
+                "Tagesform" -> {
+                    val f = t.form ?: run { Lbl("Noch keine Tagesform für heute."); return@Column }
+                    SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }, center = {
+                        T(f.toString(), 64, FontWeight.Light); T(statusOf(f).first.uppercase(), 13, FontWeight.SemiBold, statusOf(f).second)
+                    })
+                    Headline(formHeadline(f), 30, TextAlign.Center, Modifier.fillMaxWidth())
+                    T(whyText(r.formParts), 15, color = p.text.copy(alpha = 0.85f), align = TextAlign.Center, modifier = Modifier.fillMaxWidth(), lh = 1.45f)
+                    FORM_GROUPS.forEach { (n, i, set) ->
+                        val ps = r.formParts.filter { it.name in set }
+                        if (ps.isNotEmpty()) GroupCard(n, i, groupScore(ps), startOpen = n == "Erholung") { ps.forEach { c -> ContribRow(c.name, c.value, c.score) } }
+                    }
+                    if (t.nightHr.isNotEmpty()) CardBox(pad = 18.dp) {
+                        T("NACHTPULS", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(6.dp))
+                        NightHrChart(t.nightHr, t.bedH ?: 23.0, p.text)
+                        Lbl("Nur vom Ring – die Uhr trägst du nachts nicht.")
+                    }
+                }
+                "Schlafwert" -> {
+                    val s = t.sleepScore ?: run { Lbl("Noch kein Schlafwert für heute."); return@Column }
+                    Row(verticalAlignment = Alignment.Bottom) { T(s.toString(), 64, FontWeight.Light); Spacer(Modifier.width(10.dp)); T(statusOf(s).first.uppercase(), 14, FontWeight.SemiBold, statusOf(s).second, modifier = Modifier.padding(bottom = 14.dp)) }
+                    Headline(sleepHeadline(s), 30)
+                    T(whyText(r.sleepParts), 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
+                    val sl = e.sleep(t); val deep = e.deep(t); val rem = e.rem(t)
+                    if (sl != null && deep != null && rem != null) CardBox(pad = 18.dp) {
+                        T("SCHLAFPHASEN", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(10.dp))
+                        StageBar(deep, rem, (sl - deep - rem).coerceAtLeast(0.0), e.awake(t) ?: 0.0)
+                        t.hyp?.let { h -> Spacer(Modifier.height(18.dp)); Hypnogram(h, t.bedH ?: 23.0) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val total = (sl ?: 0.0) + (t.napMin ?: 0.0) + d.manualNaps[today()].orEmpty().sumOf { NapEntry.minutes(it) } + (if (d.napOk[today()] == true) t.napGuessMin ?: 0.0 else 0.0)
+                        StatTile("Gesamtschlaf", hm(total) + " Std.", if (total > (sl ?: 0.0) + 1) "inkl. Tagschlaf" else null, modifier = Modifier.weight(1f))
+                        StatTile("Zeit im Bett", hm(e.inBed(t)) + " Std.", modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile("Eingeschlafen", t.bedH?.let { clockOf(it) } ?: "–", modifier = Modifier.weight(1f))
+                        StatTile("Aufgewacht", t.wakeH?.let { clockOf(it) } ?: "–", modifier = Modifier.weight(1f))
+                    }
+                    SLEEP_GROUPS.forEach { (n, i, set) ->
+                        val ps = r.sleepParts.filter { it.name in set }
+                        if (ps.isNotEmpty()) GroupCard(n, i, groupScore(ps), startOpen = n == "Qualität") { ps.forEach { c -> ContribRow(c.name, c.value, c.score) } }
+                    }
+                    r.sleepParts.filter { it.name.startsWith("Nickerchen") }.forEach { c -> CardBox(pad = 16.dp) { T(c.name, 15, FontWeight.SemiBold); Lbl(c.value) } }
+                }
+                else -> { // Energie
+                    val en = t.energy ?: run { Lbl("Noch keine Energie für heute."); return@Column }
+                    val col = when { en >= 60 -> Good; en >= 35 -> Okay; else -> Low }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Ring(en / 100f, col, 180.dp, 14.dp, track = p.line) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { T("$en", 52, FontWeight.Light); T("PROZENT", 11, FontWeight.SemiBold, p.muted) }
+                        }
+                    }
+                    Headline(energyHeadline(en), 30, TextAlign.Center, Modifier.fillMaxWidth())
+                    val start = r.energyParts.firstOrNull { it.name == "Start am Morgen" }?.score?.toDouble()
+                    val bank = start?.let { Insights.energyBank(t, it, true) }
+                    if (bank != null) CardBox(pad = 18.dp) {
+                        T("VERLAUF HEUTE", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(10.dp))
+                        EnergyArea(bank.curve, col)
+                    }
+                    CardBox(pad = 18.dp) {
+                        T("WOHER UND WOHIN", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(6.dp))
+                        val mx = r.energyParts.maxOfOrNull { it.score }?.coerceAtLeast(1) ?: 1
+                        r.energyParts.forEach { c ->
+                            val plus = !c.value.startsWith("−")
+                            Column(Modifier.padding(vertical = 8.dp)) {
+                                Row { T(c.name, 14, modifier = Modifier.weight(1f)); T(c.value, 14, FontWeight.SemiBold, if (c.name == "Start am Morgen") p.text else if (plus) Good else Low) }
+                                Spacer(Modifier.height(6.dp))
+                                Bar(c.score / mx.toFloat(), if (c.name == "Start am Morgen") p.text.copy(alpha = 0.8f) else if (plus) Good else Low, 4.dp)
+                            }
+                        }
+                    }
+                }
+            }
+            // Verlauf
+            var range by remember { mutableStateOf(7L) }
+            val value: (Day) -> Double? = { x -> when (key) { "Tagesform" -> x.form?.toDouble(); "Schlafwert" -> x.sleepScore?.toDouble(); else -> x.energy?.toDouble() } }
+            val series = ((range - 1) downTo 0L).map { value(d.day(dateMinus(today(), it))) }
+            val prior = (1L..30L).mapNotNull { value(d.day(dateMinus(today(), it))) }
+            Spacer(Modifier.height(4.dp))
+            T("Verlauf", 20, FontWeight.SemiBold)
+            Segmented(listOf("7 Tage", "30 Tage", "90 Tage"), "$range Tage") { range = it.substringBefore(" ").toLong() }
+            CardBox(pad = 16.dp) {
+                TrendChart(series, dayLabels(range), when (key) { "Schlafwert" -> p.blue; "Energie" -> Okay; else -> Good })
+            }
+            val now = series.lastOrNull()
+            if (prior.size >= 3 && now != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Ø 7 Tage" to prior.take(7).average(), "Ø 30 Tage" to prior.average()).forEach { (l, a) ->
+                    val dv = now - a
+                    StatTile(l, a.roundToInt().toString(), if (abs(dv) >= 1) "heute ${if (dv > 0) "+" else "−"}${abs(dv).roundToInt()}" else "heute gleich", if (dv >= 0) Good else Low, Modifier.weight(1f))
+                }
+            }
+            val more = when (key) { "Tagesform" -> "form"; "Schlafwert" -> "schlaf"; else -> null }
+            more?.let { OutlineButton("Mehr dazu") { close(); nav.go(it) } }
+        }
+    }
+}

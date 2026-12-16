@@ -46,7 +46,7 @@ private fun contrast(a: Color, b: Color): Float { val x = a.luminance() + 0.05f;
 
 fun palette(dark: Boolean, accent: Long): Pal {
     val a = Color(accent)
-    val p = if (dark) Pal(true, Color(0xFF0D100F), Color(0xFF121614), Color(0xFF171C1A), Color(0xFF252B28), Color(0xFF3A423E), Color(0xFFF2F5F3), Color(0xFF9BA5A0), Color(0xFF7CC4FF), Color(0xFF3D6E96), Color(0xFFB9E0FF), Color(0xFFFF8A5B), Color(0xFF0D100F), a, a, a)
+    val p = if (dark) Pal(true, Color(0xFF101417), Color(0xFF161B1F), Color(0xFF1C2226), Color(0xFF2A3136), Color(0xFF3C454B), Color(0xFFF3F1EC), Color(0xFF9AA2A8), Color(0xFF8DC2FF), Color(0xFF3D6E96), Color(0xFFB9E0FF), Color(0xFFE9967A), Color(0xFF101417), a, a, a)
     else Pal(false, Color(0xFFF1F4F0), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFE0E6E1), Color(0xFFC3CBC5), Color(0xFF121614), Color(0xFF59645E), Color(0xFF1F6FB2), Color(0xFF7FB2DD), Color(0xFFBBD9F0), Color(0xFFC4501F), Color.White, a, a, a)
     var t = a; var k = 0; val to = if (dark) Color.White else Color.Black
     while (contrast(t, p.card) < 4.5f && k < 20) { k++; t = lerp(a, to, k / 20f) }
@@ -59,10 +59,10 @@ val Spring = spring<Float>(dampingRatio = 0.62f, stiffness = 300f)
 
 // ---------- Bausteine
 @Composable fun T(text: String, size: Int = 14, weight: FontWeight = FontWeight.Normal, color: Color = LocalPal.current.text, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE, align: TextAlign? = null, lh: Float = 1.3f) =
-    Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = align, lineHeight = (size * lh).sp)
+    Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, fontFamily = AppFont, letterSpacing = if (size >= 24) (-0.4).sp else 0.sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = align, lineHeight = (size * lh).sp)
 
 @Composable fun Lbl(text: String, color: Color = LocalPal.current.muted, modifier: Modifier = Modifier) = T(text, 12, color = color, modifier = modifier)
-@Composable fun H1(text: String, modifier: Modifier = Modifier) = T(text, 32, FontWeight.Bold, modifier = modifier, lh = 1.15f)
+@Composable fun H1(text: String, modifier: Modifier = Modifier) = T(text, 32, FontWeight.SemiBold, modifier = modifier, lh = 1.15f)
 @Composable fun Big(text: String, unit: String = "", size: Int = 24, color: Color = LocalPal.current.text) = Row(verticalAlignment = Alignment.Bottom) {
     T(text, size, FontWeight.Bold, color); if (unit.isNotEmpty()) T(" $unit", 13, color = LocalPal.current.muted, modifier = Modifier.padding(bottom = (size / 8).dp))
 }
@@ -80,8 +80,9 @@ fun Modifier.rise(i: Int): Modifier = composed {
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed) 0.97f else 1f, Spring, label = "press")
-    Column(modifier.fillMaxWidth().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(20.dp)).background(p.card)
-        .then(if (border != null) Modifier.border(2.dp, border, RoundedCornerShape(20.dp)) else Modifier)
+    Column(modifier.fillMaxWidth().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(26.dp))
+        .background(Brush.verticalGradient(listOf(lerp(p.card, Color.White, if (p.dark) 0.035f else 0f), p.card)))
+        .then(if (border != null) Modifier.border(1.5.dp, border, RoundedCornerShape(26.dp)) else Modifier)
         .then(if (onClick != null) Modifier.clickable(src, null, onClick = onClick) else Modifier).padding(pad), content = content)
 }
 

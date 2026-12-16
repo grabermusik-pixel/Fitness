@@ -105,19 +105,19 @@ fun FormHero(d: AppData, nav: Nav) {
         }
         return
     }
+    val r = remember(d) { Scores.compute(d, today()) }
     CardBox(pad = 18.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (t.form != null) Box(Modifier.clickable { open("Tagesform") }) {
-                Ring(t.form / 100f, if (t.form >= 70) p.accent else p.warn, 124.dp, 12.dp) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) { T(t.form.toString(), 34, FontWeight.Bold); Lbl("Tagesform") }
-                }
-            }
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (t.form != null) T(verdict(t.form), 15, FontWeight.SemiBold, modifier = Modifier.clickable { nav.go("form") })
-                t.sleepScore?.let { Column(Modifier.fillMaxWidth().clickable { open("Schlafwert") }) { Lbl("Schlafwert"); T(it.toString(), 18, FontWeight.SemiBold, p.blue) } }
-                t.energy?.let { Column(Modifier.fillMaxWidth().clickable { open("Energie") }) { Lbl("Energie"); T("$it %", 18, FontWeight.SemiBold, p.warn) } }
-            }
+        if (t.form != null) Column(Modifier.fillMaxWidth().clickable { open("Tagesform") }, horizontalAlignment = Alignment.CenterHorizontally) {
+            SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }, center = {
+                T(t.form.toString(), 58, FontWeight.Light); T("TAGESFORM · " + statusOf(t.form).first.uppercase(), 12, FontWeight.SemiBold, statusOf(t.form).second)
+            }, modifier = Modifier.padding(horizontal = 12.dp))
+            Spacer(Modifier.height(6.dp))
+            Headline(formHeadline(t.form), 24, androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            t.sleepScore?.let { s -> Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Schlafwert") }.padding(12.dp)) { MiniRing(s, "Schlafwert", p.blue, size = 54.dp) } }
+            t.energy?.let { en -> Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Energie") }.padding(12.dp)) { MiniRing(en, "Energie", when { en >= 60 -> Good; en >= 35 -> Okay; else -> Low }, size = 54.dp, suffix = "%") } }
         }
     }
 }

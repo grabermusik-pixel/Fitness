@@ -85,6 +85,7 @@ fun metricDefs(): Map<String, MetricDef> {
 @Composable
 fun DetailSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
     val p = LocalPal.current
+    if (key in setOf("Tagesform", "Schlafwert", "Energie")) { ScoreSheet(key, d, nav, close); return }
     val m = remember { metricDefs()[key] } ?: run { close(); return }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = close, sheetState = state, containerColor = p.bg) {
@@ -93,10 +94,10 @@ fun DetailSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
             val today = d.day(today())
             val latestDay = (0L..30L).map { d.day(dateMinus(today(), it)) }.firstOrNull { m.value(d, it) != null }
             val v = latestDay?.let { m.value(d, it) }
-            T(m.key, 26, FontWeight.Bold)
+            T(m.key, 15, FontWeight.Medium, p.muted)
             if (v == null) { Lbl("Noch keine Werte."); return@Column }
             Row(verticalAlignment = Alignment.Bottom) {
-                T(fmtV(m, v), 40, FontWeight.Bold, m.color())
+                T(fmtV(m, v), 48, FontWeight.Light, m.color())
                 if (latestDay.date != today.date) Lbl("  " + fmtDate(latestDay.date), modifier = Modifier.padding(bottom = 8.dp))
             }
             val vals = { n: Long, off: Long -> (off until off + n).mapNotNull { m.value(d, d.day(dateMinus(today(), it))) } }
@@ -116,8 +117,11 @@ fun DetailSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
             Segmented(listOf("7 Tage", "30 Tage", "90 Tage"), "${range} Tage") { range = it.substringBefore(" ").toLong() }
             CardBox(pad = 14.dp) {
                 val series = ((range - 1) downTo 0L).map { m.value(d, d.day(dateMinus(today(), it))) }
-                if (range == 7L) Bars(series, (6L downTo 0L).map { LocalDate.now().minusDays(it).let { x -> if (x == LocalDate.now()) "Heute" else x.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) } }, m.color(), height = 110.dp)
-                else if (series.count { it != null } >= 2) Spark(series.filterNotNull(), m.color(), Modifier.fillMaxWidth().height(110.dp))
+                val now0 = LocalDate.now()
+                val labels = if (range == 7L) (6L downTo 0L).map { now0.minusDays(it).let { x -> if (it == 0L) "Heute" else x.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) } }
+                    else listOf(now0.minusDays(range - 1), now0.minusDays(range / 2), now0).map { "%d.%d.".format(it.dayOfMonth, it.monthValue) }
+                if (m.sum && range == 7L) Bars(series, labels, m.color(), height = 130.dp)
+                else TrendChart(series, labels, m.color(), fmt = { x -> if (m.unit == "Std.") hm(x * 60) else x.de(m.dec) })
                 if (all.size >= 5) {
                     Spacer(Modifier.height(8.dp))
                     Row {

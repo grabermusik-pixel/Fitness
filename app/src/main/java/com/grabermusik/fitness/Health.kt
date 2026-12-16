@@ -1,5 +1,6 @@
 package com.grabermusik.fitness
 
+import kotlin.math.roundToInt
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -218,6 +219,18 @@ class HealthRepo(private val ctx: Context) {
                         }
                     }
                 }
+                // Hypnogramm der Hauptnacht: eine Stelle je 5 Minuten
+                val hyp = run {
+                    val n = (Duration.between(main.startTime, main.endTime).toMinutes() / 5).toInt().coerceIn(0, 200)
+                    val arr = CharArray(n) { 'W' }
+                    main.stages.forEach { st ->
+                        val c = when (st.stage) { SleepSessionRecord.STAGE_TYPE_DEEP -> 'D'; SleepSessionRecord.STAGE_TYPE_REM -> 'R'
+                            SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING -> 'L'; else -> 'W' }
+                        val a0 = (Duration.between(main.startTime, st.startTime).toMinutes() / 5.0).toInt(); val b0 = (Duration.between(main.startTime, st.endTime).toMinutes() / 5.0).toInt()
+                        for (i in a0.coerceAtLeast(0) until b0.coerceAtMost(n)) arr[i] = c
+                    }
+                    if (main.stages.isEmpty()) null else String(arr)
+                }
                 // Einschlafzeit wie üblich: bis zum ersten durchgehenden Schlaf von mindestens 10 Minuten
                 run {
                     val st = main.stages.sortedBy { it.startTime }
@@ -235,7 +248,7 @@ class HealthRepo(private val ctx: Context) {
                 val eL = main.endTime.atZone(zone); val sL = main.startTime.atZone(zone)
                 val wakeH = eL.hour + eL.minute / 60.0
                 val bedH = (sL.hour + sL.minute / 60.0).let { if (it < 12) it + 24 else it }
-                upd(k) { it.copy(napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = (awake - (latency ?: 0.0)).coerceAtLeast(0.0), inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+                upd(k) { it.copy(hyp = hyp, napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = (awake - (latency ?: 0.0)).coerceAtLeast(0.0), inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
             }
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
@@ -263,6 +276,20 @@ class HealthRepo(private val ctx: Context) {
                 }
                 if (best > 200) best = smp.minOf { it.beatsPerMinute }.toDouble()
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
+            }
+        }
+        // Puls der Nacht: nachts trägst du nur den Ring, darum zählen hier allein seine Werte
+        safe(errors, "Nachtpuls") {
+            nights.forEach { (k, w) ->
+                if (LocalDate.parse(k).isBefore(to.minusDays(13))) return@forEach
+                if ((days[k] ?: store.value.days[k])?.nightHr?.isNotEmpty() == true && LocalDate.parse(k).isBefore(to.minusDays(1))) return@forEach
+                val recs = read(HeartRateRecord::class, w.first, w.second, emptySet())
+                val ring = recs.filter { it.metadata.dataOrigin.packageName.contains("ouraring", true) }.ifEmpty { recs }
+                val n = (Duration.between(w.first, w.second).toMinutes() / 5).toInt().coerceIn(1, 200)
+                val sum = DoubleArray(n); val cnt = IntArray(n)
+                ring.flatMap { it.samples }.forEach { q -> val i = (Duration.between(w.first, q.time).toMinutes() / 5).toInt(); if (i in 0 until n) { sum[i] += q.beatsPerMinute.toDouble(); cnt[i]++ } }
+                val bins = (0 until n).map { if (cnt[it] > 0) (sum[it] / cnt[it]).roundToInt() else 0 }
+                if (bins.count { it > 0 } >= 6) upd(k) { it.copy(nightHr = bins) }
             }
         }
         // Tagesrhythmus: Schritte je Stunde der letzten 4 Wochen
@@ -299,7 +326,15 @@ class HealthRepo(private val ctx: Context) {
                 val old = days[k] ?: store.value.days[k]
                 if (old?.trimp != null && LocalDate.parse(k).isBefore(to.minusDays(2))) continue
                 val ds = LocalDate.parse(k).atStartOfDay(zone).toInstant(); val de = ds.plus(Duration.ofDays(1))
-                val smp = pref("Puls", read(HeartRateRecord::class, ds, de, origin(s, "Puls"))).flatMap { it.samples }
+                val allHr = read(HeartRateRecord::class, ds, de, origin(s, "Puls"))
+                val isRing = { r: HeartRateRecord -> r.metadata.dataOrigin.packageName.contains("ouraring", true) }
+                val ringS = allHr.filter(isRing).flatMap { it.samples }; val watchS = allHr.filterNot(isRing).flatMap { it.samples }
+                val nightW = nights[k]; val prevNight = nights[dateMinus(k, -1)]
+                fun inSleep(t: Instant) = listOfNotNull(nightW, prevNight).any { !t.isBefore(it.first) && t.isBefore(it.second) }
+                val watchMin = watchS.map { it.time.epochSecond / 60 }.toHashSet()
+                // Nachts gilt nur der Ring; tagsüber die Uhr, und der Ring füllt Lücken von mehr als 10 Minuten
+                val smp = (ringS.filter { q -> inSleep(q.time) || (-10L..10L).none { (q.time.epochSecond / 60 + it) in watchMin } } +
+                    watchS.filter { q -> !inSleep(q.time) || ringS.isEmpty() })
                     .filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
                 if (smp.size < 30) continue
                 val rhr = days[k]?.restingHr ?: days[dateMinus(k, 1)]?.restingHr ?: store.value.days[dateMinus(k, 1)]?.restingHr ?: 60.0
