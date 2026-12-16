@@ -410,24 +410,35 @@ class HealthRepo(private val ctx: Context) {
                         else if (hr <= rhr + 4) { rec += dt; hRec[h] += dt }
                     }
                 }
-                // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): mindestens 45 Minuten Puls wie im Schlaf, ohne einen Schritt
-                var bestA: Instant? = null; var bestB: Instant? = null; var a: Instant? = null; var prev: Instant? = null
-                fun close() { val x = a; val y = prev; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 30 && (bestA == null || Duration.between(x, y) > Duration.between(bestA!!, bestB!!))) { bestA = x; bestB = y }; a = null }
+                // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): ruhiger Puls nahe am Ruhepuls, kaum Schritte.
+                // Kurzes Aufwachen (bis 10 Min.) oder Umdrehen unterbricht den Schlaf nicht; jeder Abschnitt ab 25 Min. zählt.
+                val calmStep = HashSet<Long>()
+                pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
+                    val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
+                    if (r.count / mins >= 15) { var t = r.startTime; while (t.isBefore(r.endTime)) { calmStep.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
+                }
+                val segs = mutableListOf<Pair<Instant, Instant>>()
+                var a: Instant? = null; var last: Instant? = null
+                fun close() { val x = a; val y = last; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 25) segs += x to y; a = null; last = null }
                 for (q in smp) {
                     val t = q.time; val h = t.atZone(zone).hour
                     val inNight = night != null && !t.isBefore(night.first.minus(Duration.ofMinutes(20))) && t.isBefore(night.second.plus(Duration.ofMinutes(45)))
-                    val calm = h in 11..21 && !inNight && q.beatsPerMinute <= rhr + 10 && (t.epochSecond / 60) !in anyStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
-                    if (calm && prev != null && a != null && Duration.between(prev!!, t).toMinutes() > 20) close()
-                    if (calm) { if (a == null) a = t; prev = t } else close()
+                    val calm = h in 10..20 && !inNight && q.beatsPerMinute <= rhr + 12 && (t.epochSecond / 60) !in calmStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    val l = last
+                    if (calm) { if (l != null && Duration.between(l, t).toMinutes() > 20) close(); if (a == null) a = t; last = t }
+                    else if (l != null && Duration.between(l, t).toMinutes() > 10) close()
                 }
                 close()
+                // Abschnitte mit kurzer Lücke zusammenfassen
+                val merged = mutableListOf<Pair<Instant, Instant>>()
+                segs.forEach { sg -> val pv = merged.lastOrNull(); if (pv != null && Duration.between(pv.second, sg.first).toMinutes() <= 20) merged[merged.lastIndex] = pv.first to sg.second else merged += sg }
                 var own: Pair<String, Double>? = null
-                val ba = bestA; val bb = bestB
-                if (ba != null && bb != null) {
-                    val x = ba.atZone(zone); val y = bb.atZone(zone)
-                    val g = "%d:%02d–%d:%02d".format(x.hour, x.minute, y.hour, y.minute) to Duration.between(ba, bb).seconds / 60.0
-                    if (y.hour >= 18) carry = g else own = g
-                }
+                val dayNaps = merged.filter { it.second.atZone(zone).hour < 18 }
+                merged.filter { it.second.atZone(zone).hour >= 18 }.maxByOrNull { Duration.between(it.first, it.second) }?.let { sg ->
+                    val x = sg.first.atZone(zone); val y = sg.second.atZone(zone)
+                    carry = "%d:%02d–%d:%02d".format(x.hour, x.minute, y.hour, y.minute) to Duration.between(sg.first, sg.second).seconds / 60.0 }
+                if (dayNaps.isNotEmpty()) own = dayNaps.joinToString(", ") { sg -> val x = sg.first.atZone(zone); val y = sg.second.atZone(zone); "%d:%02d–%d:%02d".format(x.hour, x.minute, y.hour, y.minute) } to
+                    dayNaps.sumOf { Duration.between(it.first, it.second).seconds / 60.0 }
                 val guesses = listOfNotNull(fromEvening, own)
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 val curve = (0 until 96).map { q -> if (qCnt[q] == 0) -1 else { val v = qSum[q] / qCnt[q]

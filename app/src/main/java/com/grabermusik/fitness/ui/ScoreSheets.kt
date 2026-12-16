@@ -90,7 +90,8 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                     val s = t.sleepScore ?: run { Lbl("Noch kein Schlafwert für heute."); return@Column }
                     Row(verticalAlignment = Alignment.Bottom) { T(s.toString(), 64, FontWeight.Light); Spacer(Modifier.width(10.dp)); T(statusOf(s).first.uppercase(), 14, FontWeight.SemiBold, statusOf(s).second, modifier = Modifier.padding(bottom = 14.dp)) }
                     Headline(sleepHeadline(s), 30)
-                    T(whyText(r.sleepParts), 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
+                    val napT = Daily.napTotal(d, t.date)
+                    T((if (napT >= 10) "Der Tagschlaf hat deine Gesamtschlafzeit für heute um ${hm(napT).replace(":", " Std. ")} Min. erhöht. " else "") + whyText(r.sleepParts), 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
                     val sl = e.sleep(t); val deep = e.deep(t); val rem = e.rem(t)
                     if (sl != null && deep != null && rem != null) CardBox(pad = 18.dp) {
                         T("SCHLAFPHASEN", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(10.dp))

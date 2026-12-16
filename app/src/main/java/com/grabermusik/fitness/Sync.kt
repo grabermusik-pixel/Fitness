@@ -62,6 +62,7 @@ object Engine {
         store.update { (if (backfill || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
+        askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
         try {
             Jetlag.check(store)?.let { t -> notify(ctx, 4900, "Neue Zeitzone erkannt", "${kotlin.math.abs(t.deltaH).toInt()} Std. ${if (t.deltaH > 0) "nach Osten" else "nach Westen"}. Dein Jetlag-Plan für die nächsten ${Jetlag.daysNeeded(t)} Tage ist bereit.", "jetlag") }
@@ -79,6 +80,7 @@ object Engine {
         if (repo.hasChanges(ctx)) repo.sync(store, 2)
         store.update { Scores.recomputeRecent(it, 3) }
         WearSync.push(ctx)
+        askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
         try { FitnessWidget.refresh(ctx) } catch (_: Exception) { }
     }
@@ -96,6 +98,14 @@ object Engine {
     fun tagName(d: String): String = when (d) {
         today() -> "Heute"; dateMinus(today(), 1) -> "Gestern"
         else -> LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
+    }
+
+    /** Erkannter Tagschlaf: einmal nachfragen, damit er sofort in Schlafwert und Energie zählt */
+    private fun askNap(ctx: Context, store: Store) {
+        val k = today(); val t = store.value.day(k); val g = t.napGuess ?: return
+        if (store.value.napOk[k] != null || "nap-$k-$g" in store.value.notified) return
+        try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Tipp hier, um den Tagschlaf zu bestätigen.", "health") } catch (_: Exception) { }
+        store.update { it.copy(notified = (it.notified + "nap-$k-$g").takeLast(50)) }
     }
 
     fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor", type: String? = null) {
