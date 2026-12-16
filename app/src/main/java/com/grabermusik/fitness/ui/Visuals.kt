@@ -69,12 +69,13 @@ fun statusOf(score: Int?): Pair<String, Color> = when {
 // ================= Großer Bogen in Abschnitten (wie bei Oura): jeder Abschnitt ist eine Gruppe
 data class GaugePart(val label: String, val icon: String, val score: Int?)
 
-@Composable fun SegmentGauge(parts: List<GaugePart>, center: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier) {
+@Composable fun SegmentGauge(parts: List<GaugePart>, center: @Composable ColumnScope.() -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val icon = if (compact) 24f else 36f; val inset = if (compact) 20f else 30f; val sw = if (compact) 8.dp else 11.dp
     val p = LocalPal.current
     val a = animTo(1f, 1100, "gauge")
     Box(modifier.fillMaxWidth().aspectRatio(1.55f), contentAlignment = Alignment.BottomCenter) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 11.dp.toPx()
+            val stroke = sw.toPx()
             val r = min(size.width / 2f, size.height * 0.92f) - stroke
             val c = Offset(size.width / 2f, size.height * 0.95f)
             val total = 180f; val gap = 7f; val n = parts.size.coerceAtLeast(1)
@@ -93,10 +94,10 @@ data class GaugePart(val label: String, val icon: String, val score: Int?)
             val n = parts.size.coerceAtLeast(1); val seg = (180f - 7f * (n - 1)) / n
             parts.forEachIndexed { i, part ->
                 val mid = Math.toRadians((180.0 + i * (seg + 7f) + seg / 2))
-                val r = min(w.value / 2f, h.value * 0.92f) - 11f - 30f
+                val r = min(w.value / 2f, h.value * 0.92f) - sw.value - inset
                 val x = w.value / 2f + (r * cos(mid)).toFloat(); val y = h.value * 0.95f + (r * sin(mid)).toFloat()
-                Box(Modifier.offset((x - 18).dp, (y - 18).dp).size(36.dp).clip(CircleShape).background(p.line.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
-                    T(part.icon, 15, color = p.text)
+                Box(Modifier.offset((x - icon / 2).dp, (y - icon / 2).dp).size(icon.dp).clip(CircleShape).background(p.line.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
+                    T(part.icon, if (compact) 11 else 15, color = p.text)
                 }
             }
         }
@@ -108,9 +109,9 @@ data class GaugePart(val label: String, val icon: String, val score: Int?)
 @Composable fun MiniRing(value: Int?, label: String, color: Color, modifier: Modifier = Modifier, size: Dp = 64.dp, suffix: String = "") {
     val p = LocalPal.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Ring((value ?: 0) / 100f, color, size, 7.dp, track = p.line) { T((value?.toString() ?: "–") + suffix, if (suffix.isEmpty()) 20 else 16, FontWeight.SemiBold) }
+        Ring((value ?: 0) / 100f, color, size, if (size < 56.dp) 5.dp else 7.dp, track = p.line) { T((value?.toString() ?: "–") + suffix, if (size < 56.dp) (if (suffix.isEmpty()) 16 else 13) else (if (suffix.isEmpty()) 20 else 16), FontWeight.SemiBold) }
         Spacer(Modifier.width(12.dp))
-        Column { Lbl(label); T(statusOf(value).first, 15, FontWeight.SemiBold, statusOf(value).second) }
+        Column { Lbl(label); T(statusOf(value).first, 14, FontWeight.SemiBold, statusOf(value).second, maxLines = 1) }
     }
 }
 

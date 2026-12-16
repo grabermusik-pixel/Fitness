@@ -61,7 +61,7 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
     val t = d.day(today())
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Box(Modifier.fillMaxSize()) {
-        Scene(t.form, Modifier.align(Alignment.TopCenter))
+        Scene(t.form, Modifier.align(Alignment.TopCenter), height = 400.dp)
         Page {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Lbl(dateText()); H1("Gesundheit") }
@@ -70,7 +70,7 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
                 CircleBtn(Icons.Filled.Add, true, "Eintrag hinzufügen") { nav.go("nachtragen:Messwert") }
             }
             SyncLine(vm, d)
-            Spacer(Modifier.height(if (wide) 230.dp else 190.dp))
+            Spacer(Modifier.height(if (wide) 110.dp else 64.dp))
             // Auffällige Werte stehen ganz oben; Frühwarnung und Jetlag meldet der Coach
             MonitorBanner(d, nav)
             val secs = healthSections(d.settings)
@@ -106,18 +106,19 @@ fun FormHero(d: AppData, nav: Nav) {
         return
     }
     val r = remember(d) { Scores.compute(d, today()) }
-    CardBox(pad = 18.dp) {
-        if (t.form != null) Column(Modifier.fillMaxWidth().clickable { open("Tagesform") }, horizontalAlignment = Alignment.CenterHorizontally) {
-            SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }.filter { it.score != null }, center = {
-                T(t.form.toString(), 58, FontWeight.Light); T("TAGESFORM · " + statusOf(t.form).first.uppercase(), 12, FontWeight.SemiBold, statusOf(t.form).second)
-            }, modifier = Modifier.padding(horizontal = 12.dp))
-            Spacer(Modifier.height(6.dp))
-            Headline(formHeadline(t.form), 24, androidx.compose.ui.text.style.TextAlign.Center)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            t.sleepScore?.let { s -> Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Schlafwert") }.padding(12.dp)) { MiniRing(s, "Schlafwert", p.blue, size = 54.dp) } }
-            t.energy?.let { en -> Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Energie") }.padding(12.dp)) { MiniRing(en, "Energie", when { en >= 60 -> Good; en >= 35 -> Okay; else -> Low }, size = 54.dp, suffix = "%") } }
+    CardBox(pad = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (t.form != null) Column(Modifier.weight(1.15f).clickable { open("Tagesform") }, horizontalAlignment = Alignment.CenterHorizontally) {
+                SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }.filter { it.score != null }, center = {
+                    T(t.form.toString(), 42, FontWeight.Light, lh = 1.0f); T(statusOf(t.form).first.uppercase(), 11, FontWeight.SemiBold, statusOf(t.form).second)
+                }, compact = true)
+                T("Tagesform · " + formHeadline(t.form), 12, color = p.muted, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                t.sleepScore?.let { s -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Schlafwert") }.padding(10.dp)) { MiniRing(s, "Schlafwert", p.blue, size = 46.dp) } }
+                t.energy?.let { en -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Energie") }.padding(10.dp)) { MiniRing(en, "Energie", when { en >= 60 -> Good; en >= 35 -> Okay; else -> Low }, size = 46.dp, suffix = "%") } }
+            }
         }
     }
 }
@@ -150,7 +151,7 @@ fun MonitorBanner(d: AppData, nav: Nav) {
         m.level == 1 -> p.warn to "Leichte Anzeichen von Belastung"
         else -> p.accent to "Monitor: keine Anzeichen"
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, color, RoundedCornerShape(24.dp)).clickable { nav.go("monitor") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, color, RoundedCornerShape(24.dp)).clickable { nav.go("monitor") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color)); Spacer(Modifier.width(10.dp)); T(text, 13, FontWeight.SemiBold)
     }
 }
