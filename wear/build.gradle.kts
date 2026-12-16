@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = run
         versionName = "0.1.$run"
-        ndk { abiFilters += "arm64-v8a" }   // Pixel Watch: nur 64 Bit
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // Wear OS läuft oft mit 32-Bit-Programmen
     }
     signingConfigs {
         create("release") {
