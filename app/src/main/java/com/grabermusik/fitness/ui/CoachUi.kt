@@ -238,7 +238,7 @@ fun DayPlanCard(d: AppData, nav: Nav) {
 fun NapAskCard(vm: MainVm, d: AppData) {
     val p = LocalPal.current
     val k = today(); val t = d.day(k)
-    val g = t.napGuess
+    val g = t.napGuess?.takeIf { (t.napMin ?: 0.0) < 10 }
     if (g != null && d.napOk[k] == null) {
         CardBox(pad = 16.dp, border = p.accent) {
             Lbl("✦ Coach · Nachfrage", p.accentText)

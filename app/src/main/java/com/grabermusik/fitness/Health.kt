@@ -223,9 +223,16 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "Schlaf") {
             val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
             // Schlaftag wie bei Oura: was nach 18 Uhr endet, zählt schon zum nächsten Tag (z. B. ein Abendschlaf vor der Nacht)
-            pref("Schlaf", recs).groupBy { it.endTime.atZone(zone).let { e -> if (e.hour >= 18) e.toLocalDate().plusDays(1) else e.toLocalDate() }.toString() }.forEach { (k, list) ->
+            // Nacht vom Ring; Tagschlaf darf auch von der Uhr kommen (die Uhr erkennt Mittagsschlaf, Oura gibt ihn nicht weiter)
+            val base = pref("Schlaf", recs); val baseSet = base.toSet()
+            val auto = s.sources["Schlaf"].let { it == null || it == "auto" }
+            val extra = if (!auto) emptyList() else recs.filter { r -> r !in baseSet && r.startTime.atZone(zone).hour in 9..20 &&
+                Duration.between(r.startTime, r.endTime).toMinutes() in 15..300 && base.none { b -> r.startTime.isBefore(b.endTime) && b.startTime.isBefore(r.endTime) } }
+            // Überlappende Tagschlaf-Einträge der Uhr nur einmal zählen
+            val extraOnce = extra.sortedBy { it.startTime }.fold(mutableListOf<SleepSessionRecord>()) { acc, r -> if (acc.none { o -> r.startTime.isBefore(o.endTime) && o.startTime.isBefore(r.endTime) }) acc += r; acc }
+            (base + extraOnce).groupBy { it.endTime.atZone(zone).let { e -> if (e.hour >= 18) e.toLocalDate().plusDays(1) else e.toLocalDate() }.toString() }.forEach { (k, list) ->
                 var sleep = 0.0; var deep = 0.0; var rem = 0.0; var awake = 0.0; var inBed = 0.0; var ups = 0; var latency: Double? = null
-                val main = list.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
+                val main = (list.filter { it in baseSet }.ifEmpty { list }).maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
                 // Nickerchen: weitere Schlafphasen, die tagsüber beginnen. Sie zählen wie bei Oura zum Gesamtschlaf, nicht zur Nacht.
                 fun asleep(ses: SleepSessionRecord): Double = if (ses.stages.isEmpty()) Duration.between(ses.startTime, ses.endTime).seconds / 60.0
                     else ses.stages.filter { it.stage in setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING) }.sumOf { Duration.between(it.startTime, it.endTime).seconds / 60.0 }

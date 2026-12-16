@@ -14,13 +14,14 @@ object Daily {
     fun napTotal(d: AppData, date: String): Double {
         val x = d.day(date)
         fun ok(v: Double?) = v?.takeIf { it.isFinite() }?.coerceIn(0.0, 720.0) ?: 0.0
-        return (ok(x.napMin) + (if (d.napOk[date] == true) ok(x.napGuessMin) else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }).coerceAtMost(1440.0)
+        // Liefert Health Connect schon Tagschlaf (z. B. von der Uhr), zählt die Puls-Schätzung nicht zusätzlich
+        return (ok(x.napMin) + (if (d.napOk[date] == true && ok(x.napMin) < 10) ok(x.napGuessMin) else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }).coerceAtMost(1440.0)
     }
 
     /** Tagschlaf gesamt und die Stunde, in der der letzte endete */
     fun napInfo(d: AppData, date: String): Pair<Double, Int?> {
         val x = d.day(date)
-        val texts = listOfNotNull(x.napText, x.napGuess.takeIf { d.napOk[date] == true }) + d.manualNaps[date].orEmpty()
+        val texts = listOfNotNull(x.napText, x.napGuess.takeIf { d.napOk[date] == true && (x.napMin ?: 0.0) < 10 }) + d.manualNaps[date].orEmpty()
         val end = texts.flatMap { it.split(",") }.mapNotNull { it.substringAfterLast('–').trim().substringBefore(':').toIntOrNull() }.filter { it in 0..23 }.maxOrNull()
         return napTotal(d, date) to end
     }

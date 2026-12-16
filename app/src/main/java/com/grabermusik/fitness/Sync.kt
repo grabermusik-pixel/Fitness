@@ -103,6 +103,7 @@ object Engine {
     /** Erkannter Tagschlaf: einmal nachfragen, damit er sofort in Schlafwert und Energie zählt */
     private fun askNap(ctx: Context, store: Store) {
         val k = today(); val t = store.value.day(k); val g = t.napGuess ?: return
+        if ((t.napMin ?: 0.0) >= 10) return
         if (store.value.napOk[k] != null || "nap-$k-$g" in store.value.notified) return
         try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Tipp hier, um den Tagschlaf zu bestätigen.", "health") } catch (_: Exception) { }
         store.update { it.copy(notified = (it.notified + "nap-$k-$g").takeLast(50)) }

@@ -35,8 +35,12 @@ class RulesTest {
         val k = today.toString()
         val d = AppData(days = mapOf(k to Day(k, napMin = 30.0, napText = "13:00–13:30", napGuess = "15:00–15:45", napGuessMin = 45.0)),
             napOk = mapOf(k to true), manualNaps = mapOf(k to listOf("17:00–17:20")))
-        assertEquals(95.0, Daily.napTotal(d, k), 0.01)
+        // Liefert Health Connect Tagschlaf (z. B. von der Uhr), zählt die Puls-Schätzung nicht zusätzlich
+        assertEquals(50.0, Daily.napTotal(d, k), 0.01)
+        val noHc = d.copy(days = mapOf(k to d.day(k).copy(napMin = null, napText = null)))
+        assertEquals(65.0, Daily.napTotal(noHc, k), 0.01)
         assertEquals(17, Daily.napInfo(d, k).second)
+        assertEquals(17, Daily.napInfo(noHc, k).second)
         assertEquals(40.0, NapEntry.minutes("23:30–00:10"), 0.01)
         assertEquals(0.0, NapEntry.minutes("25:00–26:00"), 0.01)
         assertEquals("Uhr zeigt dieselbe Schlafsumme", WearSync.state(d).sleepMin, Daily.napTotal(d, k), 0.01)
