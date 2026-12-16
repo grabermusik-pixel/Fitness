@@ -13,7 +13,8 @@ object Daily {
     /** Tagschlaf eines Schlaftags: aus Health Connect, bestätigt erkannt und von dir eingetragen – überall gleich gezählt */
     fun napTotal(d: AppData, date: String): Double {
         val x = d.day(date)
-        return (x.napMin ?: 0.0) + (if (d.napOk[date] == true) x.napGuessMin ?: 0.0 else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }
+        fun ok(v: Double?) = v?.takeIf { it.isFinite() }?.coerceIn(0.0, 720.0) ?: 0.0
+        return (ok(x.napMin) + (if (d.napOk[date] == true) ok(x.napGuessMin) else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }).coerceAtMost(1440.0)
     }
 
     /** Tagschlaf gesamt und die Stunde, in der der letzte endete */

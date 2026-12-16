@@ -308,8 +308,8 @@ fun accentFor(d: AppData): Long {
 /** Von Hand eingetragener Tagschlaf. Wie bei Oura gehört er zum Folgetag, wenn er nach 18 Uhr endet. */
 object NapEntry {
     fun minutes(e: String): Double = try {
-        val (a, b) = e.split("–").map { it.split(":").let { p -> p[0].toInt() * 60 + p[1].toInt() } }
-        ((b - a + 1440) % 1440).toDouble()
+        val (a, b) = e.split("–").map { it.trim().split(":").let { p -> val h = p[0].toInt(); val m = p[1].toInt(); require(h in 0..23 && m in 0..59); h * 60 + m } }
+        ((b - a + 1440) % 1440).toDouble().coerceAtMost(720.0)
     } catch (_: Exception) { 0.0 }
     fun targetDay(day: java.time.LocalDate, endMin: Int): String = (if (endMin >= 18 * 60) day.plusDays(1) else day).toString()
 }
