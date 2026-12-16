@@ -218,6 +218,17 @@ class HealthRepo(private val ctx: Context) {
                         }
                     }
                 }
+                // Einschlafzeit wie üblich: bis zum ersten durchgehenden Schlaf von mindestens 10 Minuten
+                run {
+                    val st = main.stages.sortedBy { it.startTime }
+                    val sleeping = setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING)
+                    var runStart: Instant? = null; var runMin = 0.0
+                    for (x in st) {
+                        if (x.stage in sleeping) { if (runStart == null) { runStart = x.startTime; runMin = 0.0 }; runMin += Duration.between(x.startTime, x.endTime).seconds / 60.0
+                            if (runMin >= 10) { latency = Duration.between(main.startTime, runStart!!).seconds / 60.0; break } }
+                        else runStart = null
+                    }
+                }
                 val mid = main.startTime.plus(Duration.between(main.startTime, main.endTime).dividedBy(2))
                 val midH = Duration.between(LocalDate.parse(k).atStartOfDay(zone).toInstant(), mid).toMinutes() / 60.0
                 nights[k] = main.startTime to main.endTime
@@ -281,8 +292,10 @@ class HealthRepo(private val ctx: Context) {
             val hrMax = 208 - 0.7 * age
             val sessions = read(ExerciseSessionRecord::class, startI, endI, emptySet()).map { it.startTime to it.endTime }
             var day = maxOf(from, to.minusDays(27))
+            var carry: Pair<String, Double>? = null   // Tagschlaf, der nach 18 Uhr endete: zählt wie bei Oura zum Folgetag
             while (!day.isAfter(to)) {
                 val k = day.toString(); day = day.plusDays(1)
+                val fromEvening = carry; carry = null
                 val old = days[k] ?: store.value.days[k]
                 if (old?.trimp != null && LocalDate.parse(k).isBefore(to.minusDays(2))) continue
                 val ds = LocalDate.parse(k).atStartOfDay(zone).toInstant(); val de = ds.plus(Duration.ofDays(1))
@@ -290,9 +303,10 @@ class HealthRepo(private val ctx: Context) {
                     .filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
                 if (smp.size < 30) continue
                 val rhr = days[k]?.restingHr ?: days[dateMinus(k, 1)]?.restingHr ?: store.value.days[dateMinus(k, 1)]?.restingHr ?: 60.0
-                val moving = HashSet<Long>()
+                val moving = HashSet<Long>(); val anyStep = HashSet<Long>()
                 pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
                     val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
+                    if (r.count > 0 && mins <= 30) { var t = r.startTime; while (t.isBefore(r.endTime)) { anyStep.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
                     if (r.count / mins >= 40) { var t = r.startTime; while (t.isBefore(r.endTime)) { moving.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
                 }
                 val night = nights[k]
@@ -315,6 +329,26 @@ class HealthRepo(private val ctx: Context) {
                         else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
                     }
                 }
+                // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): mindestens 45 Minuten Puls wie im Schlaf, ohne einen Schritt
+                var bestA: Instant? = null; var bestB: Instant? = null; var a: Instant? = null; var prev: Instant? = null
+                fun close() { val x = a; val y = prev; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 45 && (bestA == null || Duration.between(x, y) > Duration.between(bestA!!, bestB!!))) { bestA = x; bestB = y }; a = null }
+                for (q in smp) {
+                    val t = q.time; val h = t.atZone(zone).hour
+                    val inNight = night != null && !t.isBefore(night.first.minus(Duration.ofMinutes(20))) && t.isBefore(night.second.plus(Duration.ofMinutes(45)))
+                    val calm = h in 11..21 && !inNight && q.beatsPerMinute <= rhr + 5 && (t.epochSecond / 60) !in anyStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    if (calm && prev != null && a != null && Duration.between(prev!!, t).toMinutes() > 12) close()
+                    if (calm) { if (a == null) a = t; prev = t } else close()
+                }
+                close()
+                var own: Pair<String, Double>? = null
+                val ba = bestA; val bb = bestB
+                if (ba != null && bb != null) {
+                    val x = ba.atZone(zone); val y = bb.atZone(zone)
+                    val g = "%d:%02d–%d:%02d".format(x.hour, x.minute, y.hour, y.minute) to Duration.between(ba, bb).seconds / 60.0
+                    if (y.hour >= 18) carry = g else own = g
+                }
+                val guesses = listOfNotNull(fromEvening, own)
+                upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
             }

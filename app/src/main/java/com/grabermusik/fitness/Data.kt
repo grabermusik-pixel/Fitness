@@ -59,6 +59,8 @@ data class Day(
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     val hourSteps: List<Int> = emptyList(),
+    val napGuess: String? = null,        // aus dem Puls erkannter Tagschlaf, z. B. "15:45–18:40"
+    val napGuessMin: Double? = null,
     val hourLoad: List<Double> = emptyList(),    // Belastung (TRIMP) je Stunde
     val hourStress: List<Double> = emptyList(),  // Stressminuten je Stunde
     val hourRec: List<Double> = emptyList(),     // Erholungsminuten je Stunde
@@ -175,6 +177,7 @@ data class AppData(
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
     val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
+    val napOk: Map<String, Boolean> = emptyMap(),      // Datum → erkannten Tagschlaf bestätigt oder abgelehnt
     val sportOverride: Map<String, String> = emptyMap(), // Training → von dir geänderte Sportart
 )
 

@@ -406,6 +406,7 @@ private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
         HealthCard("form", "Tagesform, Schlaf, Energie") { _, d, n -> FormHero(d, n) },
         HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },
+        HealthCard("tagschlaf", "Nachfrage Tagschlaf") { vm, d, _ -> NapAskCard(vm, d) },
         HealthCard("energie", "Energie-Konto") { _, d, _ -> EnergyBankCard(d) },
         HealthCard("tagesplan", "Tagesplan des Coachs") { _, d, n -> DayPlanCard(d, n) },
         HealthCard("vital", "Vitalwerte") { _, d, _ -> VitalStrip(d) },

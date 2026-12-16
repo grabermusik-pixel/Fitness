@@ -188,3 +188,22 @@ fun DayPlanCard(d: AppData, nav: Nav) {
         }
     }
 }
+
+// ================= Nachfrage: erkannter Tagschlaf
+@Composable
+fun NapAskCard(vm: MainVm, d: AppData) {
+    val p = LocalPal.current
+    val k = today(); val t = d.day(k)
+    val g = t.napGuess ?: return
+    if (d.napOk[k] != null) return
+    CardBox(pad = 16.dp, border = p.accent) {
+        Lbl("✦ Coach · Nachfrage", p.accentText)
+        T("Hast du $g geschlafen?", 17, FontWeight.SemiBold)
+        Lbl("Dein Puls war in dieser Zeit so ruhig wie im Schlaf, ohne einen Schritt. Oura zählt solchen Schlaf zum heutigen Tag, gibt ihn aber nicht an andere Apps weiter. Bestätigst du, rechne ich ${hm(t.napGuessMin ?: 0.0)} Std. dazu.")
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigButton("Ja, zählen", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to true)) } }
+            OutlineButton("Nein", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to false)) } }
+        }
+    }
+}

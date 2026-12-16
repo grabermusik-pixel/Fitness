@@ -65,8 +65,9 @@ object Scores {
         }
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
         val sl = e.sleep(d)
-        val nap = d.napMin ?: 0.0
-        val napNote = if (nap > 0) " inkl. ${hm(nap)} Nickerchen" else ""
+        // Tagschlaf: aus Health Connect, oder aus dem Puls erkannt und von dir bestätigt
+        val nap = (d.napMin ?: 0.0) + (if (data.napOk[date] == true) d.napGuessMin ?: 0.0 else 0.0)
+        val napNote = if (nap > 0) " inkl. ${hm(nap)} Tagschlaf" else ""
         sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
         if (sl != null && e.deep(d) != null && e.rem(d) != null) {
             val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
