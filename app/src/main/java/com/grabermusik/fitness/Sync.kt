@@ -77,8 +77,9 @@ object Engine {
         val store = Store.get(ctx)
         // Health Connect nur lesen, wenn es dort wirklich Neues gibt – spart Akku
         val repo = HealthRepo(ctx)
-        if (repo.hasChanges(ctx)) repo.sync(store, 2)
-        store.update { Scores.recomputeRecent(it, 3) }
+        // Fehler auch beim schnellen Abgleich anzeigen, sonst bleiben sie unsichtbar
+        val errs = if (repo.hasChanges(ctx)) repo.sync(store, 2) else null
+        store.update { Scores.recomputeRecent(it, 3).let { n -> if (errs != null) n.copy(lastError = errs.firstOrNull()) else n } }
         WearSync.push(ctx)
         askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }

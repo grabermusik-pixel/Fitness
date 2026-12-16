@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 2
+        const val TP_VERSION = 3  // 3: Ruhepuls nur vom Ring
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -59,7 +59,16 @@ class HealthRepo(private val ctx: Context) {
         .sortedByDescending { if (it.contains("fitbit", true) || it.contains("google", true)) 1 else 0 }.firstOrNull()
 
     /** Rohdaten zur Kontrolle: alle Schlaf-Einträge der letzten 3 Tage aus Health Connect, aus jeder Quelle, ungefiltert. */
-    suspend fun rawSleep(): List<String> = rawSleepSessions() + rawDayPulse()
+    suspend fun rawSleep(): List<String> = rawSleepSessions() + rawStored() + rawDayPulse()
+
+    /** Was die App für heute gespeichert hat – zeigt, ob ein Eintrag aus Health Connect übernommen wurde */
+    private fun rawStored(): List<String> {
+        val st = Store.get(ctx).value; val x = st.day(LocalDate.now().toString())
+        val ago = if (st.lastSync == 0L) "nie" else "vor ${(System.currentTimeMillis() - st.lastSync) / 60000} Min."
+        return listOf("— In der App gespeichert (letzter Abgleich $ago) —",
+            "Nacht ${x.sleepMin?.roundToInt() ?: "–"} min · von ${x.sleepSrc ?: "–"} · Tagschlaf ${x.napMin?.roundToInt() ?: 0} min ${x.napText ?: ""}" +
+                (st.lastError?.let { " · Fehler: $it" } ?: ""))
+    }
 
     private suspend fun rawSleepSessions(): List<String> = try {
         val zone = ZoneId.systemDefault()
@@ -239,7 +248,8 @@ class HealthRepo(private val ctx: Context) {
         }
         val nights = mutableMapOf<String, Pair<Instant, Instant>>()
         safe(errors, "Schlaf") {
-            val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
+            // Schlaf immer von allen Geräten lesen – eine früher fest gewählte Schlafquelle schränkt das nicht mehr ein
+            val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, emptySet()); seen("Schlaf", recs)
             // Alle Geräte zeichnen Schlaf auf. Überlappen sich Aufzeichnungen verschiedener Geräte, ist es derselbe Schlaf:
             // dann zählt der Mittelwert, nicht die Summe. Schlaftag wie bei Oura: was nach 18 Uhr endet, zählt zum nächsten Tag.
             val sleepingStages = setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING)
@@ -331,7 +341,10 @@ class HealthRepo(private val ctx: Context) {
         // Ruhepuls-Einträge gehören zur Nacht, nicht zum Kalendertag des Eintrags
         safe(errors, "Ruhepuls") {
             val recs = read(RestingHeartRateRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Ruhepuls")); seen("Ruhepuls", recs)
-            pref("Ruhepuls", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(restingHr = v.map { r -> r.beatsPerMinute.toDouble() }.average()) } }
+            // Ruhepuls gehört zur Nacht, die nur der Ring misst. Der Ruhepuls der Uhr (tagsüber gemessen, deutlich höher) zählt nicht –
+            // fehlt er vom Ring, wird er unten aus dem Nachtpuls des Rings berechnet.
+            val auto = s.sources["Ruhepuls"].let { it == null || it == "auto" }
+            (if (auto) recs.filter { it.metadata.dataOrigin.packageName.contains("ouraring", true) } else recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(restingHr = v.map { r -> r.beatsPerMinute.toDouble() }.average()) } }
         }
         safe(errors, "Ruhepuls nachts") {
             var day = from
