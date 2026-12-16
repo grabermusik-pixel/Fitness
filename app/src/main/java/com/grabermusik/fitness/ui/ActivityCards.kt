@@ -151,7 +151,7 @@ private fun wd(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Loca
 @Composable fun DailyActivityCard(d: AppData, nav: Nav) {
     val p = LocalPal.current; val open = LocalOpen.current
     val t = d.day(today())
-    val goal = d.settings.goals["Schritte"] ?: 10000.0
+    val goal = Daily.goal(d, "Schritte")
     val h = Activity.hourly(t)
     val (td, tg) = Activity.trainingDays(d)
     CardBox(pad = 16.dp) {

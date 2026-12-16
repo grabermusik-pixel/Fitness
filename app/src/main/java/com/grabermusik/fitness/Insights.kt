@@ -123,7 +123,7 @@ object Insights {
         val wakes = (0L..13L).mapNotNull { d(data, it).wakeH }.sorted()
         if (wakes.size < 3) return null
         val wake = wakes[wakes.size / 2]
-        val goal = data.settings.goals["Schlaf"] ?: 480.0
+        val goal = Daily.base(data, "Schlaf")
         val debt = (0L..6L).mapNotNull { e.sleep(d(data, it)) }.sumOf { (goal - it).coerceAtLeast(0.0) } / 7
         val need = goal + debt.coerceAtMost(60.0)
         val lat = (0L..13L).mapNotNull { e.latency(d(data, it)) }.avg() ?: 15.0
@@ -177,13 +177,13 @@ object Insights {
 
     // ---------------- Energie-Konto (wie Bevel Energy Bank): lädt über Nacht, leert sich über den Tag
     data class Bank(val curve: List<Double?>, val start: Double, val now: Double, val load: Double, val stress: Double, val base: Double, val rec: Double, val nap: Double)
-    fun energyBank(d: Day, start: Double, isToday: Boolean): Bank? {
+    fun energyBank(d: Day, start: Double, isToday: Boolean, napMin: Double = d.napMin ?: 0.0, napEnd: Int? = d.napText?.substringAfterLast('–')?.substringBefore(':')?.toIntOrNull()): Bank? {
         if (d.hourLoad.size != 24) return null
         val wake = (d.wakeH ?: 7.0).toInt().coerceIn(3, 12)
         val t = java.time.LocalTime.now()
         val end = if (isToday) t.hour else 23
-        val napHour = d.napText?.substringAfterLast('–')?.substringBefore(':')?.toIntOrNull()
-        val napGain = (d.napMin ?: 0.0) * 0.2
+        val napHour = napEnd
+        val napGain = (napMin * 0.2).coerceAtMost(30.0)
         var e = start; var load = 0.0; var stress = 0.0; var base = 0.0; var rec = 0.0; var nap = 0.0
         val curve = MutableList<Double?>(24) { null }
         for (h in wake..end) {

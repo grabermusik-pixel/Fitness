@@ -96,7 +96,7 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
 /** Großer dünner Bogen mit Punkten wie im Heute-Bildschirm */
 @Composable fun ThinGauge(frac: Float, max: String, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { shown = true }
-    val a by animateFloatAsState(if (shown) frac.coerceIn(0f, 1f) else 0f, tween(1400, easing = FastOutSlowInEasing), label = "g")
+    val a by animateFloatAsState(if (shown && !frac.isNaN()) frac.coerceIn(0f, 1f) else 0f, tween(1400, easing = FastOutSlowInEasing), label = "g")
     Box(modifier.fillMaxWidth().height(190.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.width * 0.62f; val c = Offset(size.width / 2, r + 24.dp.toPx())
@@ -230,7 +230,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
 @Composable fun Segs(count: Int, active: Int, color: Color, pos: Float? = null) = Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { (0 until count).forEach { i -> Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i == active) color else p.line2.copy(alpha = 0.6f))) } }
-    pos?.let { f -> BoxWithConstraints(Modifier.fillMaxWidth()) { Box(Modifier.offset(maxWidth * f.coerceIn(0.03f, 0.97f) - 10.dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(color)) } } }
+    pos?.let { f -> BoxWithConstraints(Modifier.fillMaxWidth()) { Box(Modifier.offset(maxWidth * (if (f.isNaN()) 0.5f else f.coerceIn(0.03f, 0.97f)) - 10.dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(color)) } } }
 }
 
 @Composable fun Section(g: Glyph, title: String) = Row(Modifier.padding(start = 4.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -311,7 +311,7 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
             "Aktivitätsziel" to { mod -> VTile("Aktivitätsziel", "${kc.roundToInt()} / ${target.roundToInt()} kcal", p.text, "${(kc / target * 100).roundToInt()}", "%", modifier = mod, onClick = { nav.go("aktivitaet") }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) {
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.line2))
-                    BoxWithConstraints(Modifier.fillMaxWidth()) { val f = (kc / target).toFloat().coerceIn(0f, 1f)
+                    BoxWithConstraints(Modifier.fillMaxWidth()) { val f = (kc / target).toFloat().let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
                         Box(Modifier.width(maxWidth * f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFF3F1EC)))
                         Box(Modifier.offset(maxWidth * f - 10.dp, (-7).dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(p.line2)) } }
                 } } },

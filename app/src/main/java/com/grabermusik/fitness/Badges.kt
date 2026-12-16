@@ -20,7 +20,7 @@ object Badges {
     private fun run(d: AppData, ok: (String) -> Boolean?, back: Int = 400) = series((0..back).map { ok(dateMinus(today(), it.toLong())) })
 
     fun streaks(d: AppData): List<Streak> {
-        val goal = d.settings.goals["Schritte"] ?: 10000.0
+        val goal = Daily.base(d, "Schritte")
         val (wake, bed) = Rhythm.wakeBed(d)
         val out = mutableListOf<Streak>()
         run(d, { k -> d.days[k]?.steps?.let { it >= goal } }).let { (c, b) -> out += Streak("Schrittziel", c, b, "Tage", (d.day(today()).steps ?: 0) < goal) }
@@ -71,7 +71,7 @@ object Badges {
                 Challenge("${t.roundToInt()} km im ${ym.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)}", "Alle Strecken zu Fuß, laufend und auf dem Rad", days(ym).sumOf { (it.distanceM ?: 0.0) / 1000 }, t, "km") }
             1 -> { val last = inMonth(prev).size; val t = (last * 1.1).roundToInt().coerceAtLeast(12).toDouble()
                 Challenge("${t.roundToInt()} Trainings", "Jedes Training zählt, egal welche Sportart", inMonth(ym).size.toDouble(), t, "Trainings") }
-            else -> { val goal = d.settings.goals["Schlaf"] ?: 480.0; val e = Eff(d.settings, d); val t = (ym.lengthOfMonth() * 0.6).roundToInt().toDouble()
+            else -> { val goal = Daily.base(d, "Schlaf"); val e = Eff(d.settings, d); val t = (ym.lengthOfMonth() * 0.6).roundToInt().toDouble()
                 Challenge("$t Nächte Schlafziel".replace(".0", ""), "Nächte mit mindestens ${hm(goal)} Std. Schlaf", days(ym).count { (e.sleep(it) ?: 0.0) >= goal }.toDouble(), t, "Nächte") }
         }
     }

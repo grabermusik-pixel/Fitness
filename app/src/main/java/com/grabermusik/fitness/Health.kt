@@ -366,7 +366,8 @@ class HealthRepo(private val ctx: Context) {
                     .map { (m, l) -> HeartRateRecord.Sample(Instant.ofEpochSecond(m * 60), l.map { it.beatsPerMinute }.average().roundToLong()) }
                 val smp = (night0 + day0).filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
                 if (smp.size < 30) continue
-                val rhr = days[k]?.restingHr ?: days[dateMinus(k, 1)]?.restingHr ?: store.value.days[dateMinus(k, 1)]?.restingHr ?: 60.0
+                // Ruhepuls als Bezug; Messfehler (z. B. 0) ignorieren
+                val rhr = listOf(days[k]?.restingHr, days[dateMinus(k, 1)]?.restingHr, store.value.days[dateMinus(k, 1)]?.restingHr).firstOrNull { it != null && it in 30.0..110.0 } ?: 60.0
                 val moving = HashSet<Long>(); val anyStep = HashSet<Long>()
                 pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
                     val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
@@ -389,7 +390,8 @@ class HealthRepo(private val ctx: Context) {
                     if (pct > 0.3) { val x = dt * pct * 0.64 * kotlin.math.exp(1.92 * pct); trimp += x; hLoad[t.atZone(zone).hour] += x }
                     when { pct >= 0.9 -> z[4] += dt; pct >= 0.8 -> z[3] += dt; pct >= 0.7 -> z[2] += dt; pct >= 0.6 -> z[1] += dt; pct >= 0.5 -> z[0] += dt }
                     val h = t.atZone(zone).hour
-                    val asleep = night != null && !t.isBefore(night.first) && t.isBefore(night.second)
+                    // Schlaf am Morgen (Nacht davor) und am Abend (beginnende Nacht) zählt nicht als Tag
+                    val asleep = inSleep(t)
                     val inEx = sessions.any { !t.isBefore(it.first) && t.isBefore(it.second) }
                     if (asleep) { nightSum += hr; nightN++ } else { hSum[hh] += hr; hCnt[hh]++; if (hr < hMin) hMin = hr; if (hr > hMax) hMax = hr }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) { daySum += hr; dayN++ }

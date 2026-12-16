@@ -65,7 +65,7 @@ private fun HeroHead(d: AppData, title: String, left: Pair<String, () -> Unit>?,
 @Composable private fun Slider(frac: Float) = Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
     val p = LocalPal.current
     Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.line2))
-    BoxWithConstraints(Modifier.fillMaxWidth()) { val f = frac.coerceIn(0f, 1f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) { val f = if (frac.isNaN()) 0f else frac.coerceIn(0f, 1f)
         Box(Modifier.width(maxWidth * f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFF3F1EC)))
         Box(Modifier.offset(maxWidth * f - 10.dp, (-7).dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC))) }
 }

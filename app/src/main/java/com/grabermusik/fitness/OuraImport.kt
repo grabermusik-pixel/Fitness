@@ -88,7 +88,7 @@ object OuraImport {
     private fun csv(text: String): List<Map<String, String>> {
         val lines = parse(text)
         if (lines.size < 2) return emptyList()
-        val head = lines[0].map { it.trim().trimStart('﻿').lowercase() }
+        val head = lines[0].map { it.trim().trimStart('\uFEFF').lowercase() }
         return lines.drop(1).filter { it.size > 1 }.map { row -> head.indices.associate { head[it] to (row.getOrNull(it) ?: "").trim() } }
     }
 

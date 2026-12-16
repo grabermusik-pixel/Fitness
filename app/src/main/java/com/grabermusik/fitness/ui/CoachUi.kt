@@ -194,7 +194,7 @@ fun TileGrid(d: AppData, nav: Nav, hidden: List<String>, cols: Int = 2) {
 fun EnergyBankCard(d: AppData) {
     val p = LocalPal.current; val open = LocalOpen.current
     val t = d.day(today())
-    val bank = rememberAsync(d) { val r = Scores.compute(d, today()); r.energyParts.firstOrNull { it.name == "Start am Morgen" }?.let { Insights.energyBank(t, it.score.toDouble(), true) } } ?: return
+    val bank = rememberAsync(d) { val r = Scores.compute(d, today()); r.energyParts.firstOrNull { it.name == "Start am Morgen" }?.let { val ni = Daily.napInfo(d, today()); Insights.energyBank(t, it.score.toDouble(), true, ni.first, ni.second) } } ?: return
     val pts = bank.curve.filterNotNull()
     if (pts.size < 2) return
     CardBox(pad = 16.dp, onClick = { open("Energie") }) {

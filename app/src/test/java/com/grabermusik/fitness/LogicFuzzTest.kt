@@ -105,7 +105,8 @@ class LogicFuzzTest {
         }
         val measures = if (r.nextBoolean()) (0 until 5).map { Measure(today.minusDays(it * 7L).toString(), weight = 80.0 - it, bodyFat = r.maybe { 20.0 }) } else emptyList()
         return AppData(days = days, workouts = workouts, measures = measures, settings = settings, goal = goal,
-            manualNaps = if (r.nextDouble() < 0.3) mapOf(today.toString() to listOf("13:00–13:40", "23:30–00:10", "kaputt")) else emptyMap(),
+            manualNaps = if (r.nextDouble() < 0.3) mapOf(today.toString() to listOf("13:00–13:40", "23:30–00:10", "kaputt", "–", "25:00–26:00")) else emptyMap(),
+            napOk = if (r.nextBoolean()) mapOf(today.toString() to true) else emptyMap(),
             journal = if (r.nextBoolean()) mapOf(today.minusDays(1).toString() to listOf("Alkohol", "Spät gegessen")) else emptyMap())
     }
 
@@ -149,7 +150,8 @@ class LogicFuzzTest {
                 chk("Daily.breathing", seed) { Daily.breathing(d, dt) }
                 chk("Daily.dayStress", seed) { Daily.dayStress(d, dt) }
                 chk("Daily.currentHr", seed) { Daily.currentHr(d, dt) }
-                chk("goalVals", seed) { goalVals(d, dt) }
+                chk("goalVals", seed) { goalVals(d, dt) }?.forEach { g -> if (g.goal <= 0) problems += "[$seed] Ziel ${g.name} <= 0" }
+                chk("Daily.napInfo", seed) { Daily.napInfo(d, dt) }?.let { (m, h) -> if (m < 0 || m > 1440 || (h != null && h !in 0..23)) problems += "[$seed] Tagschlaf unmöglich: $m / $h" }
             }
             chk("Daily.cardioAge", seed) { Daily.cardioAge(d) }
             chk("Daily.areas", seed) { Daily.areas(d) }
@@ -186,7 +188,7 @@ class LogicFuzzTest {
             d.goal?.let { g -> chk("goalProgress", seed) { goalProgress(g, d) } }
             d.goal?.let { g -> chk("Plan.week", seed) { Plan.week(g, d) }; chk("Plan.weekInfo", seed) { Plan.weekInfo(g) }; chk("Plan.check", seed) { Plan.check(g, 80.0) }; chk("Plan.check null", seed) { Plan.check(g, null) } }
             mySports(d).forEach { s -> chk("Plan.milestones $s", seed) { Plan.milestones(s, d.workouts) } }
-            chk("WearSync.state", seed) { WearSync.state(d) }
+            chk("WearSync.state", seed) { WearSync.state(d) }?.let { w -> listOf(w.stepsGoal, w.kcalGoal, w.activeGoal, w.floorsGoal, w.distGoal, w.sleepGoal).forEach { if (it <= 0) problems += "[$seed] Uhr-Ziel <= 0" } }
             chk("Calibrate.fit", seed) { Calibrate.fit(d) }
             listOf("Warum ist meine Tagesform so?", "Wie war meine Woche?", "Bin ich überlastet?", "Was beeinflusst meinen Schlaf?", "stress", "schritte", "gewicht", "", "xyz", "Wie ist mein Ruhepuls?", "Wann soll ich schlafen?")
                 .forEach { q -> chk("Ask.answer '$q'", seed) { Ask.answer(q, d) } }

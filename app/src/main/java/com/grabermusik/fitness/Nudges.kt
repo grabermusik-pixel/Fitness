@@ -56,7 +56,7 @@ object Nudges {
         fun sentToday(type: String) = todays.any { it.type == type }
         val recent = todays.maxOfOrNull { it.time }?.let { nowMs - it < 100 * 60_000 } ?: false
 
-        val goal = (d.settings.goals["Schritte"] ?: 10000.0) * (if (d.settings.adaptGoals && (t.form ?: 100) < 70) 0.8 else 1.0)
+        val goal = Daily.goal(d, "Schritte")
         val tg = Insights.strainTarget(t.form)
         val strain = Insights.strain(t.trimp) ?: 0.0
         val restDay = LocalDate.now().dayOfWeek.value == d.settings.restDay

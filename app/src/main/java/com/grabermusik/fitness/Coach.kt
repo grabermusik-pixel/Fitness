@@ -201,7 +201,7 @@ object Coach {
         if (st.name == "Überlastung") return Brief("Training", "Du bist überlastet", st.text, "Belastung ansehen", "belastung", 2)
         if (d.trip != null && Jetlag.active(d.trip)) Jetlag.plan(d, d.trip).firstOrNull { it.day == Jetlag.dayIndex(d.trip) }?.let { return Brief("Jetlag-Plan", "Ins Bett ${it.bed}, aufstehen ${it.wake}", "${it.light}. ${it.avoid}.", "Plan öffnen", "jetlag", 1) }
 
-        val goal = d.settings.goals["Schritte"] ?: 10000.0
+        val goal = Daily.goal(d, "Schritte")
         val steps = (t.steps ?: 0).toDouble()
         val tg = Insights.strainTarget(t.form)
         val strain = Insights.strain(t.trimp) ?: 0.0
@@ -299,7 +299,7 @@ object Coach {
         t.form?.let { out += "Tagesform $it – ${if (it >= 85) "sehr gut" else if (it >= 70) "gut" else if (it >= 55) "mittel" else "schwach"}." }
         t.sleepScore?.let { out += "Schlaf $it" + (t.sleepMin?.let { m -> ", ${hm(m)} Stunden" } ?: "") + "." }
         t.energy?.let { out += "Energie $it Prozent." }
-        val g = d.settings.goals["Schritte"] ?: 10000.0
+        val g = Daily.goal(d, "Schritte")
         t.steps?.let { s -> out += if (s >= g) "Schrittziel erreicht: ${s.toInt().de()}." else "${s.toInt().de()} Schritte, es fehlen ${(g - s).roundToInt().de()}." }
         Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(t.form)
             out += "Belastung ${s.de(1)}, Ziel ${tg.low.roundToInt()} bis ${tg.high.roundToInt()}" + (if (s > tg.high + 1) " – genug für heute." else if (s < tg.low) " – da geht noch etwas." else " – im Ziel.") }

@@ -10,6 +10,20 @@ object Daily {
     private fun dd(d: AppData, date: String, back: Long) = d.day(dateMinus(date, back))
     private fun sd(xs: List<Double>): Double { if (xs.size < 2) return 0.0; val m = xs.average(); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }
 
+    /** Tagschlaf eines Schlaftags: aus Health Connect, bestätigt erkannt und von dir eingetragen – überall gleich gezählt */
+    fun napTotal(d: AppData, date: String): Double {
+        val x = d.day(date)
+        return (x.napMin ?: 0.0) + (if (d.napOk[date] == true) x.napGuessMin ?: 0.0 else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }
+    }
+
+    /** Tagschlaf gesamt und die Stunde, in der der letzte endete */
+    fun napInfo(d: AppData, date: String): Pair<Double, Int?> {
+        val x = d.day(date)
+        val texts = listOfNotNull(x.napText, x.napGuess.takeIf { d.napOk[date] == true }) + d.manualNaps[date].orEmpty()
+        val end = texts.flatMap { it.split(",") }.mapNotNull { it.substringAfterLast('–').trim().substringBefore(':').toIntOrNull() }.filter { it in 0..23 }.maxOrNull()
+        return napTotal(d, date) to end
+    }
+
     // ---------------- Aktivität
     /** Ein Faktor für alle Tagesziele – Handy, Uhr und Zifferblatt rechnen damit gleich. */
     fun factor(d: AppData, date: String = today()): Double {
@@ -18,9 +32,9 @@ object Daily {
         val f = d.day(date).form ?: return 1.0
         return when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }
     }
-    fun base(d: AppData, key: String) = d.settings.goals[key] ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0
+    fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() } ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
     /** Tagesziel nach Tagesform; Schlaf und Etagen bleiben fest */
-    fun goal(d: AppData, key: String, date: String = today()) = base(d, key) * (if (key == "Schlaf" || key == "Etagen") 1.0 else factor(d, date))
+    fun goal(d: AppData, key: String, date: String = today()) = (base(d, key) * (if (key == "Schlaf" || key == "Etagen") 1.0 else factor(d, date))).coerceAtLeast(1.0)
     fun kcalTarget(d: AppData, date: String = today()): Double = goal(d, "Aktive Kalorien", date).roundToInt().toDouble()
     fun targetText(d: AppData, date: String = today()): Pair<String, String> {
         val t = d.day(date); val target = kcalTarget(d, date); val k = t.activeKcal ?: 0.0
@@ -98,7 +112,7 @@ object Daily {
     /** Schlafdefizit der letzten 14 Tage gegen dein Schlafziel; Nickerchen zählen mit */
     fun sleepDebt(d: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
         val e = Eff(d.settings, d); val goal = d.settings.goals["Schlaf"] ?: 480.0
-        val per = (13L downTo 0L).map { dd(d, date, it) }.mapNotNull { x -> e.sleep(x)?.let { it + (x.napMin ?: 0.0) } }
+        val per = (13L downTo 0L).map { dd(d, date, it) }.mapNotNull { x -> e.sleep(x)?.let { it + napTotal(d, x.date) } }
         if (per.size < 5) return null
         var debt = 0.0; val series = mutableListOf<Double>()
         per.forEach { s -> debt = (debt + (goal * 0.9 - s)).coerceAtLeast(0.0); series += debt }

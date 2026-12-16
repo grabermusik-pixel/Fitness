@@ -69,8 +69,7 @@ object Scores {
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
         val sl = e.sleep(d)
         // Tagschlaf: aus Health Connect, oder aus dem Puls erkannt und von dir bestätigt
-        val manual = data.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }
-        val nap = (d.napMin ?: 0.0) + (if (data.napOk[date] == true) d.napGuessMin ?: 0.0 else 0.0) + manual
+        val nap = Daily.napTotal(data, date)
         val napNote = if (nap > 0) " inkl. ${hm(nap)} Tagschlaf" else ""
         sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
         if (sl != null && e.deep(d) != null && e.rem(d) != null) {
@@ -113,8 +112,9 @@ object Scores {
             val wake = d.wakeH ?: 7.0
             val hours = if (date == today()) max(0.0, LocalTime.now().hour + LocalTime.now().minute / 60.0 - wake) else 16.0
             val time = hours * 1.8
-            val napGain = nap * 0.2
-            val bank = Insights.energyBank(d, start, date == today())
+            val napGain = (nap * 0.2).coerceAtMost(30.0)
+            val ni = Daily.napInfo(data, date)
+            val bank = Insights.energyBank(d, start, date == today(), ni.first, ni.second)
             if (bank != null) {
                 // Energie-Konto aus dem Tagespuls: Belastung und Stress zehren, Erholung und Nickerchen laden
                 energy = bank.now.roundToInt()

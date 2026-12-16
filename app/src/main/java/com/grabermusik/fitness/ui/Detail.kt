@@ -61,7 +61,7 @@ fun metricDefs(): Map<String, MetricDef> {
             value = { _, d -> d.steps?.toDouble() }, parts = { a, d ->
                 listOfNotNull(d.distanceM?.let { "Distanz" to "${(it / 1000).de(1)} km" }, d.floors?.let { "Etagen" to "${it.roundToInt()}" },
                     d.activeKcal?.let { "Aktive Kalorien" to "${it.roundToInt().de()} kcal" }, d.totalKcal?.let { "Kalorien gesamt" to "${it.roundToInt().de()} kcal" },
-                    d.activeMin?.let { "Trainingsminuten" to "${it.roundToInt()} min" }, a.settings.goals["Schritte"]?.let { "Ziel" to it.roundToInt().de() })
+                    d.activeMin?.let { "Trainingsminuten" to "${it.roundToInt()} min" }, Daily.goal(a, "Schritte", d.date).let { "Ziel" to it.roundToInt().de() })
             }),
         MetricDef("Aktive Kalorien", "kcal", 0, true, { LocalPal.current.warn }, sum = true, explain = "Kalorien durch Bewegung, ohne Grundumsatz.", value = { _, d -> d.activeKcal }),
         MetricDef("Aktive Minuten", "min", 0, true, { LocalPal.current.accent }, sum = true, explain = "Minuten in Trainings.", value = { _, d -> d.activeMin }),

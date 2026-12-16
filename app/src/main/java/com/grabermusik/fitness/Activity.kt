@@ -18,7 +18,7 @@ object Activity {
     }
     fun cardioWeek(data: AppData): Cardio {
         val per = (0L..6L).map { monday().plusDays(it) }.map { day -> if (day.isAfter(LocalDate.now())) null else zoneMinutes(data.day(day.toString())) ?: 0 }
-        return Cardio(per.filterNotNull().sum(), (data.settings.goals["Aktivzonen"] ?: 150.0).toInt(), per)
+        return Cardio(per.filterNotNull().sum(), Daily.base(data, "Aktivzonen").toInt(), per)
     }
 
     // ---------------- Stündliche Aktivität: Stunden zwischen 9 und 17 Uhr mit mindestens 250 Schritten
@@ -35,7 +35,7 @@ object Activity {
         val zone = ZoneId.systemDefault()
         val since = monday().atStartOfDay(zone).toInstant().toEpochMilli()
         val days = data.workouts.filter { it.start >= since }.map { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() }.toSet()
-        return days.size to (data.settings.goals["Trainingstage"] ?: 3.0).toInt()
+        return days.size to Daily.base(data, "Trainingstage").toInt()
     }
     fun runKmWeek(data: AppData): Double {
         val since = monday().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()

@@ -64,7 +64,7 @@ object SleepLearn {
         if (ns.size < 3) return null
         val tomorrow = LocalDate.now().plusDays(1)
         val wake = usualWake(d, tomorrow) ?: return null
-        val goal = d.settings.goals["Schlaf"] ?: 480.0
+        val goal = Daily.base(d, "Schlaf")
         val dc = durCurve(d)
         val learnedDur = if (ns.count { quality(it) != null } >= 10) dc.best?.times(60) else null
         val baseNeed = learnedDur ?: goal

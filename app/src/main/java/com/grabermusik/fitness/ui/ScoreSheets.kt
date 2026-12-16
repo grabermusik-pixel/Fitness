@@ -98,7 +98,7 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                         t.hyp?.let { h -> Spacer(Modifier.height(18.dp)); Hypnogram(h, t.bedH ?: 23.0) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val total = (sl ?: 0.0) + (t.napMin ?: 0.0) + d.manualNaps[today()].orEmpty().sumOf { NapEntry.minutes(it) } + (if (d.napOk[today()] == true) t.napGuessMin ?: 0.0 else 0.0)
+                        val total = (sl ?: 0.0) + Daily.napTotal(d, t.date)
                         StatTile("Gesamtschlaf", hm(total) + " Std.", if (total > (sl ?: 0.0) + 1) "inkl. Tagschlaf" else null, modifier = Modifier.weight(1f))
                         StatTile("Zeit im Bett", hm(e.inBed(t)) + " Std.", modifier = Modifier.weight(1f))
                     }
@@ -122,7 +122,7 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                     }
                     Headline(energyHeadline(en), 30, TextAlign.Center, Modifier.fillMaxWidth())
                     val start = r.energyParts.firstOrNull { it.name == "Start am Morgen" }?.score?.toDouble()
-                    val bank = start?.let { Insights.energyBank(t, it, true) }
+                    val bank = start?.let { val ni = Daily.napInfo(d, t.date); Insights.energyBank(t, it, true, ni.first, ni.second) }
                     if (bank != null) CardBox(pad = 18.dp) {
                         T("VERLAUF HEUTE", 12, FontWeight.SemiBold, p.muted); Spacer(Modifier.height(10.dp))
                         EnergyArea(bank.curve, col)
