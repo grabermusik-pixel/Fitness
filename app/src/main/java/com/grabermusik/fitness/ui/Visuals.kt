@@ -156,7 +156,9 @@ private fun Modifier.graphicsLayerRotate(deg: Float) = this.then(Modifier.graphi
     val a = animTo(1f, 1200, "trend")
     Column(modifier) {
         Row {
-            Canvas(Modifier.weight(1f).height(height)) {
+            val nn = (values.size - 1).coerceAtLeast(1)
+            ScrubBox(values.mapIndexed { i, v -> if (v == null) null else i.toFloat() / nn }, { i -> dayOfSeries(i, values.size) + " · " + fmt(values[i] ?: 0.0) }, Modifier.weight(1f).height(height)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val n = (values.size - 1).coerceAtLeast(1)
                 fun x(i: Int) = size.width * i / n
                 fun y(v: Double) = (size.height * (1 - (v - y0) / (y1 - y0))).toFloat()
@@ -181,6 +183,7 @@ private fun Modifier.graphicsLayerRotate(deg: Float) = this.then(Modifier.graphi
                 drawCircle(color, 6.dp.toPx() * a, Offset(x(li), y(lv)))
                 drawCircle(p.card, 3.dp.toPx() * a, Offset(x(li), y(lv)))
             }
+            }
             Column(Modifier.height(height).padding(start = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Lbl(fmt(y1)); Lbl("Ø " + fmt(mean), p.text); Lbl(fmt(y0))
             }
@@ -202,7 +205,9 @@ val StageColors = mapOf('W' to Color(0xFFEDE4D3), 'R' to Color(0xFF8DC2FF), 'L' 
     Column(modifier) {
         Row {
             Column(Modifier.height(132.dp).padding(end = 8.dp), verticalArrangement = Arrangement.SpaceAround) { lanes.forEach { Lbl(it.second) } }
-            Canvas(Modifier.weight(1f).height(132.dp)) {
+            val stageName = mapOf('W' to "Wach", 'R' to "REM", 'L' to "Leichtschlaf", 'D' to "Tiefschlaf")
+            ScrubBox(hyp.indices.map { (it + 0.5f) / hyp.length.coerceAtLeast(1) }, { i -> clockOf(startH + i * 5 / 60.0) + "–" + clockOf(startH + (i + 1) * 5 / 60.0) + " · " + (stageName[hyp[i]] ?: "") }, Modifier.weight(1f).height(132.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val n = hyp.length.coerceAtLeast(1); val laneH = size.height / 4f; val w = size.width / n
                 lanes.forEachIndexed { li, _ -> drawLine(p.line, Offset(0f, laneH * li + laneH / 2), Offset(size.width, laneH * li + laneH / 2), 1.dp.toPx()) }
                 var i = 0
@@ -215,6 +220,7 @@ val StageColors = mapOf('W' to Color(0xFFEDE4D3), 'R' to Color(0xFF8DC2FF), 'L' 
                     }
                     i = j
                 }
+            }
             }
         }
         val endH = startH + hyp.length * 5 / 60.0
@@ -264,7 +270,9 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
         Lbl("Durchschnitt ${avg.toInt()} S/min")
         Spacer(Modifier.height(10.dp))
         Row {
-            Canvas(Modifier.weight(1f).height(120.dp)) {
+            val bn = (bins.size - 1).coerceAtLeast(1)
+            ScrubBox(bins.mapIndexed { i, v -> if (v > 0) i.toFloat() / bn else null }, { i -> clockOf(startH + i * 5 / 60.0) + " · ${bins[i]} S/min" }, Modifier.weight(1f).height(120.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val n = (bins.size - 1).coerceAtLeast(1)
                 fun x(i: Int) = size.width * i / n
                 fun y(v: Double) = (size.height * (1 - (v - y0) / (y1 - y0))).toFloat()
@@ -275,6 +283,7 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
                 val low = pts.minBy { it.value }
                 drawCircle(color, 6.dp.toPx() * a, Offset(x(low.index), y(low.value.toDouble())))
                 drawCircle(p.card, 3.dp.toPx() * a, Offset(x(low.index), y(low.value.toDouble())))
+            }
             }
             Column(Modifier.height(120.dp).padding(start = 6.dp), verticalArrangement = Arrangement.SpaceBetween) { Lbl("${y1.toInt()}"); Lbl("${y0.toInt()}") }
         }
@@ -291,7 +300,8 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
     val first = pts.first().first; val last = pts.last().first
     val a = animTo(1f, 1200, "ea")
     Column(modifier) {
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        ScrubBox(curve.mapIndexed { h, v -> if (v == null) null else (h - 5) / 19f }, { h -> "$h:00 Uhr · ${(curve[h] ?: 0.0).toInt()} %" }, Modifier.fillMaxWidth().height(140.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
             fun x(h: Int) = size.width * (h - 5) / 19f
             fun y(v: Double) = (size.height * (1 - v / 100.0)).toFloat()
             listOf(25.0, 50.0, 75.0).forEach { g -> drawLine(p.line, Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx()) }
@@ -307,6 +317,7 @@ fun clockOf(h: Double): String { val x = ((h % 24) + 24) % 24; return "%d:%02d".
             }
             drawCircle(color, 6.dp.toPx() * a, Offset(x(last), y(pts.last().second)))
             drawCircle(p.card, 3.dp.toPx() * a, Offset(x(last), y(pts.last().second)))
+        }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { listOf("6", "10", "14", "18", "22 Uhr").forEach { T(it, 11, color = p.muted, modifier = Modifier.weight(1f), maxLines = 1) } }
     }

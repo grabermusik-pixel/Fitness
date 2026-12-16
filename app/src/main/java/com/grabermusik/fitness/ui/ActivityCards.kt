@@ -48,12 +48,14 @@ private fun wd(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Loca
         if (hs.size == 24 && hs.count { it > 0 } >= 2) {
             Spacer(Modifier.height(8.dp))
             val mn = hs.filter { it > 0 }.min() - 5; val mx = hs.max() + 5
-            Canvas(Modifier.fillMaxWidth().height(70.dp)) {
+            ScrubBox(hs.mapIndexed { i, v -> if (v > 0) (i + 0.5f) / 24f else null }, { i -> "$i–${i + 1} Uhr · Ø ${hs[i].roundToInt()} S/min" }, Modifier.fillMaxWidth().height(70.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val w = size.width / 24f
                 hs.forEachIndexed { i, v -> if (v > 0) {
                     val y = (size.height * (1 - (v - mn) / (mx - mn))).toFloat()
                     drawRoundRect(Low.copy(alpha = 0.85f), Offset(i * w + w * 0.2f, y), Size(w * 0.6f, size.height - y), CornerRadius(3.dp.toPx()))
                 } }
+            }
             }
             Row(Modifier.fillMaxWidth()) { listOf("0", "6", "12", "18", "24").forEachIndexed { i, l -> T(l, 11, color = p.muted, modifier = Modifier.weight(1f), align = if (i == 4) TextAlign.End else TextAlign.Start) } }
         }

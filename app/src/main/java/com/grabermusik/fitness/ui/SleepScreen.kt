@@ -20,13 +20,15 @@ private fun CurveChart(c: SleepLearn.Curve, label: (Double) -> String) {
     val pts = c.xs.zip(c.ys).filter { it.second != null }
     if (pts.size < 3) return
     val lo = pts.minOf { it.second!! }; val hi = pts.maxOf { it.second!! }.coerceAtLeast(lo + 1)
-    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
+    ScrubBox(c.xs.zip(c.ys).map { (x, y) -> if (y == null) null else ((x - c.xs.first()) / (c.xs.last() - c.xs.first()).let { if (it == 0.0) 1.0 else it }).toFloat() }, { i -> label(c.xs[i]) + " · " + (c.ys[i]?.let { shortNum(it) } ?: "–") }, Modifier.fillMaxWidth().height(100.dp)) {
+    Canvas(Modifier.fillMaxSize()) {
         val x0 = c.xs.first(); val x1 = c.xs.last()
         fun X(x: Double) = ((x - x0) / (x1 - x0) * size.width).toFloat()
         fun Y(y: Double) = (size.height - (y - lo) / (hi - lo) * size.height * 0.85 - size.height * 0.05).toFloat()
         val path = Path(); pts.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(X(x), Y(y!!)) else path.lineTo(X(x), Y(y!!)) }
         drawPath(path, p.blue, style = Stroke(3.dp.toPx()))
         c.best?.let { b -> drawLine(p.accent, Offset(X(b), 0f), Offset(X(b), size.height), 2.dp.toPx()); drawCircle(p.accent, 6.dp.toPx(), Offset(X(b), Y(c.bestY!!))) }
+    }
     }
     Row { listOf(c.xs.first(), (c.xs.first() + c.xs.last()) / 2, c.xs.last()).forEachIndexed { i, x -> Lbl(label(x), modifier = Modifier.weight(1f)) } }
 }

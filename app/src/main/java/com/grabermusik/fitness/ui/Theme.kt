@@ -200,11 +200,13 @@ fun Modifier.rise(i: Int): Modifier = composed {
 }
 
 /** Balken mit Vorperiode dahinter. */
-@Composable fun Bars(values: List<Double?>, labels: List<String>, color: Color, prev: List<Double?> = emptyList(), height: Dp = 120.dp, highlight: Int = -1) {
+@Composable fun Bars(values: List<Double?>, labels: List<String>, color: Color, prev: List<Double?> = emptyList(), height: Dp = 120.dp, highlight: Int = -1, fmt: (Double) -> String = { shortNum(it) }) {
     val p = LocalPal.current
     val mx = (values + prev).filterNotNull().maxOrNull()?.takeIf { it > 0 } ?: 1.0
     Column {
-        Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+        ScrubBox(values.indices.map { if (values[it] == null && prev.getOrNull(it) == null) null else (it + 0.5f) / values.size }, { i ->
+            (labels.getOrNull(i)?.takeIf { labels.size == values.size } ?: dayOfSeries(i, values.size)) + " · " + (values[i]?.let(fmt) ?: "–") + (prev.getOrNull(i)?.let { " (davor ${fmt(it)})" } ?: "") }, Modifier.fillMaxWidth().height(height)) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             values.forEachIndexed { i, v ->
                 val target = ((v ?: 0.0) / mx).toFloat()
                 val pv = ((prev.getOrNull(i) ?: 0.0) / mx).toFloat()
@@ -214,6 +216,7 @@ fun Modifier.rise(i: Int): Modifier = composed {
                     Box(Modifier.weight(1f).fillMaxHeight(max(0.02f, a)).clip(RoundedCornerShape(4.dp)).background(if (i == highlight || highlight < 0) color else color.copy(alpha = 0.55f)))
                 }
             }
+        }
         }
         if (labels.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             labels.forEach { T(it, 10, color = p.muted, modifier = Modifier.weight(1f), align = TextAlign.Center, maxLines = 1) }

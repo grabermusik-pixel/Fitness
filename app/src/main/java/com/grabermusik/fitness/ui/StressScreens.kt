@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +52,9 @@ val RestBlue = Color(0xFF6FB3E8)
     val mx = xs.maxOfOrNull { maxOf((it.stressMin ?: 0.0) + (it.stressAfterMin ?: 0.0), it.recoveryMin ?: 0.0) }?.coerceAtLeast(60.0) ?: 60.0
     val a by animateFloatAsStateCompat()
     Column {
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        ScrubBox(days.indices.map { (it + 0.5f) / 7f }, { i -> val x = xs[i]; (if (days[i] == LocalDate.now()) "Heute" else days[i].dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2) + " %d.%d.".format(days[i].dayOfMonth, days[i].monthValue)) +
+            " · Stress ${(x.stressMin ?: 0.0).roundToInt()} · Ruhe ${(x.recoveryMin ?: 0.0).roundToInt()}" + ((x.stressAfterMin ?: 0.0).takeIf { it >= 1 }?.let { " · nach Aktivität ${it.roundToInt()}" } ?: "") + " Min." }, Modifier.fillMaxWidth().height(150.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
             val slot = size.width / 7f; val bw = slot * 0.16f
             listOf(0.33f, 0.66f, 1f).forEach { f -> drawLine(p.line, Offset(0f, size.height * (1 - f)), Offset(size.width, size.height * (1 - f)), 1.dp.toPx()) }
             xs.forEachIndexed { i, x ->
@@ -62,6 +68,7 @@ val RestBlue = Color(0xFF6FB3E8)
                 if (s > 1) drawRoundRect(StressPink, Offset(cx - bw * 1.1f, size.height - af - s), Size(bw, s), CornerRadius(bw / 2))
                 if (r > 1) drawRoundRect(RestBlue, Offset(cx + bw * 0.1f, size.height - r), Size(bw, r), CornerRadius(bw / 2))
             }
+        }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { days.forEach { T(if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), 11, color = p.muted, modifier = Modifier.weight(1f), align = TextAlign.Center) } }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -120,7 +127,8 @@ private val Cream = Color(0xFFF3EEEA)
     val q0 = startH * 4; val n = 96 - q0
     val pts = curve.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(260.dp)) {
+        ScrubBox(curve.indices.map { i -> if (i >= q0 && curve[i] >= 0) 0.80f * (i - q0) / n else null },
+            { i -> "%d:%02d–%d:%02d Uhr · %s".format(i / 4, (i % 4) * 15, (i + 1) / 4 % 24, ((i + 1) % 4) * 15, StressLogic.LEVELS[curve[i].coerceIn(0, 3)]) }, Modifier.fillMaxWidth().height(260.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val lane = size.height / 4; val w = size.width * 0.80f
                 (0..4).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, lane * i), Offset(size.width, lane * i), 1.dp.toPx()) }
@@ -155,7 +163,7 @@ private val Cream = Color(0xFFF3EEEA)
 }
 
 /** Langzeitverlauf mit Stufen rechts, Monatsachse und Hinweis am letzten Punkt (wie bei Oura) */
-@Composable private fun LongChart(values: List<Int?>, dates: List<LocalDate>, cuts: List<Int>, levels: List<String>, line: Color, fill: Boolean, tip: String, back: List<Int?>? = null, backCuts: List<Int>? = null) {
+@Composable private fun LongChart(values: List<Int?>, dates: List<LocalDate>, cuts: List<Int>, levels: List<String>, line: Color, fill: Boolean, tip: String, back: List<Int?>? = null, backCuts: List<Int>? = null, pointLabel: (Int) -> String = { "" }) {
     val p = LocalPal.current
     val a by animateFloatAsStateCompat()
     val pts = values.withIndex().filter { it.value != null }.map { it.index to it.value!! }
@@ -165,8 +173,17 @@ private val Cream = Color(0xFFF3EEEA)
     fun frac(v: Int, c: List<Int>): Float { val edges = listOf(0) + c + listOf(100); val i = (edges.size - 2 downTo 0).first { v >= edges[it] }.coerceAtMost(edges.size - 2)
         return (i + (v - edges[i]).toFloat() / (edges[i + 1] - edges[i]).coerceAtLeast(1)) / (edges.size - 1) }
     val lastIdx = pts.last().first; val n = (values.size - 1).coerceAtLeast(1)
+    // Antippen oder Wischen wählt einen Punkt; ohne Auswahl steht der Hinweis am letzten Punkt
+    var sel by remember(values.size) { mutableStateOf<Int?>(null) }
+    var bw by remember { mutableStateOf(1) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun nearest(px: Float): Int? { val f = px / bw.coerceAtLeast(1); return pts.minByOrNull { kotlin.math.abs(0.74f * it.first / n - f) }?.first }
+    fun select(i: Int?) { if (i != null && i != sel) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); sel = i }
+    val shown = sel ?: lastIdx
     Column {
-        Box(Modifier.fillMaxWidth().height(300.dp)) {
+        Box(Modifier.fillMaxWidth().height(300.dp).onSizeChanged { bw = it.width }
+            .pointerInput(pts) { detectTapGestures(onTap = { o -> val i = nearest(o.x); sel = if (i == sel) null else i.also { select(it) } }) }
+            .pointerInput(pts) { detectHorizontalDragGestures(onDragStart = { o -> select(nearest(o.x)) }) { ch, _ -> ch.consume(); select(nearest(ch.position.x)) } }) {
             Canvas(Modifier.fillMaxSize().padding(top = 60.dp)) {
                 val w = size.width * 0.74f; val h = size.height
                 (1 until lanes).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, h * i / lanes), Offset(size.width, h * i / lanes), 1.dp.toPx()) }
@@ -182,7 +199,8 @@ private val Cream = Color(0xFFF3EEEA)
                 val pa = path(pts, cuts)
                 if (fill) { val fp = path(pts, cuts); fp.lineTo(x(pts.last().first), h); fp.lineTo(x(pts.first().first), h); fp.close(); drawPath(fp, Color.Black.copy(alpha = 0.25f)) }
                 drawPath(pa, line, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                drawLine(Cream, Offset(x(lastIdx), -20.dp.toPx()), Offset(x(lastIdx), h), 1.5.dp.toPx())
+                drawLine(Cream, Offset(x(shown), -20.dp.toPx()), Offset(x(shown), h), 1.5.dp.toPx())
+                values.getOrNull(shown)?.let { v -> drawCircle(Cream, 5.dp.toPx(), Offset(x(shown), h * (1 - frac(v, cuts) * a))) }
             }
             // Stufen rechts
             Column(Modifier.align(Alignment.BottomEnd).height(240.dp), horizontalAlignment = Alignment.End) {
@@ -191,9 +209,9 @@ private val Cream = Color(0xFFF3EEEA)
             }
             // Hinweis am letzten Punkt
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val xLast = maxWidth * 0.74f * (lastIdx.toFloat() / n)
+                val xLast = maxWidth * 0.74f * (shown.toFloat() / n)
                 Box(Modifier.offset(x = (xLast - 100.dp).coerceIn(0.dp, maxWidth - 200.dp)).width(200.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Cream).padding(horizontal = 16.dp, vertical = 9.dp)) { T(tip, 15, color = Color(0xFF1A1A1A), maxLines = 1) }
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Cream).padding(horizontal = 16.dp, vertical = 9.dp)) { T(sel?.let(pointLabel) ?: tip, 15, color = Color(0xFF1A1A1A), maxLines = 1) }
                 }
             }
         }
@@ -293,9 +311,11 @@ fun StressCopingScreen(d: AppData, nav: Nav) {
             Segment(listOf("Kumulativer Stress", "Resilienz"), tab) { tab = it }
             Spacer(Modifier.height(16.dp))
             if (tab == 0) LongChart(cum, cumDates, listOf(40, 65), StressLogic.CUM, RestBlue, true,
-                (c?.let { StressLogic.CUM[StressLogic.cumulativeLevel(it)] } ?: "–") + ", Aktuelle Woche")
+                (c?.let { StressLogic.CUM[StressLogic.cumulativeLevel(it)] } ?: "–") + ", Aktuelle Woche",
+                pointLabel = { i -> (cum[i]?.let { StressLogic.CUM[StressLogic.cumulativeLevel(it)] } ?: "–") + ", Woche bis " + cumDates[i].let { "%d.%d.".format(it.dayOfMonth, it.monthValue) } })
             else LongChart(res, resDates, listOf(45, 58, 70, 82), StressLogic.RES, Cream, false,
-                (r?.let { StressLogic.RES[it.level] } ?: "–") + ", Heute", back = cumDaily, backCuts = listOf(40, 65))
+                (r?.let { StressLogic.RES[it.level] } ?: "–") + ", Heute", back = cumDaily, backCuts = listOf(40, 65),
+                pointLabel = { i -> (res[i]?.let { v -> StressLogic.RES[when { v >= 82 -> 4; v >= 70 -> 3; v >= 58 -> 2; v >= 45 -> 1; else -> 0 }] } ?: "–") + ", " + resDates[i].let { "%d.%d.".format(it.dayOfMonth, it.monthValue) } })
             Spacer(Modifier.height(28.dp))
             T("Wichtige Messparameter", 22); Spacer(Modifier.height(12.dp))
             c?.let { score -> val l = StressLogic.cumulativeLevel(score)
