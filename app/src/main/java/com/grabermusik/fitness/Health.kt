@@ -25,7 +25,7 @@ class HealthRepo(private val ctx: Context) {
 
     companion object {
         val TYPES: List<KClass<out Record>> = listOf(
-            StepsRecord::class, DistanceRecord::class, ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class,
+            OxygenSaturationRecord::class, StepsRecord::class, DistanceRecord::class, ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class,
             FloorsClimbedRecord::class, ExerciseSessionRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class,
             HeartRateVariabilityRmssdRecord::class, SleepSessionRecord::class, WeightRecord::class, BodyFatRecord::class,
             RespiratoryRateRecord::class, SkinTemperatureRecord::class, Vo2MaxRecord::class, BloodPressureRecord::class,
@@ -41,10 +41,17 @@ class HealthRepo(private val ctx: Context) {
         client.permissionController.getGrantedPermissions()
     } catch (e: Exception) { emptySet() }
 
+    /** Zuletzt gesehene Quellen je Messwert – damit „automatisch“ für Tageswerte die Uhr nimmt */
+    private var known: Map<String, List<String>> = emptyMap()
     private fun origin(s: Settings, metric: String): Set<DataOrigin> {
         val p = s.sources[metric]
-        return if (p == null || p == "auto" || p == OURA_API || p == MANUAL) emptySet() else setOf(DataOrigin(p))
+        if (p != null && p != "auto" && p != OURA_API && p != MANUAL) return setOf(DataOrigin(p))
+        // Was du tagsüber tust, misst die Uhr: Schritte, Strecke, Kalorien, Etagen
+        if (metric in setOf("Schritte", "Distanz", "Kalorien", "Etagen")) watchOf(known[metric].orEmpty())?.let { return setOf(DataOrigin(it)) }
+        return emptySet()
     }
+    private fun watchOf(pk: List<String>): String? = pk.filterNot { it.contains("ouraring", true) || it == ctx.packageName }
+        .sortedByDescending { if (it.contains("fitbit", true) || it.contains("google", true)) 1 else 0 }.firstOrNull()
 
     /** Rohdaten zur Kontrolle: alle Schlaf-Einträge der letzten 3 Tage aus Health Connect, aus jeder Quelle, ungefiltert. */
     suspend fun rawSleep(): List<String> = try {
@@ -113,6 +120,7 @@ class HealthRepo(private val ctx: Context) {
     suspend fun quick(store: Store): Long? {
         if (!available) return null
         val zone = ZoneId.systemDefault(); val s = store.value.settings
+        known = store.value.origins
         val start = LocalDate.now().atStartOfDay(zone).toInstant(); val now = Instant.now()
         val r = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL, DistanceRecord.DISTANCE_TOTAL, ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
             TimeRangeFilter.between(start, now), origin(s, "Schritte"))) } catch (e: Exception) { return null }
@@ -144,6 +152,7 @@ class HealthRepo(private val ctx: Context) {
         var d = from
         while (!d.isAfter(to)) { upd(d.toString()) { it }; d = d.plusDays(1) }
 
+        known = store.value.origins
         suspend fun agg(metric: String, m: Set<androidx.health.connect.client.aggregate.AggregateMetric<*>>) =
             client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(m, TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()), Period.ofDays(1), origin(s, metric)))
 
@@ -174,6 +183,11 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "HRV") {
             val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
             pref("HRV", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
+        }
+        // Sauerstoffsättigung: nachts vom Ring
+        safe(errors, "SpO2") {
+            val recs = read(OxygenSaturationRecord::class, startI, endI, origin(s, "SpO2")); seen("SpO2", recs)
+            pref("SpO2", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } }
         }
         safe(errors, "Atmung") {
             val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
@@ -351,9 +365,10 @@ class HealthRepo(private val ctx: Context) {
                 val night = nights[k]
                 var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
+                var hMin = Double.MAX_VALUE; var hMax = 0.0; val hSum = DoubleArray(24); val hCnt = IntArray(24)
                 val hLoad = DoubleArray(24); val hStress = DoubleArray(24); val hRec = DoubleArray(24)
                 for (i in smp.indices) {
-                    val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble()
+                    val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble(); val hh = t.atZone(zone).hour
                     val dt = if (i + 1 < smp.size) minOf(5.0, Duration.between(t, smp[i + 1].time).seconds / 60.0) else 1.0
                     val pct = ((hr - rhr) / (hrMax - rhr)).coerceIn(0.0, 1.2)
                     if (pct > 0.3) { val x = dt * pct * 0.64 * kotlin.math.exp(1.92 * pct); trimp += x; hLoad[t.atZone(zone).hour] += x }
@@ -361,7 +376,7 @@ class HealthRepo(private val ctx: Context) {
                     val h = t.atZone(zone).hour
                     val asleep = night != null && !t.isBefore(night.first) && t.isBefore(night.second)
                     val inEx = sessions.any { !t.isBefore(it.first) && t.isBefore(it.second) }
-                    if (asleep) { nightSum += hr; nightN++ }
+                    if (asleep) { nightSum += hr; nightN++ } else { hSum[hh] += hr; hCnt[hh]++; if (hr < hMin) hMin = hr; if (hr > hMax) hMax = hr }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) { daySum += hr; dayN++ }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
                         if (hr >= rhr + maxOf(15.0, 0.22 * (hrMax - rhr)) && pct < 0.6) { stress += dt; hStress[h] += dt }
@@ -388,6 +403,7 @@ class HealthRepo(private val ctx: Context) {
                 }
                 val guesses = listOfNotNull(fromEvening, own)
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
+                upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
             }

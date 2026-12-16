@@ -62,6 +62,10 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
             CircleBtn(Icons.Filled.Add, true, "Training nachtragen") { nav.go("nachtragen:Training") }
         }
         StrainCard(d, nav, Modifier.rise(0))
+        CardioWeekCard(d)
+        DailyActivityCard(d, nav)
+        CaloriesCard(d)
+        CardioFitnessCard(d)
         RunCoachCard(d, nav)
         if (week.isNotEmpty()) CardBox(Modifier.rise(0)) {
             Lbl("Letzte 7 Tage")
@@ -95,6 +99,7 @@ fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
         d.workouts.take(6).forEachIndexed { i, w ->
             CardBox(Modifier.rise(4 + i), onClick = { nav.go("workout:${w.id}") }, pad = 14.dp) { T(workoutTitle(w), 15, FontWeight.SemiBold); Lbl(workoutSub(w)) }
         }
+        RecordsCard(d)
     }
 }
 

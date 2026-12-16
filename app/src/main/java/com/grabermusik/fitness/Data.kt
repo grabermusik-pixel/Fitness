@@ -59,6 +59,9 @@ data class Day(
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     val hourSteps: List<Int> = emptyList(),
+    val spo2: Double? = null,            // Sauerstoffsättigung der Nacht (Ring), %
+    val hrMin: Double? = null, val hrMax: Double? = null,   // Puls tagsüber (Uhr)
+    val hourHr: List<Double> = emptyList(),                 // Puls je Stunde (Uhr)
     val hyp: String? = null,             // Schlafphasen der Nacht in 5-Minuten-Schritten ab Bettzeit: W wach, R REM, L leicht, D tief
     val nightHr: List<Int> = emptyList(), // Puls der Nacht vom Ring, 5-Minuten-Mittel ab Bettzeit
     val napGuess: String? = null,        // aus dem Puls erkannter Tagschlaf, z. B. "15:45–18:40"

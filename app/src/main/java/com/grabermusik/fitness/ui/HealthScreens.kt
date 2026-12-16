@@ -410,7 +410,8 @@ private val HEALTH_SECTIONS = listOf(
         HealthCard("tagschlaf", "Nachfrage Tagschlaf") { vm, d, _ -> NapAskCard(vm, d) },
         HealthCard("energie", "Energie-Konto") { _, d, _ -> EnergyBankCard(d) },
         HealthCard("tagesplan", "Tagesplan des Coachs") { _, d, n -> DayPlanCard(d, n) },
-        HealthCard("vital", "Vitalwerte") { _, d, _ -> VitalStrip(d) },
+        HealthCard("vital", "Vitalwerte vom Ring") { _, d, _ -> VitalsCard(d) },
+        HealthCard("puls", "Herzfrequenz heute") { _, d, _ -> HeartTodayCard(d) },
         HealthCard("ziele", "Tagesziele") { _, d, n -> GoalsCard(d, n) },
         HealthCard("tagebuch", "Tagebuch-Frage") { v, d, n -> JournalCard(v, d, n) })),
     // Alles Weitere als kompakte Kacheln: ein Wert, ein Satz, Antippen öffnet die Details
@@ -419,7 +420,9 @@ private val HEALTH_SECTIONS = listOf(
         HealthCard("belastung", "Belastung") { _, _, _ -> }, HealthCard("gewicht", "Gewicht") { _, _, _ -> }, HealthCard("herz", "Herz") { _, _, _ -> },
         HealthCard("bioalter", "Biologisches Alter") { _, _, _ -> }, HealthCard("labor", "Blutdruck und Laborwerte") { _, _, _ -> }, HealthCard("serie", "Serie") { _, _, _ -> })),
     HealthSection("Verlauf", listOf(
-        HealthCard("woche", "Tagesform der Woche") { _, d, n -> WeekFormCard(d, n) })),
+        HealthCard("woche", "Tagesform der Woche") { _, d, n -> WeekFormCard(d, n) },
+        HealthCard("schlafzeiten", "Hauptschlafenszeiten") { _, d, _ -> SleepTimesCard(d) },
+        HealthCard("quellen", "Woher deine Werte kommen") { _, d, n -> SourcesCard(n, d) })),
 )
 fun healthSections(s: Settings): List<HealthSection> = HEALTH_SECTIONS.sortedBy { sec -> s.sectionOrder.indexOf(sec.name).let { if (it < 0) 100 + HEALTH_SECTIONS.indexOf(sec) else it } }
 
