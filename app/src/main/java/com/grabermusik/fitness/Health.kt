@@ -59,7 +59,9 @@ class HealthRepo(private val ctx: Context) {
         .sortedByDescending { if (it.contains("fitbit", true) || it.contains("google", true)) 1 else 0 }.firstOrNull()
 
     /** Rohdaten zur Kontrolle: alle Schlaf-Einträge der letzten 3 Tage aus Health Connect, aus jeder Quelle, ungefiltert. */
-    suspend fun rawSleep(): List<String> = try {
+    suspend fun rawSleep(): List<String> = rawSleepSessions() + rawDayPulse()
+
+    private suspend fun rawSleepSessions(): List<String> = try {
         val zone = ZoneId.systemDefault()
         val recs = read(SleepSessionRecord::class, Instant.now().minus(Duration.ofDays(3)), Instant.now(), emptySet())
         val f = java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm")
@@ -71,6 +73,22 @@ class HealthRepo(private val ctx: Context) {
                 (first?.let { " · erste Phase Typ ${it.stage}, ${Duration.between(it.startTime, it.endTime).toMinutes()} min, Beginn +${Duration.between(r.startTime, it.startTime).toMinutes()} min" } ?: "")
         }
     } catch (e: Exception) { listOf("Fehler: ${e.message}") }
+
+    /** Puls und Schritte heute je Stunde und Quelle – zeigt, warum ein Tagschlaf (nicht) erkannt wurde */
+    private suspend fun rawDayPulse(): List<String> = try {
+        val zone = ZoneId.systemDefault(); val day = LocalDate.now()
+        val ds = day.atStartOfDay(zone).toInstant(); val de = Instant.now()
+        val hr = read(HeartRateRecord::class, ds, de, emptySet())
+        val st = read(StepsRecord::class, ds, de, emptySet())
+        val rhr = Store.get(ctx).value.day(day.toString()).restingHr
+        listOf("— Puls heute je Stunde (Ruhepuls ${rhr?.roundToInt() ?: "?"}, Grenze mind. ${rhr?.let { (it + 12).roundToInt() } ?: "?"}) —") +
+        (9..20).filter { it <= java.time.LocalTime.now().hour }.map { h ->
+            val a = day.atTime(h, 0).atZone(zone).toInstant(); val b = a.plusSeconds(3600)
+            val bySrc = hr.flatMap { r -> r.samples.filter { !it.time.isBefore(a) && it.time.isBefore(b) }.map { r.metadata.dataOrigin.packageName.substringAfterLast('.') to it.beatsPerMinute } }.groupBy { it.first }
+            val steps = st.filter { !it.startTime.isBefore(a) && it.startTime.isBefore(b) }.sumOf { it.count }
+            "%02d Uhr · %s · Schritte %d".format(h, if (bySrc.isEmpty()) "kein Puls" else bySrc.entries.joinToString(" | ") { (k, v) -> "$k ${v.size}× min ${v.minOf { it.second }} Ø ${v.map { it.second }.average().roundToInt()}" }, steps)
+        }
+    } catch (e: Exception) { listOf("Puls: Fehler ${e.message}") }
 
     private suspend fun <T : Record> read(type: KClass<T>, start: Instant, end: Instant, orig: Set<DataOrigin>): List<T> {
         val out = mutableListOf<T>()
@@ -424,13 +442,16 @@ class HealthRepo(private val ctx: Context) {
                     val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
                     if (r.count / mins >= 15) { var t = r.startTime; while (t.isBefore(r.endTime)) { calmStep.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
                 }
+                // Grenze: 12 über dem Ruhepuls oder 8 über dem Durchschnittspuls der letzten Nacht – was höher ist
+                val nightAvg = nightSum.takeIf { nightN >= 30 }?.let { it / nightN }
+                val napLimit = maxOf(rhr + 12, (nightAvg ?: rhr + 5) + 8)
                 val segs = mutableListOf<Pair<Instant, Instant>>()
                 var a: Instant? = null; var last: Instant? = null
                 fun close() { val x = a; val y = last; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 25) segs += x to y; a = null; last = null }
                 for (q in smp) {
                     val t = q.time; val h = t.atZone(zone).hour
                     val inNight = night != null && !t.isBefore(night.first.minus(Duration.ofMinutes(20))) && t.isBefore(night.second.plus(Duration.ofMinutes(45)))
-                    val calm = h in 10..20 && !inNight && q.beatsPerMinute <= rhr + 12 && (t.epochSecond / 60) !in calmStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    val calm = h in 10..20 && !inNight && q.beatsPerMinute <= napLimit && (t.epochSecond / 60) !in calmStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
                     val l = last
                     if (calm) { if (l != null && Duration.between(l, t).toMinutes() > 20) close(); if (a == null) a = t; last = t }
                     else if (l != null && Duration.between(l, t).toMinutes() > 10) close()
