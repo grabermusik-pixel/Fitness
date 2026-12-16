@@ -55,8 +55,11 @@ class HealthRepo(private val ctx: Context) {
         if (metric in setOf("Schritte", "Distanz", "Kalorien", "Etagen")) watchOf(known[metric].orEmpty())?.let { return setOf(DataOrigin(it)) }
         return emptySet()
     }
-    private fun watchOf(pk: List<String>): String? = pk.filterNot { it.contains("ouraring", true) || it == ctx.packageName }
-        .sortedByDescending { if (it.contains("fitbit", true) || it.contains("google", true)) 1 else 0 }.firstOrNull()
+    // Die Uhr ist die Fitbit-/Google-Health-App. Der eingebaute Schrittzähler des Handys (Health Connect selbst) zählt nicht –
+    // er misst nur, wenn das Handy bewegt wird, und erzeugt sonst Schritte wie nachts um 4 Uhr oder viel zu wenige.
+    private fun watchOf(pk: List<String>): String? = pk.filterNot { it.contains("ouraring", true) || it == ctx.packageName || it == "android" ||
+            it.contains("healthconnect", true) || it.contains("healthdata", true) }
+        .sortedByDescending { when { it.contains("fitbit", true) -> 2; it.contains("google", true) -> 1; else -> 0 } }.firstOrNull()
 
     /** Rohdaten zur Kontrolle: alle Schlaf-Einträge der letzten 3 Tage aus Health Connect, aus jeder Quelle, ungefiltert. */
     suspend fun rawSleep(): List<String> = rawSleepSessions() + rawStored() + rawDayPulse()

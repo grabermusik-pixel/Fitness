@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.GlanceTheme
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -26,20 +27,21 @@ import kotlin.math.roundToInt
 class FitnessWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = Store.get(context).value
-        provideContent { Content(d) }
+        // Farben folgen dem Farbschema des Handys (Material You / One-UI-Farbpalette)
+        provideContent { GlanceTheme { Content(d) } }
     }
 
     @Composable
     private fun Content(d: AppData) {
         val t = d.day(today())
-        val acc = Color(accentFor(d))
-        val muted = ColorProvider(Color(0xFF9AA39E))
-        val white = ColorProvider(Color.White)
-        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xFF151A17)).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+        val acc = GlanceTheme.colors.primary
+        val muted = GlanceTheme.colors.onSurfaceVariant
+        val white = GlanceTheme.colors.onSurface
+        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(GlanceTheme.colors.widgetBackground).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = ColorProvider(acc)))
+                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = acc))
                     Text("Tagesform", style = TextStyle(fontSize = 12.sp, color = muted))
                 }
                 Spacer(GlanceModifier.width(18.dp))
