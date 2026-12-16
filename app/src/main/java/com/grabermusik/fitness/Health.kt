@@ -36,6 +36,10 @@ class HealthRepo(private val ctx: Context) {
             "android.permission.health.READ_HEALTH_DATA_HISTORY" + "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
         fun sportOf(t: Int): String = hcSport(t)
+        /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
+        const val TP_VERSION = 2
+        fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
+        fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
 
     suspend fun granted(): Set<String> = if (!available) emptySet() else try {
@@ -346,13 +350,16 @@ class HealthRepo(private val ctx: Context) {
             val age = if (s.birthYear > 0) to.year - s.birthYear else 35
             val hrMax = 208 - 0.7 * age
             val sessions = read(ExerciseSessionRecord::class, startI, endI, emptySet()).map { it.startTime to it.endTime }
-            var day = maxOf(from, to.minusDays(27))
+            // Neue Rechenregeln oder erster Lauf: die ganze Spanne neu rechnen (bis 120 Tage für den Langzeitverlauf)
+            val tpPrefs = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE)
+            val force = tpPrefs.getInt("tp", 0) < TP_VERSION
+            var day = if (force) from else maxOf(from, to.minusDays(27))
             var carry: Pair<String, Double>? = null   // Tagschlaf, der nach 18 Uhr endete: zählt wie bei Oura zum Folgetag
             while (!day.isAfter(to)) {
                 val k = day.toString(); day = day.plusDays(1)
                 val fromEvening = carry; carry = null
                 val old = days[k] ?: store.value.days[k]
-                if (old?.trimp != null && LocalDate.parse(k).isBefore(to.minusDays(2))) continue
+                if (!force && old?.trimp != null && LocalDate.parse(k).isBefore(to.minusDays(2))) continue
                 val ds = LocalDate.parse(k).atStartOfDay(zone).toInstant(); val de = ds.plus(Duration.ofDays(1))
                 val allHr = read(HeartRateRecord::class, ds, de, origin(s, "Puls"))
                 val isRing = { r: HeartRateRecord -> r.metadata.dataOrigin.packageName.contains("ouraring", true) }
@@ -400,7 +407,7 @@ class HealthRepo(private val ctx: Context) {
                     }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
                         if (hr >= thr && pct < 0.6) { if (recentlyActive(t)) after += dt else { stress += dt; hStress[h] += dt } }
-                        else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
+                        else if (hr <= rhr + 4) { rec += dt; hRec[h] += dt }
                     }
                 }
                 // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): mindestens 45 Minuten Puls wie im Schlaf, ohne einen Schritt
@@ -424,7 +431,7 @@ class HealthRepo(private val ctx: Context) {
                 val guesses = listOfNotNull(fromEvening, own)
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 val curve = (0 until 96).map { q -> if (qCnt[q] == 0) -1 else { val v = qSum[q] / qCnt[q]
-                    when { v <= rhr + 6 -> 0; v <= rhr + (thr - rhr) * 0.6 -> 1; v < thr -> 2; else -> 3 } } }
+                    when { v <= rhr + 4 -> 0; v <= rhr + (thr - rhr) * 0.4 -> 1; v < thr -> 2; else -> 3 } } }
                 upd(k) { it.copy(stressCurve = curve, stressAfterMin = after) }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,

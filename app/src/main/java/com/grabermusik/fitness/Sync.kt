@@ -53,9 +53,13 @@ object Engine {
     suspend fun syncAll(ctx: Context): List<String> {
         val store = Store.get(ctx)
         val errs = mutableListOf<String>()
-        errs += HealthRepo(ctx).sync(store)
+        // Einmalig 120 Tage nachladen, damit kumulativer Stress und Resilienz Monate zeigen
+        val backfill = HealthRepo.needsBackfill(ctx)
+        val e1 = HealthRepo(ctx).sync(store, if (backfill) 120 else 30)
+        errs += e1
+        if (backfill && e1.none { it.startsWith("Tagespuls") }) HealthRepo.backfillDone(ctx)
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
-        store.update { (if (it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
+        store.update { (if (backfill || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }

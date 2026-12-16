@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,61 +33,6 @@ import kotlin.math.roundToInt
 
 val StressPink = Color(0xFFE5739B)
 val RestBlue = Color(0xFF6FB3E8)
-
-/** Segmentierte Skala mit Punkt, wie bei Oura (z. B. Gering … Hoch). */
-@Composable fun LevelScale(count: Int, active: Int, pos: Float, color: Color, left: String, right: String) {
-    val p = LocalPal.current
-    Column {
-        Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (0 until count).forEach { i -> Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i == active) color else p.line2.copy(alpha = 0.6f))) }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val x = maxWidth * pos.coerceIn(0.02f, 0.98f)
-                Box(Modifier.offset(x - 11.dp).size(22.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(9.dp).clip(CircleShape).background(color)) }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { Lbl(left, modifier = Modifier.weight(1f)); Lbl(right) }
-    }
-}
-
-/** Stress über den Tag: Stufenlinie über vier Bahnen. */
-@Composable fun StressDayChart(curve: List<Int>, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val first = curve.indexOfFirst { it >= 0 }
-    if (first < 0) { Lbl("Noch keine Werte von heute."); return }
-    val start = (first / 4) * 4
-    val a by animateFloatAsStateCompat()
-    Column(modifier) {
-        Row {
-            Canvas(Modifier.weight(1f).height(170.dp)) {
-                val lane = size.height / 4f
-                (0..4).forEach { i -> drawLine(p.line, Offset(0f, lane * i), Offset(size.width, lane * i), 1.dp.toPx()) }
-                val n = (96 - start).coerceAtLeast(1)
-                fun x(i: Int) = size.width * (i - start) / n
-                fun y(l: Int) = lane * (3 - l) + lane / 2
-                var prev: Pair<Int, Int>? = null
-                clipRect(right = size.width * a) {
-                    for (i in start until 96) {
-                        val l = curve.getOrNull(i) ?: -1
-                        if (l < 0) continue
-                        val pt = Offset(x(i), y(l))
-                        prev?.let { (pi, pl) ->
-                            val gap = i - pi > 2
-                            drawLine(p.text.copy(alpha = 0.9f), Offset(x(pi), y(pl)), pt, 2.dp.toPx(), StrokeCap.Round, if (gap) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null)
-                        }
-                        drawCircle(when (l) { 3 -> StressPink; 2 -> StressPink.copy(alpha = 0.7f); 1 -> RestBlue.copy(alpha = 0.8f); else -> RestBlue }, 4.dp.toPx(), pt)
-                        prev = i to l
-                    }
-                }
-            }
-            Column(Modifier.height(170.dp).padding(start = 8.dp), verticalArrangement = Arrangement.SpaceAround) { StressLogic.LEVELS.reversed().forEach { Lbl(it) } }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 70.dp)) {
-            Lbl("%d:00".format(start / 4), modifier = Modifier.weight(1f)); Lbl("12 Uhr", modifier = Modifier.weight(1f)); Lbl("18 Uhr", modifier = Modifier.weight(1f)); Lbl("0 Uhr")
-        }
-    }
-}
 
 @Composable private fun animateFloatAsStateCompat(): State<Float> {
     var shown by remember { mutableStateOf(false) }
@@ -126,133 +72,250 @@ val RestBlue = Color(0xFF6FB3E8)
     }
 }
 
-/** Verlauf mit Stufen rechts (kumulativer Stress oder Resilienz). */
-@Composable fun LevelTrend(values: List<Int?>, levels: List<String>, color: Color, xLabels: List<String>) {
+
+// ================= Bausteine im Stil der übrigen App
+private val Cream = Color(0xFFF3EEEA)
+
+@Composable private fun Head(title: String, top: Color, onBack: () -> Unit) {
     val p = LocalPal.current
-    val pts = values.withIndex().filter { it.value != null }.map { it.index to it.value!! }
-    if (pts.size < 2) { Lbl("Für den Verlauf braucht es ein paar Wochen Daten."); return }
-    val a by animateFloatAsStateCompat()
-    Column {
-        Row {
-            Canvas(Modifier.weight(1f).height(160.dp)) {
-                val n = (values.size - 1).coerceAtLeast(1); val band = size.height / levels.size
-                (1 until levels.size).forEach { i -> drawLine(p.line, Offset(0f, band * i), Offset(size.width, band * i), 1.dp.toPx()) }
-                fun x(i: Int) = size.width * i / n
-                fun y(v: Int) = size.height * (1 - v / 100f)
-                val path = Path()
-                pts.forEachIndexed { k, (i, v) -> if (k == 0) path.moveTo(x(i), y(v)) else { val (pi, pv) = pts[k - 1]; val cx = (x(pi) + x(i)) / 2; path.cubicTo(cx, y(pv), cx, y(v), x(i), y(v)) } }
-                clipRect(right = size.width * a) { drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-                val (li, lv) = pts.last()
-                drawLine(p.text.copy(alpha = 0.7f), Offset(x(li), 0f), Offset(x(li), size.height), 1.dp.toPx())
-                drawCircle(color, 7.dp.toPx() * a, Offset(x(li), y(lv))); drawCircle(p.card, 3.dp.toPx() * a, Offset(x(li), y(lv)))
-            }
-            Column(Modifier.height(160.dp).padding(start = 8.dp), verticalArrangement = Arrangement.SpaceAround) { levels.reversed().forEach { Lbl(it) } }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 90.dp)) { xLabels.forEachIndexed { i, l -> T(l, 11, color = p.muted, modifier = Modifier.weight(1f), align = if (i == xLabels.size - 1) TextAlign.End else TextAlign.Start) } }
+    Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, p.bg))).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        T("←", 26, color = p.text, modifier = Modifier.align(Alignment.CenterStart).clip(CircleShape).clickable(onClick = onBack).padding(8.dp))
+        T(title, 17, modifier = Modifier.align(Alignment.Center))
     }
 }
 
-// ================= Startseite: Stress kompakt
+@Composable private fun DayTabs(yesterday: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        listOf(true to "Gestern", false to "Heute").forEach { (y, l) ->
+            Column(Modifier.weight(1f).clickable { onChange(y) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                T(l, 17, color = if (yesterday == y) p.text else p.muted); Spacer(Modifier.height(10.dp))
+                Box(Modifier.width(100.dp).height(2.dp).background(if (yesterday == y) p.text else Color.Transparent))
+            }
+        }
+    }
+}
+
+@Composable private fun Segment(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(p.card).padding(4.dp)) {
+        options.forEachIndexed { i, o ->
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(if (i == sel) Cream else Color.Transparent).clickable { onSel(i) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                T(o, 16, color = if (i == sel) Color(0xFF1A1A1A) else p.text) }
+        }
+    }
+}
+
+@Composable private fun Tile(title: String, value: String, modifier: Modifier) {
+    val p = LocalPal.current
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(p.card).padding(horizontal = 18.dp, vertical = 18.dp)) {
+        T(title.uppercase(), 13, FontWeight.SemiBold, p.text.copy(alpha = 0.7f)); Spacer(Modifier.height(6.dp)); T(value, 22)
+    }
+}
+
+/** Stresskurve des Tages: Punkte je Viertelstunde, gestrichelt über Lücken, ab dem Aufstehen bis Mitternacht */
+@Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier) {
+    val p = LocalPal.current
+    val startH = (wakeH ?: curve.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / 4.0 } ?: 7.0).toInt().coerceIn(0, 20)
+    val q0 = startH * 4; val n = 96 - q0
+    val pts = curve.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(260.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val lane = size.height / 4; val w = size.width * 0.80f
+                (0..4).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, lane * i), Offset(size.width, lane * i), 1.dp.toPx()) }
+                fun x(i: Int) = w * (i - q0) / n
+                fun y(l: Int) = lane * (3 - l) + lane / 2
+                for (k in 1 until pts.size) {
+                    val (i0, l0) = pts[k - 1]; val (i1, l1) = pts[k]
+                    val gap = i1 - i0 > 2
+                    drawLine(Cream.copy(alpha = if (gap) 0.7f else 0.95f), Offset(x(i0), y(l0)), Offset(x(i1), y(l1)), 2.dp.toPx(), StrokeCap.Round,
+                        if (gap) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null)
+                }
+                pts.forEach { (i, l) -> drawCircle(Cream, 4.dp.toPx(), Offset(x(i), y(l))) }
+            }
+            Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
+                StressLogic.LEVELS.reversed().forEach { T(it, 15, color = p.text.copy(alpha = 0.8f)) }
+            }
+        }
+        // Stundenpunkte wie bei Oura
+        Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+            val w = size.width * 0.80f
+            (startH + 1..24).forEach { h -> drawCircle(p.text.copy(alpha = 0.6f), 2.dp.toPx(), Offset(w * (h * 4 - q0) / n, size.height / 2)) }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            T("%d:00".format(startH), 14, color = p.text.copy(alpha = 0.7f))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val w = maxWidth * 0.80f
+                listOf(12, 18).filter { it > startH }.forEach { h -> T("$h Uhr", 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w * ((h * 4 - q0).toFloat() / n) - 20.dp)) }
+                T("00 Uhr", 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w - 24.dp))
+            }
+        }
+    }
+}
+
+/** Langzeitverlauf mit Stufen rechts, Monatsachse und Hinweis am letzten Punkt (wie bei Oura) */
+@Composable private fun LongChart(values: List<Int?>, dates: List<LocalDate>, cuts: List<Int>, levels: List<String>, line: Color, fill: Boolean, tip: String, back: List<Int?>? = null, backCuts: List<Int>? = null) {
+    val p = LocalPal.current
+    val a by animateFloatAsStateCompat()
+    val pts = values.withIndex().filter { it.value != null }.map { it.index to it.value!! }
+    if (pts.size < 2) { T("Für den Verlauf braucht es ein paar Wochen Daten.", 14, color = p.muted); return }
+    val lanes = levels.size
+    // Wert → Höhe: jede Stufe bekommt eine gleich hohe Bahn
+    fun frac(v: Int, c: List<Int>): Float { val edges = listOf(0) + c + listOf(100); val i = (edges.size - 2 downTo 0).first { v >= edges[it] }.coerceAtMost(edges.size - 2)
+        return (i + (v - edges[i]).toFloat() / (edges[i + 1] - edges[i]).coerceAtLeast(1)) / (edges.size - 1) }
+    val lastIdx = pts.last().first; val n = (values.size - 1).coerceAtLeast(1)
+    Column {
+        Box(Modifier.fillMaxWidth().height(300.dp)) {
+            Canvas(Modifier.fillMaxSize().padding(top = 60.dp)) {
+                val w = size.width * 0.74f; val h = size.height
+                (1 until lanes).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, h * i / lanes), Offset(size.width, h * i / lanes), 1.dp.toPx()) }
+                drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, h), Offset(size.width, h), 1.dp.toPx())
+                fun x(i: Int) = w * i / n
+                fun path(ps: List<Pair<Int, Int>>, c: List<Int>): Path { val pa = Path()
+                    ps.forEachIndexed { k, (i, v) -> val xx = x(i); val yy = h * (1 - frac(v, c) * a)
+                        if (k == 0) pa.moveTo(xx, yy) else { val (pi, pv) = ps[k - 1]; val px = x(pi); val py = h * (1 - frac(pv, c) * a); val cx = (px + xx) / 2; pa.cubicTo(cx, py, cx, yy, xx, yy) } }
+                    return pa }
+                // Hintergrundfläche (z. B. kumulativer Stress hinter der Resilienz)
+                back?.let { bv -> val bp = bv.withIndex().filter { it.value != null }.map { it.index to it.value!! }
+                    if (bp.size >= 2) { val pa = path(bp, backCuts!!); pa.lineTo(x(bp.last().first), h); pa.lineTo(x(bp.first().first), h); pa.close(); drawPath(pa, Color.White.copy(alpha = 0.06f)) } }
+                val pa = path(pts, cuts)
+                if (fill) { val fp = path(pts, cuts); fp.lineTo(x(pts.last().first), h); fp.lineTo(x(pts.first().first), h); fp.close(); drawPath(fp, Color.Black.copy(alpha = 0.25f)) }
+                drawPath(pa, line, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(Cream, Offset(x(lastIdx), -20.dp.toPx()), Offset(x(lastIdx), h), 1.5.dp.toPx())
+            }
+            // Stufen rechts
+            Column(Modifier.align(Alignment.BottomEnd).height(240.dp), horizontalAlignment = Alignment.End) {
+                val cur = pts.last().second; val curLane = (cuts.indexOfLast { cur >= it } + 1)
+                levels.indices.reversed().forEach { i -> Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { T(levels[i], 15, if (i == curLane) FontWeight.SemiBold else FontWeight.Normal, if (i == curLane) p.text else p.text.copy(alpha = 0.6f)) } }
+            }
+            // Hinweis am letzten Punkt
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val xLast = maxWidth * 0.74f * (lastIdx.toFloat() / n)
+                Box(Modifier.offset(x = (xLast - 100.dp).coerceIn(0.dp, maxWidth - 200.dp)).width(200.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Cream).padding(horizontal = 16.dp, vertical = 9.dp)) { T(tip, 15, color = Color(0xFF1A1A1A), maxLines = 1) }
+                }
+            }
+        }
+        // Monatsachse
+        BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp).padding(top = 8.dp)) {
+            val w = maxWidth * 0.74f
+            dates.withIndex().filter { (i, dt) -> dt.dayOfMonth <= 7 && (i == 0 || dates[i - 1].month != dt.month) || (i == 0 && dt.dayOfMonth <= 20) }.forEach { (i, dt) ->
+                T(dt.month.getDisplayName(TextStyle.SHORT, Locale.GERMANY).removeSuffix("."), 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w * (i.toFloat() / n)))
+            }
+        }
+    }
+}
+
+// ================= Startseite: Stress tagsüber
 @Composable fun StressHomeCard(d: AppData, nav: Nav) {
     val p = LocalPal.current
     val t = d.day(today())
     val now = remember(d) { StressLogic.now(d) }
     val v = remember(d) { StressLogic.verdict(d) }
     if (now == null && t.stressMin == null && v == null) return
-    CardBox(pad = 16.dp, onClick = { nav.go("stress") }) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).clickable { nav.go("stress") }.padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("STRESS TAGSÜBER", 11, FontWeight.SemiBold, p.muted)
-                T(now?.let { StressLogic.LEVELS[it.first] } ?: "–", 22, FontWeight.Medium)
-            }
-            v?.let { Column(horizontalAlignment = Alignment.End) { T(it.tag, 11, FontWeight.SemiBold, RestBlue); Lbl(it.title) } }
+            GlyphIcon(Glyph.WAVES, p.text, 20.dp); Spacer(Modifier.width(10.dp)); T("Stress tagsüber", 16, modifier = Modifier.weight(1f))
+            now?.let { (_, i) -> T("%d:%02d Uhr".format(i / 4, (i % 4) * 15), 13, color = p.muted) }
         }
-        now?.let { (l, _) -> Spacer(Modifier.height(10.dp)); LevelScale(4, l, (l + 0.5f) / 4f, if (l >= 2) StressPink else RestBlue, "Ruhe", "Stress") }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
+        T(now?.let { StressLogic.LEVELS[it.first] } ?: "–", 34, FontWeight.Light)
+        now?.let { (l, _) -> Spacer(Modifier.height(12.dp)); Segs(4, l, if (l >= 2) StressPink else Color(0xFF8DA2F5), (l + 0.5f) / 4f) }
+        Spacer(Modifier.height(14.dp))
         Row {
-            Column(Modifier.weight(1f)) { Lbl("Stress"); T("${(t.stressMin ?: 0.0).roundToInt()} Min.", 16, FontWeight.SemiBold, StressPink) }
-            Column(Modifier.weight(1f)) { Lbl("Ruhe"); T("${(t.recoveryMin ?: 0.0).roundToInt()} Min.", 16, FontWeight.SemiBold, RestBlue) }
-            Column(Modifier.weight(1f)) { Lbl("nach Aktivität"); T("${(t.stressAfterMin ?: 0.0).roundToInt()} Min.", 16, FontWeight.SemiBold) }
+            Column(Modifier.weight(1f)) { T("Stress", 13, color = p.muted); T("${(t.stressMin ?: 0.0).roundToInt()} Min.", 18) }
+            Column(Modifier.weight(1f)) { T("Ruhe", 13, color = p.muted); T("${(t.recoveryMin ?: 0.0).roundToInt()} Min.", 18) }
+            v?.let { Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { T(it.tag, 12, FontWeight.SemiBold, RestBlue); T(it.title, 13, color = p.muted) } }
         }
     }
 }
 
-// ================= Seite: Stress und Stressbewältigung
+// ================= Seite: Stress tagsüber
 @Composable
 fun StressScreen(d: AppData, nav: Nav) {
     val p = LocalPal.current
-    val t = d.day(today())
-    val v = remember(d) { StressLogic.verdict(d) }
-    val res = remember(d) { StressLogic.resilience(d) }
-    val cum = remember(d) { StressLogic.cumulativeScore(d, LocalDate.now()) }
-    val now = remember(d) { StressLogic.now(d) }
-    var tab by remember { mutableStateOf("Kumulativer Stress") }
-    Page {
-        BackRow("Gesundheit", nav.back)
-        H1("Stress")
-        // Stress tagsüber
-        CardBox(pad = 18.dp) {
-            T("STRESS TAGSÜBER", 12, FontWeight.SemiBold, p.muted)
-            Spacer(Modifier.height(8.dp))
-            StressDayChart(t.stressCurve)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Stress", "${(t.stressMin ?: 0.0).roundToInt()} Min.", modifier = Modifier.weight(1f))
-            StatTile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", modifier = Modifier.weight(1f))
-        }
-        BigButton("Atemübung starten") { nav.go("atem:" + if ((now?.first ?: 0) >= 2) "Entspannen" else "Fokus") }
-        CardBox(pad = 18.dp) {
-            T("Letzte Tage", 18, FontWeight.Medium)
-            Spacer(Modifier.height(10.dp))
-            StressDaysChart(d)
-        }
-        // Stressbewältigung
-        if (v != null) {
-            Spacer(Modifier.height(4.dp))
-            T(v.tag, 13, FontWeight.SemiBold, RestBlue)
-            Headline(v.title, 30)
-            T(v.text, 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
-        }
-        Segmented(listOf("Kumulativer Stress", "Resilienz"), tab) { tab = it }
-        CardBox(pad = 16.dp) {
-            if (tab == "Kumulativer Stress") {
-                val tr = remember(d) { StressLogic.cumulativeTrend(d) }
-                val now0 = LocalDate.now()
-                LevelTrend(tr, StressLogic.CUM, RestBlue, listOf(now0.minusWeeks(15), now0.minusWeeks(8), now0).map { it.month.getDisplayName(TextStyle.SHORT, Locale.GERMANY) })
-            } else {
-                val tr = remember(d) { StressLogic.resilienceTrend(d, 30) }
-                LevelTrend(tr, StressLogic.RES, Good, listOf("vor 30 T.", "vor 15 T.", "heute"))
+    var yesterday by remember { mutableStateOf(false) }
+    val date = if (yesterday) dateMinus(today(), 1) else today()
+    val t = d.day(date)
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().androidx_scroll()) {
+        Head("Stress tagsüber", Color(0xFF3A2C52), nav.back)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            DayTabs(yesterday) { yesterday = it }
+            Spacer(Modifier.height(24.dp))
+            if (t.stressCurve.size == 96 && t.stressCurve.any { it >= 0 }) StressDayChart(t.stressCurve, t.wakeH)
+            else T("Für diesen Tag gibt es noch keinen Tagespuls. Trag die Uhr tagsüber, dann erscheint hier deine Kurve.", 15, color = p.muted, lh = 1.4f)
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile("Stress", "${(t.stressMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
+                Tile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
             }
-        }
-        T("Wichtige Messwerte", 18, FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
-        cum?.let { c ->
-            val l = StressLogic.cumulativeLevel(c)
-            CardBox(pad = 18.dp) {
-                T("KUMULATIVER STRESS · DIESE WOCHE", 11, FontWeight.SemiBold, p.muted)
-                T(StressLogic.CUM[l], 24, FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                LevelScale(3, l, c / 100f, if (l == 0) RestBlue else StressPink, "Gering", "Hoch")
+            if ((t.stressAfterMin ?: 0.0) >= 1) { Spacer(Modifier.height(12.dp)); Tile("Erhöht nach Aktivität", "${t.stressAfterMin!!.roundToInt()} Min.", Modifier.fillMaxWidth()) }
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cream).clickable { nav.go("atem:" + if ((StressLogic.now(d)?.first ?: 0) >= 2) "Entspannen" else "Fokus") }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                T("Atemübung starten", 16, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+            Spacer(Modifier.height(24.dp))
+            T("Letzte Tage", 20); Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).padding(18.dp)) { StressDaysChart(d) }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.card).clickable { nav.go("stressbew") }.padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { T("Stressbewältigung", 17); T("Kumulativer Stress und Resilienz", 13, color = p.muted) }
+                T("›", 24, color = p.muted)
             }
+            Spacer(Modifier.height(40.dp))
         }
-        res?.let { r ->
-            CardBox(pad = 18.dp) {
-                T("RESILIENZ · 14 TAGE", 11, FontWeight.SemiBold, p.muted)
-                T(StressLogic.RES[r.level], 24, FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                LevelScale(5, r.level, r.score / 100f, Good, "Gering", "Hervorragend")
-                Spacer(Modifier.height(10.dp))
-                T("Resilienzfaktoren", 15, FontWeight.SemiBold)
-                r.factors.forEach { f -> ContribRow(f.name, "${f.score}", f.score) }
-            }
-        }
-        now?.let { (l, i) ->
-            CardBox(pad = 18.dp) {
-                Row { T("STRESS TAGSÜBER", 11, FontWeight.SemiBold, p.muted, modifier = Modifier.weight(1f)); Lbl("%d:%02d Uhr".format(i / 4, (i % 4) * 15)) }
-                T(StressLogic.LEVELS[l], 24, FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                LevelScale(4, l, (l + 0.5f) / 4f, if (l >= 2) StressPink else RestBlue, "Ruhe", "Stress")
-            }
-        }
-        Lbl("Stress zählt, wenn dein Puls in Ruhe deutlich über deinem Ruhepuls liegt. Bewegung und Training werden herausgerechnet, der erhöhte Puls kurz danach zählt als „nach Aktivität“. Tagsüber misst die Uhr, die Erholung nachts der Ring.")
     }
 }
+
+// ================= Seite: Stressbewältigung (kumulativer Stress und Resilienz)
+@Composable
+fun StressCopingScreen(d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    var tab by remember { mutableStateOf(0) }
+    val v = remember(d) { StressLogic.verdict(d) }
+    val weeks = 16
+    val cum = remember(d) { StressLogic.cumulativeTrend(d, weeks) }
+    val cumDates = remember { (weeks - 1 downTo 0).map { LocalDate.now().minusWeeks(it.toLong()) } }
+    val days = weeks * 7
+    val res = remember(d) { StressLogic.resilienceTrend(d, days) }
+    val resDates = remember { (days - 1 downTo 0).map { LocalDate.now().minusDays(it.toLong()) } }
+    // Kumulativer Stress in Tagesauflösung als Hintergrund der Resilienz
+    val cumDaily = remember(d) { resDates.map { dt -> cum.getOrNull(weeks - 1 - (java.time.temporal.ChronoUnit.DAYS.between(dt, LocalDate.now()) / 7).toInt()) } }
+    val r = remember(d) { StressLogic.resilience(d) }
+    val c = remember(d) { StressLogic.cumulativeScore(d, LocalDate.now()) }
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().androidx_scroll()) {
+        Head("Stressbewältigung", Color(0xFF26323C), nav.back)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(18.dp))
+            v?.let { T(it.tag, 14, FontWeight.SemiBold, RestBlue); Spacer(Modifier.height(10.dp)); Headline(it.title, 38); Spacer(Modifier.height(12.dp)); T(it.text, 16, color = p.text.copy(alpha = 0.9f), lh = 1.45f) }
+                ?: T("Für die Stressbewältigung braucht es mindestens drei Tage mit Tagespuls.", 15, color = p.muted)
+            Spacer(Modifier.height(24.dp))
+            Segment(listOf("Kumulativer Stress", "Resilienz"), tab) { tab = it }
+            Spacer(Modifier.height(16.dp))
+            if (tab == 0) LongChart(cum, cumDates, listOf(40, 65), StressLogic.CUM, RestBlue, true,
+                (c?.let { StressLogic.CUM[StressLogic.cumulativeLevel(it)] } ?: "–") + ", Aktuelle Woche")
+            else LongChart(res, resDates, listOf(45, 58, 70, 82), StressLogic.RES, Cream, false,
+                (r?.let { StressLogic.RES[it.level] } ?: "–") + ", Heute", back = cumDaily, backCuts = listOf(40, 65))
+            Spacer(Modifier.height(28.dp))
+            T("Wichtige Messparameter", 22); Spacer(Modifier.height(12.dp))
+            c?.let { score -> val l = StressLogic.cumulativeLevel(score)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.card).padding(20.dp)) {
+                    Row { T("KUMULATIVER STRESS", 13, FontWeight.SemiBold, p.text.copy(alpha = 0.7f), modifier = Modifier.weight(1f)); T("Aktuelle Woche", 13, color = p.muted) }
+                    Spacer(Modifier.height(10.dp)); T(StressLogic.CUM[l], 30); Spacer(Modifier.height(14.dp))
+                    Segs(3, l, RestBlue, ((score.coerceIn(0, 100)) / 100f))
+                    Row(Modifier.padding(top = 8.dp)) { T("Gering", 14, color = p.muted, modifier = Modifier.weight(1f)); T("Hoch", 14, color = p.muted) }
+                }
+            }
+            r?.let { rr -> Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.card).padding(20.dp)) {
+                    Row { T("RESILIENZ", 13, FontWeight.SemiBold, p.text.copy(alpha = 0.7f), modifier = Modifier.weight(1f)); T("14 Tage", 13, color = p.muted) }
+                    Spacer(Modifier.height(10.dp)); T(StressLogic.RES[rr.level], 30); Spacer(Modifier.height(8.dp))
+                    rr.factors.forEach { f -> ContribRow(f.name, f.label, f.score) }
+                }
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+@Composable private fun Modifier.androidx_scroll(): Modifier = this.verticalScroll(androidx.compose.foundation.rememberScrollState())

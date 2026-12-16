@@ -55,9 +55,10 @@ fun CoachBubble(vm: MainVm, d: AppData, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val b = rememberAsync(d) { Coach.briefing(d) }
     val lvl = b?.level ?: 0
-    Box(modifier.size(56.dp).clip(CircleShape).background(if (lvl == 2) p.warn else if (lvl == 1) p.accent else p.card)
-        .then(if (lvl == 0) Modifier.border(1.dp, p.line, CircleShape) else Modifier).clickable { vm.coachOpen = true }, contentAlignment = Alignment.Center) {
-        T("✦", 22, FontWeight.Bold, if (lvl == 0) p.accentText else p.onAccent)
+    // Wie der Coach-Knopf in der Leiste: dunkel, ein farbiger Ring zeigt, ob der Coach etwas Dringendes hat
+    val ring = when (lvl) { 2 -> Color(0xFFE9967A); 1 -> Color(0xFFE2D58A); else -> Color.White.copy(alpha = 0.12f) }
+    Box(modifier.size(60.dp).clip(CircleShape).background(Color(0xF22A2A2C)).border(if (lvl > 0) 2.dp else 1.dp, ring, CircleShape).clickable { vm.coachOpen = true }, contentAlignment = Alignment.Center) {
+        GlyphIcon(Glyph.SPARK, Color.White, 20.dp)
     }
 }
 

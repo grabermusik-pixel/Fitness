@@ -26,11 +26,12 @@ object StressLogic {
         val withDay = days.filter { it.stressMin != null }
         if (withDay.size < 4) return null
         val night = days.mapNotNull { x -> listOfNotNull(x.form?.toDouble(), x.sleepScore?.toDouble()).takeIf { it.isNotEmpty() }?.average() }.takeIf { it.isNotEmpty() }?.average() ?: 70.0
-        val recDay = withDay.map { val s = it.stressMin!!; val r = it.recoveryMin ?: 0.0; if (s + r < 1) 50.0 else r / (s + r) * 100 }.average()
+        // Erholung tagsüber wie bei Oura: zählt in Minuten echter Ruhe (rund 2 Stunden am Tag = sehr gut)
+        val recDay = withDay.map { ((it.recoveryMin ?: 0.0) / 120.0 * 85).coerceAtMost(100.0) }.average()
         val load = withDay.map { it.stressMin!! }.average()
         val loadScore = (100 - load / 1.5).coerceIn(0.0, 100.0)
-        val score = (night * 0.45 + recDay * 0.3 + loadScore * 0.25).roundToInt().coerceIn(0, 100)
-        val level = when { score >= 82 -> 4; score >= 70 -> 3; score >= 58 -> 2; score >= 45 -> 1; else -> 0 }
+        val score = (night * 0.4 + recDay * 0.35 + loadScore * 0.25).roundToInt().coerceIn(0, 100)
+        val level = when { score >= 82 -> 4; score >= 70 -> 3; score >= 58 -> 2; score >= 45 -> 1; else -> 0 }  // Grenzen auch in der Kurve
         fun lab(x: Double) = when { x >= 80 -> "Optimal"; x >= 65 -> "Gut"; x >= 50 -> "Mittelmäßig"; else -> "Pass auf" }
         val loadLabel = when { load < 45 -> "Gering"; load < 100 -> "Mäßig"; else -> "Hoch" }
         return Resilience(score, level, listOf(

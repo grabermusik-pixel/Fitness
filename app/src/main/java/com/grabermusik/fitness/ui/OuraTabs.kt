@@ -328,8 +328,8 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
         Grid(
             "Stress tagsüber" to now?.let { (l, i) -> @Composable { mod: Modifier -> VTile("Stress tagsüber", if (i < 0) "Überwiegend am Tag" else "%d:%02d Uhr".format(i / 4, (i % 4) * 15), p.text, StressLogic.LEVELS[l], modifier = mod, onClick = { nav.go("stress") }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) { Segs(4, l, if (l >= 2) StressPink else Color(0xFF8DA2F5), (l + 0.5f) / 4f) } } } },
-            "Resilienz" to res?.let { r -> @Composable { mod: Modifier -> VTile("Resilienz", null, p.muted, StressLogic.RES[r.level], tint = green, modifier = mod, onClick = { nav.go("stress") }) { Wave(resTr, green) } } },
-            "Kumulativer Stress" to cum?.let { c -> @Composable { mod: Modifier -> VTile("Kumulativer Stress", null, p.muted, StressLogic.CUM[StressLogic.cumulativeLevel(c)], modifier = mod, onClick = { nav.go("stress") }) { Wave(cumTr, blue) } } },
+            "Resilienz" to res?.let { r -> @Composable { mod: Modifier -> VTile("Resilienz", null, p.muted, StressLogic.RES[r.level], tint = green, modifier = mod, onClick = { nav.go("stressbew") }) { Wave(resTr, green) } } },
+            "Kumulativer Stress" to cum?.let { c -> @Composable { mod: Modifier -> VTile("Kumulativer Stress", null, p.muted, StressLogic.CUM[StressLogic.cumulativeLevel(c)], modifier = mod, onClick = { nav.go("stressbew") }) { Wave(cumTr, blue) } } },
         hidden = hid)
         // Herzgesundheit
         Section(Glyph.HEART, "Herzgesundheit")
@@ -378,7 +378,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
                     val fx = 0.15f + a.rank / 3f * 0.7f
                     val y = 70.dp + (i * 70).dp + (kotlin.math.abs(fx - 0.5f) * 120).dp
                     Box(Modifier.offset(maxWidth * fx - 36.dp, y).size(72.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))))
-                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stress" else "schlaf") }, contentAlignment = Alignment.Center) {
+                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }, contentAlignment = Alignment.Center) {
                         GlyphIcon(when (a.key) { "schlaf" -> Glyph.MOON; "stress" -> Glyph.WAVES; else -> Glyph.HEART }, Color.White, 28.dp)
                     }
                 }
@@ -393,7 +393,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
             areas.forEach { a ->
                 val bg = when (a.key) { "schlaf" -> Color(0xFF4A4A36); "stress" -> Color(0xFF2B3B4E); else -> Color(0xFF2B4440) }
                 val sc = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))[a.rank]
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(bg.copy(alpha = 0.7f), bg))).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stress" else "schlaf") }.padding(20.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(bg.copy(alpha = 0.7f), bg))).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { GlyphIcon(when (a.key) { "schlaf" -> Glyph.MOON; "stress" -> Glyph.WAVES; else -> Glyph.HEART }, Color.White, 24.dp) }
                         Spacer(Modifier.width(16.dp))

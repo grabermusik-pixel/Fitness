@@ -147,6 +147,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "oura" -> OuraScreen(vm, d, act, nav)
         "belastung" -> StrainScreen(d, nav)
         "stress" -> StressScreen(d, nav)
+        "stressbew" -> StressCopingScreen(d, nav)
         "atem" -> BreathScreen(arg, nav)
         "tagebuch" -> JournalScreen(vm, d, nav)
         "bioalter" -> BioAgeScreen(d, nav)
