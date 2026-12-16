@@ -130,7 +130,7 @@ object Insights {
         val awake = (0L..13L).mapNotNull { e.awake(d(data, it)) }.avg()?.coerceAtMost(60.0) ?: 30.0
         val usual = (0L..13L).mapNotNull { d(data, it).bedH?.let { b -> if (b < 12) b + 24 else b } }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }
         val lo = maxOf(21.0, usual - 1.5)
-        val bed = (wake + 24 - (need + lat.coerceAtMost(40.0) + awake * 0.6) / 60).coerceIn(lo, maxOf(lo, usual + 1.0))
+        val bed = (wake + 24 - (need + lat.coerceAtMost(40.0) + awake * 0.6) / 60).coerceIn(minOf(lo, 27.0), minOf(28.0, maxOf(lo, usual + 1.0)))
         return Bedtime(bed - 0.25, bed + 0.25, need, debt, wake)
     }
     fun clock(h: Double): String { val x = ((h % 24) + 24) % 24; return "%02d:%02d".format(x.toInt(), ((x % 1) * 60).roundToInt().coerceAtMost(59)) }

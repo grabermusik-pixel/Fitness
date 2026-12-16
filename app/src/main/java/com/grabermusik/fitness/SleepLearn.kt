@@ -83,7 +83,7 @@ object SleepLearn {
         val raw = if (lb != null && lb < byWake) (byWake * 0.6 + lb * 0.4) else byWake
         // Nie mehr als 90 Minuten vor deiner üblichen Zeit und nie vor 21 Uhr – sonst ist der Plan nicht lebbar
         val lo = maxOf(21.0, usualBed - 1.5)
-        val target = raw.coerceIn(lo, maxOf(lo, usualBed + 1.0))
+        val target = raw.coerceIn(minOf(lo, 27.0), minOf(28.0, maxOf(lo, usualBed + 1.0)))
         val dayName = tomorrow.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
         val reason = buildString {
             append("Am $dayName stehst du gewöhnlich um ${Insights.clock(wake)} auf. ")

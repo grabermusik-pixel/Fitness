@@ -126,7 +126,7 @@ class LogicFuzzTest {
             chk("Insights.status", seed) { Insights.status(d) }
             chk("Insights.stress", seed) { Insights.stress(d) }
             chk("Insights.bioAge", seed) { Insights.bioAge(d) }
-            chk("Insights.bedtime", seed) { Insights.bedtime(d) }?.let { b -> if (b.from !in 0.0..24.0 && b.from !in 24.0..30.0) problems += "[$seed] Schlafenszeit seltsam: ${b.from}" }
+            chk("Insights.bedtime", seed) { Insights.bedtime(d) }?.let { b -> if (b.from !in 20.0..28.5) problems += "[$seed] Schlafenszeit seltsam: ${b.from}" }
             chk("Insights.effects", seed) { Insights.effects(d) }
             chk("Insights.energyBank", seed) { Insights.energyBank(d.day(t), 80.0, true) }
             chk("Coach.train", seed) { Coach.train(d, "Tagesform", holdout = 7) }?.let { m -> chk("Coach.forecast", seed) { Coach.forecast(d, m) } }
