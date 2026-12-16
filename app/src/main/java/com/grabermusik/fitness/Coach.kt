@@ -161,7 +161,7 @@ object Coach {
         // Stress
         val sx = Insights.stress(data)
         if ((sx.stressMin ?: 0.0) > 60 && (sx.stressMin ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressMin!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
-        if (sx.cumulative == "Hoch" || sx.cumulative == "Erhöht") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
+        if (sx.cumulative == "Hoch") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
         // Körper
         val body = Body.latest(data, 60)
         body["Viszerales Fett"]?.second?.let { if (it >= 10) out += Rec("viszeral", "Bauchfett senken", "Viszerales Fett ${it.de(1)}. Regelmäßige Ausdauer in Zone 2 und weniger Zucker wirken hier am stärksten.", "Fitdays-Waage", 0.6, "koerper") }

@@ -160,18 +160,9 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "beschwerden" -> SymptomsScreen(vm, d, nav)
         "jetlag" -> JetlagScreen(vm, d, nav)
         "abzeichen" -> BadgesScreen(d, nav)
-        "frag" -> AskScreen(d, nav, act)
         "anpassen" -> CustomizeScreen(vm, d, nav)
         "vitalanpassen" -> VitalsCustomize(vm, d, nav)
         else -> TodayTab(vm, d, nav)
     }
 }
 
-@Composable
-fun CircleBtn(icon: ImageVector, filled: Boolean, desc: String, onClick: () -> Unit) {
-    val p = LocalPal.current
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(if (filled) p.accent else Color.Transparent)
-        .then(if (filled) Modifier else Modifier.border(1.dp, p.line2, RoundedCornerShape(24.dp))).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, desc, tint = if (filled) p.onAccent else p.text, modifier = Modifier.size(22.dp))
-    }
-}

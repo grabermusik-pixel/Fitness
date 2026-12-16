@@ -112,12 +112,8 @@ fun overviewTiles(d: AppData): List<Tile> {
     val t = d.day(today())
     Rhythm.expectedNow(d)?.let { e -> val diff = (t.steps ?: 0) - e
         out += Tile("rhythmus", "Tagesrhythmus", (if (diff >= 0) "+" else "−") + abs(diff).roundToInt().de(), if (diff >= 0) "vor deinem üblichen Stand" else "hinter deinem üblichen Stand", "rhythmus", diff < -1500) }
-    Insights.stress(d).let { s -> if (s.stressMin != null) out += Tile("stress", "Stress", "${s.stressMin.roundToInt()} min", s.dayText.substringBefore(" –"), "stress", s.stressMin > 90 && s.stressMin > (s.recoveryMin ?: 0.0)) }
     Insights.bedtime(d)?.let { b -> out += Tile("schlaf", "Schlafenszeit", Insights.clock(b.from), "bis ${Insights.clock(b.to)} einschlafen", "schlaf") }
-    Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(t.form); out += Tile("belastung", "Belastung", s.de(1), "Ziel ${tg.low.roundToInt()}–${tg.high.roundToInt()}", "belastung", s > tg.high + 2) }
     currentWeight(d)?.let { w -> val tr = Coach.weightTrend(d); out += Tile("gewicht", "Gewicht", "${w.de(1)} kg", tr?.let { "${if (it.perWeek >= 0) "+" else "−"}${abs(it.perWeek).de(2)} kg pro Woche" } ?: "Körperwerte", "koerper") }
-    Heart.compute(d)?.let { h -> out += Tile("herz", "Herz", "${h.score}", h.label, "herz", h.score < 50) }
-    Insights.bioAge(d)?.let { b -> out += Tile("bioalter", "Biologisches Alter", b.age.de(1), "${if (b.age <= b.real) "−" else "+"}${abs(b.age - b.real).de(1)} Jahre zu deinem Alter", "bioalter", b.age > b.real + 2) }
     val bp = (0L..30L).firstNotNullOfOrNull { n -> d.day(dateMinus(today(), n)).let { x -> x.bpSys?.let { it to x.bpDia } } } ?: d.labs.filter { it.key == "Blutdruck" }.maxByOrNull { it.date }?.let { it.value to it.value2 }
     if (bp != null) out += Tile("labor", "Blutdruck", "${bp.first.roundToInt()}/${bp.second?.roundToInt() ?: "–"}", "Laborwerte", "labor", bp.first >= 140)
     else if (d.labs.isNotEmpty()) out += Tile("labor", "Laborwerte", "${d.labs.map { it.key }.distinct().size}", "Werte eingetragen", "labor")

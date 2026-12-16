@@ -54,7 +54,6 @@ object Engine {
         val store = Store.get(ctx)
         val errs = mutableListOf<String>()
         errs += HealthRepo(ctx).sync(store)
-        Oura.sync(store)?.let { errs += it }
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
         store.update { (if (it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         WearSync.push(ctx)

@@ -97,14 +97,3 @@ object RunCoach {
     }
 }
 
-/** Sprachansagen während des Trainings. */
-class Voice(ctx: Context) {
-    private var ready = false
-    private val tts = TextToSpeech(ctx.applicationContext) { st -> ready = st == TextToSpeech.SUCCESS }.also { it.language = Locale.GERMANY }
-    fun say(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, text.hashCode().toString()) }
-    fun stop() { try { tts.stop(); tts.shutdown() } catch (_: Exception) { } }
-    companion object {
-        fun paceWords(p: Double) = "${p.toInt()} ${((p % 1) * 60).roundToInt().coerceAtMost(59)}"
-        fun timeWords(sec: Long): String { val h = sec / 3600; val m = (sec % 3600) / 60; return (if (h > 0) "$h Stunde${if (h > 1) "n" else ""} " else "") + "$m Minuten" }
-    }
-}

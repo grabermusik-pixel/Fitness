@@ -54,11 +54,6 @@ fun statusOf(score: Int?): Pair<String, Color> = when {
     else -> "Pass auf" to Low
 }
 
-@Composable fun StatusChip(score: Int?, modifier: Modifier = Modifier) {
-    val (t, c) = statusOf(score)
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp)) { T(t, 12, FontWeight.SemiBold, c, maxLines = 1) }
-}
-
 @Composable private fun animTo(v: Float, ms: Int = 900, label: String = "a"): Float {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
@@ -102,16 +97,6 @@ data class GaugePart(val label: String, val icon: String, val score: Int?)
             }
         }
         Column(Modifier.padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, content = center)
-    }
-}
-
-// ================= Kleiner Ring mit Zahl
-@Composable fun MiniRing(value: Int?, label: String, color: Color, modifier: Modifier = Modifier, size: Dp = 64.dp, suffix: String = "") {
-    val p = LocalPal.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Ring((value ?: 0) / 100f, color, size, if (size < 56.dp) 5.dp else 7.dp, track = p.line) { T((value?.toString() ?: "–") + suffix, if (size < 56.dp) (if (suffix.isEmpty()) 16 else 13) else (if (suffix.isEmpty()) 20 else 16), FontWeight.SemiBold) }
-        Spacer(Modifier.width(12.dp))
-        Column { Lbl(label); T(statusOf(value).first, 14, FontWeight.SemiBold, statusOf(value).second, maxLines = 1) }
     }
 }
 

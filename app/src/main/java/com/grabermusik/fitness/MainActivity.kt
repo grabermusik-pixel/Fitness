@@ -61,12 +61,6 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         WearSync.push(getApplication())
     }
 
-    fun ouraCode(code: String) {
-        viewModelScope.launch {
-            try { Oura.exchange(store, code); toast = "Oura ist verbunden"; sync() } catch (e: Exception) { toast = e.message }
-        }
-    }
-
     fun importOura(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             toast = try {
@@ -176,11 +170,6 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(i: Intent?) {
         val d = i?.data
-        if (d != null && d.scheme == "com.grabermusik.fitness" && d.host == "oura") {
-            val code = d.getQueryParameter("code")
-            if (code != null) vm.ouraCode(code) else vm.toast = "Oura: " + (d.getQueryParameter("error") ?: "Anmeldung abgebrochen")
-            vm.route = "oura"
-        }
         i?.getStringExtra("route")?.let { vm.route = it }
     }
 

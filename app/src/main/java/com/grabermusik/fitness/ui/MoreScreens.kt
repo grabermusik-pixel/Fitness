@@ -88,22 +88,6 @@ fun SymptomsScreen(vm: MainVm, d: AppData, nav: Nav) {
     }
 }
 
-// ================= Jetlag
-@Composable
-fun JetlagCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val t = d.trip ?: return
-    if (!Jetlag.active(t)) return
-    val i = Jetlag.dayIndex(t)
-    val plan = remember(d) { Jetlag.plan(d, t) }
-    val today = plan.firstOrNull { it.day == i } ?: return
-    CardBox(modifier, onClick = { nav.go("jetlag") }, pad = 16.dp, border = p.blue) {
-        Lbl(if (i < 0) "Reisevorbereitung · noch ${-i} Tag(e)" else "Jetlag-Plan · Tag ${i + 1} von ${Jetlag.daysNeeded(t)}", p.blue)
-        T("Ins Bett ${today.bed} · aufstehen ${today.wake}", 16, FontWeight.SemiBold)
-        Lbl("${today.light} · ${today.avoid}")
-    }
-}
-
 @Composable
 fun JetlagScreen(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current
@@ -191,37 +175,3 @@ fun BadgesScreen(d: AppData, nav: Nav) {
     }
 }
 
-// ================= Frag deine Daten
-@Composable
-fun AskCard(nav: Nav, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.card).clickable { nav.go("frag") }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        T("✦", 16, FontWeight.Bold, p.accentText); Spacer(Modifier.width(10.dp)); T("Frag deine Daten …", 15, color = p.muted)
-    }
-}
-
-@Composable
-fun AskScreen(d: AppData, nav: Nav, act: Actions? = null) {
-    val p = LocalPal.current
-    var q by rememberSaveable { mutableStateOf("") }
-    val chat = remember { mutableStateListOf<Pair<String, String>>() }
-    fun send(text: String) { if (text.isBlank()) return; chat.add(text to Ask.answer(text, d)); q = "" }
-    Page {
-        BackRow("Zurück", nav.back)
-        H1("Frag deine Daten")
-        if (chat.isEmpty()) {
-            Lbl("Beispiele – antippen:")
-            Ask.EXAMPLES.forEach { ex -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.card).clickable { send(ex) }.padding(14.dp)) { T(ex, 14) } }
-        }
-        chat.forEach { (a, b) ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { Box(Modifier.fillMaxWidth(0.85f).clip(RoundedCornerShape(18.dp)).background(p.accent).padding(12.dp)) { T(a, 14, color = p.onAccent) } }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.card).padding(14.dp)) { T(b, 14) }
-        }
-        Field("Deine Frage", q, { q = it })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (act != null) OutlineButton("🎤 Sprechen", Modifier.weight(1f)) { act.speak { said -> send(said) } }
-            BigButton("Fragen", Modifier.weight(1f), enabled = q.isNotBlank()) { send(q) }
-        }
-        Lbl("Die Antworten kommen aus deinen eigenen Werten und laufen nur auf dem Handy.")
-    }
-}

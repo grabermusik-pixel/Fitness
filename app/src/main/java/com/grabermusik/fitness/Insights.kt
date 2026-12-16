@@ -70,39 +70,16 @@ object Insights {
             t.stressMin > (t.recoveryMin ?: 0.0) * 1.5 && t.stressMin > 60 -> "Stressiger Tag – plane eine Pause ein"
             else -> "Ausgeglichen"
         }
-        // Resilienz: Verhältnis Erholung zu Stress über 14 Tage plus Schlaf-Erholung
-        val days = (0L..13L).map { d(data, it) }.filter { it.stressMin != null }
-        var res: Int? = null; var resName: String? = null
-        if (days.size >= 5) {
-            val bal = days.map { val s = it.stressMin!!; val r = it.recoveryMin ?: 0.0; if (s + r < 1) 0.5 else r / (s + r) }.average()
-            val sleep = days.mapNotNull { it.sleepScore?.toDouble() }.avg() ?: 70.0
-            res = (bal * 60 + sleep * 0.4).roundToInt().coerceIn(0, 100)
-            resName = when { res >= 85 -> "Außergewöhnlich"; res >= 72 -> "Stark"; res >= 60 -> "Solide"; res >= 45 -> "Angemessen"; else -> "Eingeschränkt" }
-        }
-        // Kumulativer Stress: die letzten 4 Wochen gegen die 4 Wochen davor
-        val e = Eff(data.settings, data)
-        fun span(a: Long, b: Long, f: (Day) -> Double?) = (a..b).mapNotNull { f(d(data, it)) }.avg()
-        val parts = mutableListOf<Double>()
-        val r1 = span(0, 27) { e.rhr(it) }; val r0 = span(28, 55) { e.rhr(it) }
-        if (r1 != null && r0 != null) parts += ((r1 - r0) / 3.0).coerceIn(-1.0, 2.0)
-        val h1 = span(0, 27) { e.hrv(it) }; val h0 = span(28, 55) { e.hrv(it) }
-        if (h1 != null && h0 != null && h0 > 0) parts += ((h0 - h1) / h0 * 8).coerceIn(-1.0, 2.0)
-        val s1 = span(0, 27) { it.stressMin }; val s0 = span(28, 55) { it.stressMin }
-        if (s1 != null && s0 != null) parts += ((s1 - s0) / 30.0).coerceIn(-1.0, 2.0)
-        val sl1 = span(0, 27) { e.sleep(it) }; val sl0 = span(28, 55) { e.sleep(it) }
-        if (sl1 != null && sl0 != null) parts += ((sl0 - sl1) / 30.0).coerceIn(-1.0, 2.0)
-        if (s1 != null && s0 == null) parts += ((s1 - 45) / 45.0).coerceIn(-1.0, 2.0)
-        var cum: Int? = null; var cumName: String? = null
-        if (parts.size >= 2) {
-            cum = (35 + parts.average() * 30).roundToInt().coerceIn(0, 100)
-            cumName = when { cum >= 75 -> "Hoch"; cum >= 55 -> "Erhöht"; cum >= 35 -> "Mäßig"; else -> "Niedrig" }
-        }
-        val cumText = when (cumName) {
-            null -> "Braucht etwa vier Wochen Daten."
-            "Hoch" -> "Dein Körper steht seit Wochen unter Druck. Mehr Schlaf, weniger Intensität."
-            "Erhöht" -> "Die Belastung hat sich über Wochen aufgebaut. Plane bewusst Erholung ein."
-            "Mäßig" -> "Normale Belastung über den Monat."
-            else -> "Dein Körper ist über den Monat gut erholt."
+        // Resilienz und kumulativer Stress kommen aus einer Quelle (StressLogic), damit Seiten, Coach und Fragen dasselbe sagen
+        val rs = StressLogic.resilience(data)
+        val res = rs?.score; val resName = rs?.let { StressLogic.RES[it.level] }
+        val cum = StressLogic.cumulativeScore(data, java.time.LocalDate.now())
+        val cumName = cum?.let { StressLogic.CUM[StressLogic.cumulativeLevel(it)] }
+        val cumText = when (cum?.let { StressLogic.cumulativeLevel(it) }) {
+            null -> "Braucht mindestens drei Tage mit Tagespuls."
+            2 -> "Der Stress hat sich diese Woche angestaut. Mehr Schlaf, weniger Intensität."
+            1 -> "Etwas Stress hat sich angesammelt. Plane bewusst Erholung ein."
+            else -> "Dein Körper baut Stress gut ab."
         }
         return Stress(t.stressMin, t.recoveryMin, dayText, resName, res, cumName, cum, cumText)
     }

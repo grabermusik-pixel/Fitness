@@ -45,69 +45,6 @@ fun goalProgress(g: Goal, d: AppData): Triple<Double, String, String> {
 }
 
 @Composable
-fun GoalsTab(vm: MainVm, d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val g = d.goal
-    Page {
-        Row(verticalAlignment = Alignment.CenterVertically) { H1("Ziele", Modifier.weight(1f)); CircleBtn(Icons.Filled.Add, true, "Neues Ziel") { nav.go("zielneu") } }
-        BadgesSection(d, nav)
-        if (g == null) {
-            CardBox(Modifier.rise(0)) {
-                T("Noch kein Hauptziel", 18, FontWeight.SemiBold)
-                Lbl("Leg ein Gewicht, einen Körperfettwert, einen Meilenstein oder etwas Eigenes fest. Daraus entsteht dein Trainingsplan.")
-                Spacer(Modifier.height(12.dp)); BigButton("Ziel festlegen") { nav.go("zielneu") }
-            }
-        } else {
-            val (frac, line, _) = goalProgress(g, d)
-            val check = Plan.check(g, if (g.type == "Gewicht") currentWeight(d) else if (g.type == "Körperfett") currentFat(d) else null)
-            CardBox(Modifier.rise(0), onClick = { nav.go("plan") }) {
-                Row { Lbl("Hauptziel · bis ${fmtDate(g.endDate)}", modifier = Modifier.weight(1f)); Lbl(if (check.level == 2) "Zu schnell" else "Auf Kurs", if (check.level == 2) p.warn else p.accentText) }
-                Spacer(Modifier.height(4.dp))
-                T(when (g.type) { "Gewicht" -> "Zielgewicht ${g.target.de(1)} kg"; "Körperfett" -> "Körperfett ${g.target.de(1)} %"; else -> g.title }, 22, FontWeight.Bold)
-                Spacer(Modifier.height(10.dp)); Bar(frac.toFloat(), height = 10.dp); Spacer(Modifier.height(6.dp)); Lbl(line)
-                Spacer(Modifier.height(6.dp)); Lbl(check.detail)
-            }
-            val plan = Plan.week(g, d)
-            val wk = Plan.weekKey()
-            val (w, total, phase) = Plan.weekInfo(g)
-            CardBox(Modifier.rise(1), pad = 12.dp) {
-                Row { Lbl("Plan diese Woche · Woche $w von $total · $phase", modifier = Modifier.weight(1f)); Lbl("${plan.count { d.planDone["$wk-${it.day.value}"] == true }} von ${plan.size}") }
-                Spacer(Modifier.height(4.dp))
-                plan.forEachIndexed { i, item ->
-                    val key = "$wk-${item.day.value}"; val done = d.planDone[key] == true
-                    val isToday = item.day == LocalDate.now().dayOfWeek
-                    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { vm.update { a -> a.copy(planDone = a.planDone + (key to !done)) } }, verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(if (done) p.accent else Color.Transparent).border(2.dp, if (done) p.accent else p.line2, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { if (done) T("✓", 13, FontWeight.Bold, p.onAccent) }
-                        Spacer(Modifier.width(10.dp))
-                        T(Plan.dayName(item.day), 12, FontWeight.SemiBold, if (isToday) p.accentText else p.muted, Modifier.width(34.dp))
-                        Column(Modifier.weight(1f)) { T(item.text, 14, FontWeight.SemiBold); Lbl(item.sub) }
-                    }
-                    if (i < plan.size - 1) HorizontalDividerLine()
-                }
-            }
-        }
-        val upcoming = mySports(d).mapNotNull { s -> Plan.nextMile(s, d.workouts)?.let { s to it } }.sortedByDescending { it.second.frac }.take(3)
-        CardBox(Modifier.rise(2), pad = 12.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Lbl("Nächste Meilensteine", modifier = Modifier.weight(1f)); T("Alle Erfolge", 12, FontWeight.SemiBold, p.accentText, Modifier.clickableNoRipple { nav.go("erfolge") }) }
-            upcoming.forEachIndexed { i, (s, m) ->
-                Spacer(Modifier.height(8.dp))
-                Row { T("$s · ", 14, color = p.muted); T(m.mile.label, 14, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl(m.haveText) }
-                Spacer(Modifier.height(6.dp)); Bar(m.frac.toFloat())
-            }
-        }
-        val monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val n = d.workouts.count { it.start >= monthStart }
-        CardBox(Modifier.rise(3), pad = 12.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ring(n / 12f, p.warn, 44.dp, 5.dp)
-                Spacer(Modifier.width(14.dp))
-                Column { T("${LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMANY))}-Challenge: 12 Trainings", 14, FontWeight.SemiBold); Lbl(if (n >= 12) "Geschafft!" else "$n geschafft · noch ${12 - n} bis zum Abzeichen") }
-            }
-        }
-    }
-}
-
-@Composable
 fun NewGoal(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current
     var type by remember { mutableStateOf("Gewicht") }

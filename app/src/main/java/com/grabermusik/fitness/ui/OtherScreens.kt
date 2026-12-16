@@ -146,7 +146,7 @@ fun SourcesTab(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         CardBox(pad = 12.dp) {
             SOURCE_METRICS.forEachIndexed { i, m ->
                 val opts = listOf("auto") + d.origins[m].orEmpty().filter { it != "com.grabermusik.fitness" } +
-                    (if (m in setOf("Ruhepuls", "HRV", "Schlaf", "Atmung") && (Oura.connected(d.settings) || d.settings.ouraImported > 0)) listOf(OURA_API) else emptyList()) +
+                    (if (m in setOf("Ruhepuls", "HRV", "Schlaf", "Atmung") && d.settings.ouraImported > 0) listOf(OURA_API) else emptyList()) +
                     (if (m in setOf("Gewicht", "Körperfett")) listOf(MANUAL) else emptyList())
                 val cur = d.settings.sources[m] ?: "auto"
                 Row2(m, sourceName(cur), i == SOURCE_METRICS.size - 1, sub = if (opts.size > 1) "${opts.size} Quellen verfügbar" else "Eine Quelle", rightColor = p.accentText) {

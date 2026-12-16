@@ -56,145 +56,6 @@ fun SyncLine(vm: MainVm, d: AppData) {
 }
 
 @Composable
-fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
-    val t = d.day(today())
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
-    Box(Modifier.fillMaxSize()) {
-        Scene(t.form, Modifier.align(Alignment.TopCenter), height = 400.dp)
-        Page {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Lbl(dateText()); H1("Gesundheit") }
-                CircleBtn(Icons.Filled.Settings, false, "Einstellungen") { nav.go("einstellungen") }
-                Spacer(Modifier.width(8.dp))
-                CircleBtn(Icons.Filled.Add, true, "Eintrag hinzufügen") { nav.go("nachtragen:Messwert") }
-            }
-            SyncLine(vm, d)
-            Spacer(Modifier.height(if (wide) 110.dp else 64.dp))
-            // Auffällige Werte stehen ganz oben; Frühwarnung und Jetlag meldet der Coach
-            MonitorBanner(d, nav)
-            val secs = healthSections(d.settings)
-            @Composable fun section(sec: HealthSection, i: Int) {
-                val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards }
-                if (cards.isEmpty()) return
-                if (sec.name != "Heute") T(sec.name, 13, FontWeight.SemiBold, LocalPal.current.muted, Modifier.padding(top = 8.dp))
-                if (sec.name == "Überblick") TileGrid(d, nav, d.settings.hiddenCards, if (wide) 3 else 2)
-                else cards.forEach { c -> Box(Modifier.rise(i)) { c.content(vm, d, nav) } }
-            }
-            if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filter { it.name == "Heute" }.forEachIndexed { i, x -> section(x, i) } }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { secs.filter { it.name != "Heute" }.forEachIndexed { i, x -> section(x, i + 1) } }
-            } else secs.forEachIndexed { i, x -> section(x, i) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("Tagebuch", Modifier.weight(1f)) { nav.go("tagebuch") }
-                OutlineButton("Beschwerden", Modifier.weight(1f)) { nav.go("beschwerden") }
-            }
-            OutlineButton("Seite anpassen") { nav.go("anpassen") }
-            Spacer(Modifier.height(64.dp))
-        }
-    }
-}
-
-@Composable
-fun FormHero(d: AppData, nav: Nav) {
-    val p = LocalPal.current; val t = d.day(today()); val open = LocalOpen.current
-    if (t.form == null && t.sleepScore == null && t.energy == null) {
-        if (d.days.values.none { it.form != null }) CardBox(onClick = { nav.go("quellen") }, pad = 16.dp) {
-            T("Noch keine Nachtwerte", 15, FontWeight.SemiBold)
-            Lbl("Trag Ring oder Uhr über Nacht und erlaube in den Einstellungen unter Datenquellen den Zugriff. Nach ein paar Tagen kennt die App deine Basis.")
-        }
-        return
-    }
-    val r = remember(d) { Scores.compute(d, today()) }
-    CardBox(pad = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (t.form != null) Column(Modifier.weight(1.15f).clickable { open("Tagesform") }, horizontalAlignment = Alignment.CenterHorizontally) {
-                SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }.filter { it.score != null }, center = {
-                    T(t.form.toString(), 42, FontWeight.Light, lh = 1.0f); T(statusOf(t.form).first.uppercase(), 11, FontWeight.SemiBold, statusOf(t.form).second)
-                }, compact = true)
-                T("Tagesform · " + formHeadline(t.form), 12, color = p.muted, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                t.sleepScore?.let { s -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Schlafwert") }.padding(10.dp)) { MiniRing(s, "Schlafwert", p.blue, size = 46.dp) } }
-                t.energy?.let { en -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.line.copy(alpha = 0.45f)).clickable { open("Energie") }.padding(10.dp)) { MiniRing(en, "Energie", when { en >= 60 -> Good; en >= 35 -> Okay; else -> Low }, size = 46.dp, suffix = "%") } }
-            }
-        }
-    }
-}
-
-@Composable
-fun VitalStrip(d: AppData) {
-    val t = d.day(today()); val e = Eff(d.settings, d); val open = LocalOpen.current
-    val tiles = listOf(Triple("Ruhepuls", e.rhr(t)?.roundToInt()?.toString(), "bpm"), Triple("HRV", e.hrv(t)?.roundToInt()?.toString(), "ms"),
-        Triple("Schlaf", e.sleep(t)?.let { hm(it) }, "Std."), Triple("Atmung", e.resp(t)?.de(1), "pro min"),
-        Triple("Temperatur", t.tempDev?.let { (if (it >= 0) "+" else "−") + kotlin.math.abs(it).de(1) }, "°C")).filter { it.second != null }.take(4)
-    if (tiles.isEmpty()) return
-    CardBox(pad = 8.dp) {
-        Row {
-            tiles.forEach { (l, v, u) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { open(l) }.padding(6.dp)) { Lbl(l); T(v ?: "", 20, FontWeight.Bold); Lbl(u) }
-            }
-        }
-    }
-}
-
-@Composable
-fun MonitorBanner(d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val q = Scores.pendingQuestion(d)
-    val m = Scores.monitor(d, today())
-    if (q == null && m.signals.isEmpty()) return
-    val (color, text) = when {
-        q != null -> p.warn to "${Engine.tagName(q)} war ungewöhnlich. Was war los?"
-        m.level == 2 -> p.warn to "Deutliche Anzeichen von Belastung"
-        m.level == 1 -> p.warn to "Leichte Anzeichen von Belastung"
-        else -> p.accent to "Monitor: keine Anzeichen"
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, color, RoundedCornerShape(24.dp)).clickable { nav.go("monitor") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color)); Spacer(Modifier.width(10.dp)); T(text, 13, FontWeight.SemiBold)
-    }
-}
-
-@Composable
-fun GoalsCard(d: AppData, nav: Nav) {
-    val p = LocalPal.current; val open = LocalOpen.current
-    val g = goalVals(d, today()).filter { it.have > 0 }
-    if (g.isEmpty()) return
-    val steps = g.firstOrNull { it.name == "Schritte" }
-    CardBox(pad = 14.dp) {
-        Row(Modifier.clickable { nav.go("tagesziele") }) { Lbl("Tagesziele", modifier = Modifier.weight(1f)); Lbl("${g.count { it.frac >= 1 }} von ${goalVals(d, today()).size} erreicht ›", p.accentText) }
-        if (steps != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open("Schritte") }.padding(vertical = 6.dp)) {
-            Big((steps.have.roundToInt()).de(), "von ${steps.goal.roundToInt().de()} Schritten")
-            Spacer(Modifier.height(8.dp)); Bar(steps.frac.toFloat())
-        }
-        g.filter { it.name != "Schritte" }.forEach { gv ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).clickable { open(gv.name) }, verticalAlignment = Alignment.CenterVertically) {
-                Lbl(gv.name, modifier = Modifier.width(120.dp)); Bar(gv.frac.toFloat(), if (gv.frac >= 1) p.accent else p.blue, 5.dp, Modifier.weight(1f)); Spacer(Modifier.width(10.dp)); Lbl(gv.text.substringBefore(" /"))
-            }
-        }
-    }
-}
-
-@Composable
-fun WeightCard(d: AppData, nav: Nav) {
-    val p = LocalPal.current; val e = Eff(d.settings, d)
-    val series = (29L downTo 0L).mapNotNull { e.weight(d.day(dateMinus(today(), it))) }
-    val now = series.lastOrNull()
-    val week = (7L..13L).firstNotNullOfOrNull { e.weight(d.day(dateMinus(today(), it))) }
-    if (now == null) return
-    CardBox(onClick = { nav.go("koerper") }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Lbl("Gewicht")
-                Big(now?.de(1) ?: "–", "kg")
-                if (now != null && week != null) Lbl("${if (now <= week) "−" else "+"}${abs(now - week).de(1)} kg in 7 Tagen", if (now <= week) p.accentText else p.warn)
-            }
-            Spark(series, p.blue, Modifier.width(120.dp).height(48.dp))
-        }
-    }
-}
-
-@Composable
 fun WeekFormCard(d: AppData, nav: Nav) {
     val p = LocalPal.current
     val days = (6L downTo 0L).map { dateMinus(today(), it) }
@@ -404,21 +265,17 @@ class HealthSection(val name: String, val cards: List<HealthCard>)
 
 private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
-        HealthCard("form", "Tagesform, Schlaf, Energie") { _, d, n -> FormHero(d, n) },
         HealthCard("stresstag", "Stress tagsüber") { _, d, n -> StressHomeCard(d, n) },
         HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },
         HealthCard("tagschlaf", "Nachfrage Tagschlaf") { vm, d, _ -> NapAskCard(vm, d) },
         HealthCard("energie", "Energie-Konto") { _, d, _ -> EnergyBankCard(d) },
         HealthCard("tagesplan", "Tagesplan des Coachs") { _, d, n -> DayPlanCard(d, n) },
-        HealthCard("vital", "Vitalwerte vom Ring") { _, d, _ -> VitalsCard(d) },
         HealthCard("puls", "Herzfrequenz heute") { _, d, _ -> HeartTodayCard(d) },
-        HealthCard("ziele", "Tagesziele") { _, d, n -> GoalsCard(d, n) },
         HealthCard("tagebuch", "Tagebuch-Frage") { v, d, n -> JournalCard(v, d, n) })),
     // Alles Weitere als kompakte Kacheln: ein Wert, ein Satz, Antippen öffnet die Details
     HealthSection("Überblick", listOf(
-        HealthCard("rhythmus", "Tagesrhythmus") { _, _, _ -> }, HealthCard("stress", "Stress") { _, _, _ -> }, HealthCard("schlaf", "Schlafenszeit") { _, _, _ -> },
-        HealthCard("belastung", "Belastung") { _, _, _ -> }, HealthCard("gewicht", "Gewicht") { _, _, _ -> }, HealthCard("herz", "Herz") { _, _, _ -> },
-        HealthCard("bioalter", "Biologisches Alter") { _, _, _ -> }, HealthCard("labor", "Blutdruck und Laborwerte") { _, _, _ -> }, HealthCard("serie", "Serie") { _, _, _ -> })),
+        HealthCard("rhythmus", "Tagesrhythmus") { _, _, _ -> }, HealthCard("schlaf", "Schlafenszeit") { _, _, _ -> },
+        HealthCard("gewicht", "Gewicht") { _, _, _ -> }, HealthCard("labor", "Blutdruck und Laborwerte") { _, _, _ -> }, HealthCard("serie", "Serie") { _, _, _ -> })),
     HealthSection("Verlauf", listOf(
         HealthCard("woche", "Tagesform der Woche") { _, d, n -> WeekFormCard(d, n) },
         HealthCard("schlafzeiten", "Hauptschlafenszeiten") { _, d, _ -> SleepTimesCard(d) },

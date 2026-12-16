@@ -45,64 +45,6 @@ fun workoutSub(w: Workout): String {
     return "$day · ${w.durationMin.roundToInt()} min" + (w.avgHr?.let { " · Ø ${it.roundToInt()} bpm" } ?: "") + " · ${w.source}"
 }
 
-@Composable
-fun FitnessTab(vm: MainVm, d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val since = LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    val week = d.workouts.filter { it.start >= since }
-    val days = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
-    val form = d.day(today()).form
-    Page {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            H1("Fitness", Modifier.weight(1f))
-            Box(Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, p.line2, RoundedCornerShape(24.dp)).clickable { nav.go("verlauf") }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                T("Verlauf", 14, FontWeight.SemiBold)
-            }
-            Spacer(Modifier.width(8.dp))
-            CircleBtn(Icons.Filled.Add, true, "Training nachtragen") { nav.go("nachtragen:Training") }
-        }
-        StrainCard(d, nav, Modifier.rise(0))
-        CardioWeekCard(d)
-        DailyActivityCard(d, nav)
-        CaloriesCard(d)
-        CardioFitnessCard(d)
-        RunCoachCard(d, nav)
-        if (week.isNotEmpty()) CardBox(Modifier.rise(0)) {
-            Lbl("Letzte 7 Tage")
-            Spacer(Modifier.height(8.dp))
-            Row {
-                listOf(week.size.toString() to "Trainings", hm(week.sumOf { it.durationMin }) to "Stunden", week.sumOf { it.distanceKm ?: 0.0 }.de(1) to "km", week.sumOf { it.kcal ?: 0.0 }.roundToInt().de() to "kcal").forEach { (v, l) ->
-                    Column(Modifier.weight(1f)) { T(v, 18, FontWeight.SemiBold); Lbl(l) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Bars(days.map { day -> week.filter { workoutDate(it).toLocalDate() == day }.sumOf { it.durationMin }.takeIf { it > 0 } }, days.map { if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2) }, p.accent, height = 84.dp)
-        }
-        val zones = week.flatMap { it.zoneMin.withIndex() }.groupBy { it.index }.mapValues { e -> e.value.sumOf { it.value } }
-        if (zones.isNotEmpty()) CardBox(Modifier.rise(1), pad = 14.dp) {
-            Lbl("Minuten in Pulszonen")
-            Spacer(Modifier.height(10.dp))
-            val cols = listOf(p.line2, p.blue2, p.blue, p.accent, p.warn)
-            Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                (0..4).forEach { i -> val m = zones[i] ?: 0.0; if (m > 0) Box(Modifier.weight(m.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(cols[i])) }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row { (0..4).forEach { i -> Lbl("Z${i + 1} · ${(zones[i] ?: 0.0).roundToInt()}", modifier = Modifier.weight(1f)) } }
-        }
-        if (form != null) CardBox(Modifier.rise(2), onClick = { nav.go("form") }, pad = 14.dp) {
-            Lbl("Empfehlung aus deiner Tagesform")
-            T(when { form == null -> "Noch keine Tagesform. Locker trainieren geht immer."; form >= 85 -> "Tagesform $form: Heute ist ein intensives Training drin."; form >= 70 -> "Tagesform $form: Normales Training passt."; else -> "Tagesform $form: Heute lieber locker oder Ruhe." }, 14, FontWeight.SemiBold)
-        }
-        Box(Modifier.rise(3)) { BigButton("Training starten") { nav.go("training") } }
-        Lbl("Letzte Trainings")
-        if (d.workouts.isEmpty()) Lbl("Noch keine Trainings. Trainings der Pixel Watch kommen über Health Connect, eigene Trainings startest du hier oder auf der Uhr.")
-        d.workouts.take(6).forEachIndexed { i, w ->
-            CardBox(Modifier.rise(4 + i), onClick = { nav.go("workout:${w.id}") }, pad = 14.dp) { T(workoutTitle(w), 15, FontWeight.SemiBold); Lbl(workoutSub(w)) }
-        }
-        RecordsCard(d)
-    }
-}
-
 fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.heightIn(min = 44.dp).clickable(onClick = onClick)
 
 @Composable

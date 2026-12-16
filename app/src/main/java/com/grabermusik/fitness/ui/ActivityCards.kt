@@ -37,28 +37,6 @@ private fun wd(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Loca
     }
 }
 
-// ================= Vitalwerte vom Ring
-@Composable fun VitalsCard(d: AppData) {
-    val p = LocalPal.current; val open = LocalOpen.current
-    val vs = remember(d) { Activity.vitals(d) }
-    val have = vs.filter { it.ok != null }
-    if (vs.none { it.value != "–" }) return
-    CardBox(pad = 16.dp) {
-        CardHead("Vitalwerte", "Ring · Nacht")
-        Spacer(Modifier.height(2.dp))
-        if (have.isNotEmpty()) T("${have.count { it.ok == true }} von ${have.size} im üblichen Bereich", 20, FontWeight.Medium, if (have.all { it.ok == true }) Good else Okay)
-        Spacer(Modifier.height(10.dp))
-        vs.forEach { v ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open(v.key) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(when (v.ok) { true -> Good; false -> Low; null -> p.line2 }))
-                Spacer(Modifier.width(10.dp))
-                T(v.label, 14, modifier = Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) { T(v.value, 14, FontWeight.SemiBold); Lbl(v.note) }
-            }
-        }
-    }
-}
-
 // ================= Herzfrequenz heute (Uhr)
 @Composable fun HeartTodayCard(d: AppData) {
     val p = LocalPal.current; val t = d.day(today())
@@ -200,30 +178,6 @@ private fun wd(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Loca
             }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp)) { Lbl("9 Uhr", modifier = Modifier.weight(1f)); Lbl("17 Uhr") }
             Lbl("Je Stunde mindestens 250 Schritte.")
-        }
-    }
-}
-
-// ================= Fitness: Cardio-Fitness-Werte
-@Composable fun CardioFitnessCard(d: AppData) {
-    val p = LocalPal.current; val open = LocalOpen.current
-    val e = Eff(d.settings, d); val t = d.day(today())
-    val vo2 = (0L..60L).firstNotNullOfOrNull { d.day(dateMinus(today(), it)).vo2 }
-    val run = Activity.runKmWeek(d)
-    val tiles = listOfNotNull(
-        e.rhr(t)?.let { Triple("Ruhepuls", "${it.roundToInt()} bpm", "Ruhepuls") },
-        e.hrv(t)?.let { Triple("HRV", "${it.roundToInt()} ms", "HRV") },
-        vo2?.let { Triple("VO2max", it.de(1), "VO2max") },
-        Triple("Laufen diese Woche", "${run.de(1)} km", null),
-    )
-    CardBox(pad = 16.dp) {
-        CardHead("Cardio-Fitness")
-        Spacer(Modifier.height(8.dp))
-        tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                row.forEach { (l, v, k) -> Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.line.copy(alpha = 0.45f)).then(if (k != null) Modifier.clickable { open(k) } else Modifier).padding(12.dp)) { Lbl(l); T(v, 18, FontWeight.SemiBold) } }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
         }
     }
 }

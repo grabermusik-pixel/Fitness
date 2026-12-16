@@ -129,48 +129,6 @@ fun StrainScreen(d: AppData, nav: Nav) {
     }
 }
 
-// ================= Stress (Gesundheit)
-@Composable
-fun StressCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val s = remember(d) { Insights.stress(d) }
-    if (s.stressMin == null && s.resilience == null) return
-    CardBox(modifier, onClick = { nav.go("stress") }, pad = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Lbl("Stress tagsüber")
-                T(s.dayText, 16, FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                StressBar(s.stressMin, s.recoveryMin)
-                Spacer(Modifier.height(6.dp))
-                Row {
-                    Lbl("Stress ${s.stressMin?.roundToInt() ?: 0} min", p.warn, Modifier.weight(1f))
-                    Lbl("Erholung ${s.recoveryMin?.roundToInt() ?: 0} min", p.blue)
-                }
-            }
-        }
-        if (s.resilience != null || s.cumulative != null) {
-            Spacer(Modifier.height(10.dp))
-            Row {
-                Column(Modifier.weight(1f)) { Lbl("Resilienz"); T(s.resilience ?: "–", 15, FontWeight.SemiBold) }
-                Column(Modifier.weight(1f)) { Lbl("Kumulativer Stress"); T(s.cumulative ?: "–", 15, FontWeight.SemiBold, if (s.cumulative == "Hoch" || s.cumulative == "Erhöht") p.warn else p.text) }
-            }
-        }
-    }
-}
-
-@Composable
-fun StressBar(stress: Double?, rec: Double?) {
-    val p = LocalPal.current
-    val a = (stress ?: 0.0).toFloat(); val b = (rec ?: 0.0).toFloat()
-    Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.line)) {
-        if (a + b > 0) {
-            Box(Modifier.weight(a.coerceAtLeast(0.01f)).fillMaxHeight().background(p.warn))
-            Box(Modifier.weight(b.coerceAtLeast(0.01f)).fillMaxHeight().background(p.blue))
-        }
-    }
-}
-
 // ================= Atemübung
 data class BreathMode(val name: String, val sub: String, val phases: List<Pair<String, Int>>)
 val BREATH = listOf(
@@ -227,22 +185,6 @@ fun vibrate(ctx: android.content.Context, ms: Long) {
         val v = if (android.os.Build.VERSION.SDK_INT >= 31) (ctx.getSystemService(android.os.VibratorManager::class.java)).defaultVibrator else @Suppress("DEPRECATION") (ctx.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator)
         v.vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
     } catch (_: Exception) { }
-}
-
-// ================= Schlafenszeit
-@Composable
-fun BedtimeCard(d: AppData, modifier: Modifier = Modifier, nav: Nav? = null) {
-    val p = LocalPal.current
-    val b = remember(d) { Insights.bedtime(d) } ?: return
-    CardBox(modifier, onClick = nav?.let { n -> { n.go("schlaf") } }, pad = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Lbl("Ideale Schlafenszeit heute")
-                T("${Insights.clock(b.from)} – ${Insights.clock(b.to)}", 22, FontWeight.Bold, p.blue)
-                Lbl("Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}" + if (b.debt >= 10) " · inkl. ${b.debt.roundToInt()} min Schlafschuld" else "")
-            }
-        }
-    }
 }
 
 // ================= Tagebuch
@@ -338,27 +280,6 @@ fun BioAgeScreen(d: AppData, nav: Nav) {
             }
         }
         Lbl("Schätzung aus Herz, Fitness, Schlaf, Bewegung und Körperwerten nach dem Vorbild von Whoop Healthspan. Keine medizinische Aussage.")
-    }
-}
-
-// ================= Laborwerte
-@Composable
-fun LabsCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val bp = (0L..30L).firstNotNullOfOrNull { n -> d.day(dateMinus(today(), n)).let { x -> x.bpSys?.let { it to x.bpDia } } }
-        ?: d.labs.filter { it.key == "Blutdruck" }.maxByOrNull { it.date }?.let { it.value to it.value2 }
-    val latest = d.labs.groupBy { it.key }.mapValues { e -> e.value.maxBy { it.date } }
-    if (bp == null && latest.isEmpty()) return
-    val warn = latest.count { (k, l) -> Insights.LABS.firstOrNull { it.key == k }?.let { Insights.labStatus(it, l.value, l.value2) > 0 } == true }
-    CardBox(modifier, onClick = { nav.go("labor") }, pad = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Lbl("Laborwerte und Blutdruck")
-                T(if (bp != null) "${bp.first.roundToInt()}/${bp.second?.roundToInt() ?: "–"} mmHg" else if (latest.isEmpty()) "Noch nichts eingetragen" else "${latest.size} Werte", 16, FontWeight.SemiBold)
-                if (warn > 0) Lbl("$warn außerhalb des Zielbereichs", p.warn)
-            }
-            T("›", 22, FontWeight.SemiBold, p.muted)
-        }
     }
 }
 

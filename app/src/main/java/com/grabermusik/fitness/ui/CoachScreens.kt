@@ -30,19 +30,6 @@ fun RecRow(vm: MainVm, d: AppData, r: Coach.Rec, nav: Nav) {
 }
 
 @Composable
-fun CoachCard(vm: MainVm, d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val recs = remember(d) { Coach.recommendations(d) }
-    if (recs.isEmpty()) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T("Empfehlungen für heute", 16, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            T("Alle ›", 14, FontWeight.SemiBold, LocalPal.current.accentText, Modifier.clickable { nav.go("coach") }.padding(8.dp))
-        }
-        recs.take(2).forEach { RecRow(vm, d, it, nav) }
-    }
-}
-
-@Composable
 fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current
     val recs = remember(d) { Coach.recommendations(d) }
