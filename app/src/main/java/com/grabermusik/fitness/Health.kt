@@ -331,12 +331,12 @@ class HealthRepo(private val ctx: Context) {
                 }
                 // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): mindestens 45 Minuten Puls wie im Schlaf, ohne einen Schritt
                 var bestA: Instant? = null; var bestB: Instant? = null; var a: Instant? = null; var prev: Instant? = null
-                fun close() { val x = a; val y = prev; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 45 && (bestA == null || Duration.between(x, y) > Duration.between(bestA!!, bestB!!))) { bestA = x; bestB = y }; a = null }
+                fun close() { val x = a; val y = prev; if (x != null && y != null && Duration.between(x, y).toMinutes() >= 30 && (bestA == null || Duration.between(x, y) > Duration.between(bestA!!, bestB!!))) { bestA = x; bestB = y }; a = null }
                 for (q in smp) {
                     val t = q.time; val h = t.atZone(zone).hour
                     val inNight = night != null && !t.isBefore(night.first.minus(Duration.ofMinutes(20))) && t.isBefore(night.second.plus(Duration.ofMinutes(45)))
-                    val calm = h in 11..21 && !inNight && q.beatsPerMinute <= rhr + 5 && (t.epochSecond / 60) !in anyStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
-                    if (calm && prev != null && a != null && Duration.between(prev!!, t).toMinutes() > 12) close()
+                    val calm = h in 11..21 && !inNight && q.beatsPerMinute <= rhr + 10 && (t.epochSecond / 60) !in anyStep && sessions.none { !t.isBefore(it.first) && t.isBefore(it.second) }
+                    if (calm && prev != null && a != null && Duration.between(prev!!, t).toMinutes() > 20) close()
                     if (calm) { if (a == null) a = t; prev = t } else close()
                 }
                 close()

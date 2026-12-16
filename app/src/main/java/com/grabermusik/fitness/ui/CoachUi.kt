@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.grabermusik.fitness.*
@@ -189,21 +190,67 @@ fun DayPlanCard(d: AppData, nav: Nav) {
     }
 }
 
-// ================= Nachfrage: erkannter Tagschlaf
+// ================= Tagschlaf: erkannte Phase bestätigen oder von Hand eintragen
 @Composable
 fun NapAskCard(vm: MainVm, d: AppData) {
     val p = LocalPal.current
     val k = today(); val t = d.day(k)
-    val g = t.napGuess ?: return
-    if (d.napOk[k] != null) return
-    CardBox(pad = 16.dp, border = p.accent) {
-        Lbl("✦ Coach · Nachfrage", p.accentText)
-        T("Hast du $g geschlafen?", 17, FontWeight.SemiBold)
-        Lbl("Dein Puls war in dieser Zeit so ruhig wie im Schlaf, ohne einen Schritt. Oura zählt solchen Schlaf zum heutigen Tag, gibt ihn aber nicht an andere Apps weiter. Bestätigst du, rechne ich ${hm(t.napGuessMin ?: 0.0)} Std. dazu.")
+    val g = t.napGuess
+    if (g != null && d.napOk[k] == null) {
+        CardBox(pad = 16.dp, border = p.accent) {
+            Lbl("✦ Coach · Nachfrage", p.accentText)
+            T("Hast du $g geschlafen?", 17, FontWeight.SemiBold)
+            Lbl("Dein Puls war in dieser Zeit so ruhig wie im Schlaf. Oura zählt Tagschlaf mit, gibt ihn aber nicht an andere Apps weiter. Bestätigst du, rechne ich ${hm(t.napGuessMin ?: 0.0)} Std. dazu.")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Ja, zählen", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to true)) } }
+                OutlineButton("Nein", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to false)) } }
+            }
+        }
+    } else NapManualCard(vm, d, compact = true)
+}
+
+/** Mittagsschlaf von Hand nachtragen. */
+@Composable
+fun NapManualCard(vm: MainVm, d: AppData, compact: Boolean = false) {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    var open by remember { mutableStateOf(!compact) }
+    var dayIdx by remember { mutableStateOf(1) }   // 0 = heute, 1 = gestern
+    var from by remember { mutableStateOf(14 * 60) }
+    var to by remember { mutableStateOf(15 * 60) }
+    fun fmt(m: Int) = "%d:%02d".format(m / 60, m % 60)
+    fun pick(start: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(ctx, { _, h, mi -> set(h * 60 + mi) }, start / 60, start % 60, true).show()
+    val entries = d.manualNaps.filterKeys { it >= dateMinus(today(), 2) }.flatMap { (k, l) -> l.map { k to it } }
+    if (compact && !open) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = true }.padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Lbl("☾ Mittagsschlaf nachtragen ›", p.muted)
+            entries.forEach { (k, e) -> Spacer(Modifier.width(8.dp)); Lbl("$e ✓", p.accentText) }
+        }
+        return
+    }
+    CardBox(pad = 16.dp) {
+        T("Mittagsschlaf eintragen", 17, FontWeight.SemiBold)
+        Lbl("Für Schlaf, den Oura nicht an andere Apps weitergibt. Endet er nach 18 Uhr, zählt er wie bei Oura zum nächsten Tag.")
+        Spacer(Modifier.height(8.dp))
+        Pills(listOf("Gestern", "Heute"), { it == (if (dayIdx == 1) "Gestern" else "Heute") }) { dayIdx = if (it == "Gestern") 1 else 0 }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Ja, zählen", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to true)) } }
-            OutlineButton("Nein", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to false)) } }
+            OutlineButton("Von ${fmt(from)}", Modifier.weight(1f)) { pick(from) { from = it } }
+            OutlineButton("Bis ${fmt(to)}", Modifier.weight(1f)) { pick(to) { to = it } }
         }
+        Spacer(Modifier.height(8.dp))
+        BigButton("Speichern · ${hm(((to - from + 1440) % 1440).toDouble())} Std.", Modifier.fillMaxWidth()) {
+            val target = NapEntry.targetDay(java.time.LocalDate.now().minusDays(dayIdx.toLong()), to)
+            vm.update { x -> x.copy(manualNaps = x.manualNaps + (target to (x.manualNaps[target].orEmpty() + "${fmt(from)}–${fmt(to)}"))) }
+            if (compact) open = false
+        }
+        entries.forEach { (k, e) ->
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Lbl("$e · zählt zu ${if (k == today()) "heute" else java.time.LocalDate.parse(k).let { "%02d.%02d.".format(it.dayOfMonth, it.monthValue) }}", modifier = Modifier.weight(1f))
+                Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { x -> x.copy(manualNaps = (x.manualNaps + (k to (x.manualNaps[k].orEmpty() - e))).filterValues { it.isNotEmpty() }) } })
+            }
+        }
+        if (compact) { Spacer(Modifier.height(4.dp)); Lbl("Schließen", p.muted, modifier = Modifier.clickable { open = false }) }
     }
 }

@@ -154,7 +154,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "coach" -> CoachScreen(vm, d, nav)
         "woche" -> WeekScreen(d, nav)
         "rhythmus" -> RhythmScreen(d, nav)
-        "schlaf" -> SleepScreen(d, nav)
+        "schlaf" -> SleepScreen(d, nav, vm)
         "laufcoach" -> RunCoachScreen(vm, d, nav)
         "herz" -> HeartScreen(d, nav)
         "beschwerden" -> SymptomsScreen(vm, d, nav)

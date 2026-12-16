@@ -32,7 +32,7 @@ private fun CurveChart(c: SleepLearn.Curve, label: (Double) -> String) {
 }
 
 @Composable
-fun SleepScreen(d: AppData, nav: Nav) {
+fun SleepScreen(d: AppData, nav: Nav, vm: MainVm) {
     val p = LocalPal.current
     val plan = remember(d) { SleepLearn.tonight(d) }
     val finds = remember(d) { SleepLearn.findings(d) }
@@ -41,6 +41,7 @@ fun SleepScreen(d: AppData, nav: Nav) {
     val ns = remember(d) { SleepLearn.nights(d) }
     Page {
         BackRow("Zurück", nav.back)
+        NapManualCard(vm, d)
         H1("Schlaf")
         if (plan == null) { Lbl("Nach ein paar Nächten mit Ring oder Uhr lernt die App deinen Schlaf kennen."); return@Page }
         CardBox(pad = 16.dp, border = p.blue) {

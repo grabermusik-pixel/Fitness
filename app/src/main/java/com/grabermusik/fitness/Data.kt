@@ -177,7 +177,8 @@ data class AppData(
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
     val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
-    val napOk: Map<String, Boolean> = emptyMap(),      // Datum → erkannten Tagschlaf bestätigt oder abgelehnt
+    val napOk: Map<String, Boolean> = emptyMap(),
+    val manualNaps: Map<String, List<String>> = emptyMap(),   // Schlaftag → von dir eingetragene Tagschläfe "HH:mm–HH:mm"      // Datum → erkannten Tagschlaf bestätigt oder abgelehnt
     val sportOverride: Map<String, String> = emptyMap(), // Training → von dir geänderte Sportart
 )
 
@@ -298,4 +299,13 @@ fun accentFor(d: AppData): Long {
         if (f <= x1) { hue = h0 + (h1 - h0) * (f - x0) / (x1 - x0); break }
     }
     return android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.68f, 0.96f)).toLong() and 0xFFFFFFFFL
+}
+
+/** Von Hand eingetragener Tagschlaf. Wie bei Oura gehört er zum Folgetag, wenn er nach 18 Uhr endet. */
+object NapEntry {
+    fun minutes(e: String): Double = try {
+        val (a, b) = e.split("–").map { it.split(":").let { p -> p[0].toInt() * 60 + p[1].toInt() } }
+        ((b - a + 1440) % 1440).toDouble()
+    } catch (_: Exception) { 0.0 }
+    fun targetDay(day: java.time.LocalDate, endMin: Int): String = (if (endMin >= 18 * 60) day.plusDays(1) else day).toString()
 }
