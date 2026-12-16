@@ -18,11 +18,16 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon :app:assembleRelease :wear:assembleRelease 2>&1 | tee build.log
+      - name: Logik testen
+        continue-on-error: true
+        run: gradle --no-daemon :app:testReleaseUnitTest 2>&1 | tail -60 > test.log
       - name: Protokoll ablegen
         if: always()
         run: |
           mkdir -p /tmp/out && cp build.log /tmp/out/ 2>/dev/null || echo "kein Protokoll" > /tmp/out/build.log
           grep -E "^e: |error:|FAILURE|What went wrong" -A3 build.log > /tmp/out/fehler.txt || true
+          cp test.log /tmp/out/test.log 2>/dev/null || true
+          cp app/build/fuzz-report.txt /tmp/out/fuzz.txt 2>/dev/null || echo "kein Testbericht" > /tmp/out/fuzz.txt
           echo "${GITHUB_SHA} ${{ job.status }}" > /tmp/out/status.txt
           cp app/build/outputs/apk/release/app-release.apk /tmp/out/Fitness.apk 2>/dev/null || true
           cp wear/build/outputs/apk/release/wear-release.apk /tmp/out/Fitness-Uhr.apk 2>/dev/null || true
