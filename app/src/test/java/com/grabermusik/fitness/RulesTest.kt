@@ -105,4 +105,15 @@ class RulesTest {
         val l = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = late))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
         assertEquals(100, e); assertTrue("später Tiefpunkt gibt weniger Punkte: $l", l < 60)
     }
+
+    @Test fun hrvUndRuhepulsTiefIstAnpassung() {
+        val base = (3L..63L).associate { i -> val k = today.minusDays(i).toString(); k to Day(k, restingHr = 52.0, hrv = 60.0) }
+        fun last3(rhr: Double) = (0L..2L).associate { i -> val k = today.minusDays(i).toString(); k to Day(k, restingHr = rhr, hrv = 50.0) }
+        val k = today.toString()
+        val adapt = AppData(days = base + last3(49.0)); val tired = AppData(days = base + last3(55.0))
+        assertTrue(Scores.adaptation(adapt, k)); assertTrue(!Scores.adaptation(tired, k))
+        val a = Scores.compute(adapt, k).formParts.first { it.name == "HRV-Balance" }.score
+        val t = Scores.compute(tired, k).formParts.first { it.name == "HRV-Balance" }.score
+        assertTrue("Anpassung wird milder gewertet: $a vs $t", a > t)
+    }
 }

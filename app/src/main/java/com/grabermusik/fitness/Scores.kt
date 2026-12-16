@@ -47,6 +47,15 @@ object Scores {
     /** Langzeit-Basis wie bei Oura (rund zwei bis drei Monate) */
     fun longBase(data: AppData, date: String, days: Long, f: (Day) -> Double?): Double? =
         (1L..days).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }.takeIf { it.size >= 10 }?.sorted()?.let { l -> l.subList(l.size / 10, l.size - l.size / 10).average() }
+    /** HRV und Ruhepuls der letzten drei Nächte liegen beide unter der Langzeit-Basis (HRV ≥ 5 %, Ruhepuls ≥ 2 Schläge). */
+    fun adaptation(data: AppData, date: String, e: Eff = Eff(data.settings, data)): Boolean {
+        val days = (0L..2L).map { data.day(dateMinus(date, it)) }
+        val hrv = days.mapNotNull { e.hrv(it) }.takeIf { it.size >= 2 }?.average() ?: return false
+        val rhr = days.mapNotNull { e.rhr(it) }.takeIf { it.size >= 2 }?.average() ?: return false
+        val hb = longBase(data, dateMinus(date, 2), 60) { e.hrv(it) } ?: return false
+        val rb = longBase(data, dateMinus(date, 2), 60) { e.rhr(it) } ?: return false
+        return hrv <= hb * 0.95 && rhr <= rb - 2
+    }
     /** Gewichteter 14-Tage-Schnitt einschließlich heute – die letzten Tage zählen stärker */
     fun recent14(data: AppData, date: String, f: (Day) -> Double?): Double? {
         val xs = (0L..13L).mapNotNull { i -> data.days[dateMinus(date, i)]?.let(f)?.let { it to (14 - i).toDouble() } }
@@ -74,8 +83,10 @@ object Scores {
             val b = longBase(data, date, 90) { e.hrv(it) } ?: baseline(data, date) { e.hrv(it) }.mean()
             val r14 = recent14(data, date) { e.hrv(it) }
             val ratio = if (b == null) null else ((r14 ?: v) / b) * 0.7 + (v / b) * 0.3
-            val sc = if (ratio == null) 80.0 else clamp(60 + (ratio - 0.85) / 0.3 * 40)
-            f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: ""))
+            // Wie bei Whoop: sinken HRV und Ruhepuls gemeinsam, ist das eher Anpassung (z. B. nach einem Trainingsblock) als Ermüdung
+            val adapt = ratio != null && ratio < 0.97 && adaptation(data, date, e)
+            val sc = if (ratio == null) 80.0 else clamp(60 + ((if (adapt) 0.97 - (0.97 - ratio) / 2 else ratio) - 0.85) / 0.3 * 40)
+            f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: "") + (if (adapt) " · Ruhepuls auch tief: eher Anpassung" else ""))
         }
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
         // Zeit im Erholungszustand: erreicht der Puls seinen Tiefpunkt früh in der Nacht, hat sich der Körper gut erholt

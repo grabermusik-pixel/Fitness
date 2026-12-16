@@ -121,14 +121,15 @@ private val Cream = Color(0xFFF3EEEA)
 }
 
 /** Stresskurve des Tages: Punkte je Viertelstunde, gestrichelt über Lücken, ab dem Aufstehen bis Mitternacht */
-@Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier) {
+@Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier, afterQ: List<Int> = emptyList()) {
+    val afterC = androidx.compose.ui.graphics.Color(0xFF8CC7B8); val aq = afterQ.toSet()
     val p = LocalPal.current
     val startH = (wakeH ?: curve.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / 4.0 } ?: 7.0).toInt().coerceIn(0, 20)
     val q0 = startH * 4; val n = 96 - q0
     val pts = curve.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
     Column(modifier) {
         ScrubBox(curve.indices.map { i -> if (i >= q0 && curve[i] >= 0) 0.80f * (i - q0) / n else null },
-            { i -> "%d:%02d–%d:%02d Uhr · %s".format(i / 4, (i % 4) * 15, (i + 1) / 4 % 24, ((i + 1) % 4) * 15, StressLogic.LEVELS[curve[i].coerceIn(0, 3)]) }, Modifier.fillMaxWidth().height(260.dp)) {
+            { i -> "%d:%02d–%d:%02d Uhr · %s".format(i / 4, (i % 4) * 15, (i + 1) / 4 % 24, ((i + 1) % 4) * 15, StressLogic.LEVELS[curve[i].coerceIn(0, 3)] + if (i in aq) " (nach Aktivität)" else "") }, Modifier.fillMaxWidth().height(260.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val lane = size.height / 4; val w = size.width * 0.80f
                 (0..4).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, lane * i), Offset(size.width, lane * i), 1.dp.toPx()) }
@@ -140,7 +141,7 @@ private val Cream = Color(0xFFF3EEEA)
                     drawLine(Cream.copy(alpha = if (gap) 0.7f else 0.95f), Offset(x(i0), y(l0)), Offset(x(i1), y(l1)), 2.dp.toPx(), StrokeCap.Round,
                         if (gap) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null)
                 }
-                pts.forEach { (i, l) -> drawCircle(Cream, 4.dp.toPx(), Offset(x(i), y(l))) }
+                pts.forEach { (i, l) -> drawCircle(if (i in aq) afterC else Cream, if (i in aq) 5.dp.toPx() else 4.dp.toPx(), Offset(x(i), y(l))) }
             }
             Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
                 StressLogic.LEVELS.reversed().forEach { T(it, 15, color = p.text.copy(alpha = 0.8f)) }
@@ -261,7 +262,8 @@ fun StressScreen(d: AppData, nav: Nav) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             DayTabs(yesterday) { yesterday = it }
             Spacer(Modifier.height(24.dp))
-            if (t.stressCurve.size == 96 && t.stressCurve.any { it >= 0 }) StressDayChart(t.stressCurve, t.wakeH)
+            if (t.stressCurve.size == 96 && t.stressCurve.any { it >= 0 }) StressDayChart(t.stressCurve, t.wakeH, afterQ = t.stressAfterQ)
+            if (t.stressAfterQ.isNotEmpty()) T("● Grüne Punkte: Puls erhöht direkt nach Bewegung – zählt nicht als Alltagsstress", 13, color = androidx.compose.ui.graphics.Color(0xFF8CC7B8), modifier = Modifier.padding(top = 8.dp))
             else T("Für diesen Tag gibt es noch keinen Tagespuls. Trag die Uhr tagsüber, dann erscheint hier deine Kurve.", 15, color = p.muted, lh = 1.4f)
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

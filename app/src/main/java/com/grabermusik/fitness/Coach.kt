@@ -140,6 +140,8 @@ object Coach {
             "Abbau" -> out += Rec("mehrtraining", "Eine Einheit mehr diese Woche", "Du trainierst weniger als sonst. 30 Minuten locker reichen, um die Form zu halten.", "Trainingszustand: Abbau", 0.6, "belastung")
             else -> {}
         }
+        if (Scores.adaptation(data, today()))
+            out += Rec("anpassung", "Dein Körper passt sich an", "HRV und Ruhepuls liegen beide unter deinem Schnitt. Sinkt der Ruhepuls mit, ist das meist Anpassung an das Training und keine Erschöpfung. Fühlst du dich gut, kannst du normal trainieren.", "HRV und Ruhepuls der letzten 3 Nächte", 0.7, "belastung")
         val s = Insights.strain(t.trimp) ?: 0.0
         if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus deiner Tagesform", 0.55, "belastung")
         if (st.focus.isNotEmpty() && st.focus[0] < 0.55) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")

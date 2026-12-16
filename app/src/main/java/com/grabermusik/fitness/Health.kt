@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 4  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls
+        const val TP_VERSION = 5  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -439,17 +439,20 @@ class HealthRepo(private val ctx: Context) {
                 if (smp.size < 30) continue
                 // Ruhepuls als Bezug; Messfehler (z. B. 0) ignorieren
                 val rhr = listOf(days[k]?.restingHr, days[dateMinus(k, 1)]?.restingHr, store.value.days[dateMinus(k, 1)]?.restingHr).firstOrNull { it != null && it in 30.0..110.0 } ?: 60.0
-                val moving = HashSet<Long>(); val anyStep = HashSet<Long>()
+                val moving = HashSet<Long>(); val anyStep = HashSet<Long>(); val light = HashSet<Long>()
                 pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
                     val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
                     if (r.count > 0 && mins <= 30) { var t = r.startTime; while (t.isBefore(r.endTime)) { anyStep.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
                     if (r.count / mins >= 40) { var t = r.startTime; while (t.isBefore(r.endTime)) { moving.add(t.epochSecond / 60); t = t.plusSeconds(60) } }
+                    // Leichte Bewegung (Gehen in der Wohnung, Stehen, Treppe): diese Minute und die zwei danach sind kein Ruhezustand.
+                    // Oura misst Stress nur, wenn man wach ist und weitgehend still sitzt.
+                    if (r.count / mins >= 10 && mins <= 30) { var t = r.startTime; while (t.isBefore(r.endTime)) { val m = t.epochSecond / 60; light.add(m); light.add(m + 1); light.add(m + 2); t = t.plusSeconds(60) } }
                 }
                 val night = nights[k]
                 var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
                 var hMin = Double.MAX_VALUE; var hMax = 0.0; val hSum = DoubleArray(24); val hCnt = IntArray(24)
-                val qSum = DoubleArray(96); val qCnt = IntArray(96); var after = 0.0
+                val qSum = DoubleArray(96); val qCnt = IntArray(96); val qAfter = IntArray(96); var after = 0.0
                 val thr = rhr + maxOf(15.0, 0.22 * (hrMax - rhr))
                 // Minuten mit Bewegung oder Training: der Puls danach zählt als „Stress nach Aktivität“
                 fun recentlyActive(t: Instant): Boolean { val m = t.epochSecond / 60; return (1L..20L).any { (m - it) in moving } || sessions.any { !t.isBefore(it.second) && Duration.between(it.second, t).toMinutes() < 30 } }
@@ -466,10 +469,12 @@ class HealthRepo(private val ctx: Context) {
                     val inEx = sessions.any { !t.isBefore(it.first) && t.isBefore(it.second) }
                     if (asleep) { nightSum += hr; nightN++ } else { hSum[hh] += hr; hCnt[hh]++; if (hr < hMin) hMin = hr; if (hr > hMax) hMax = hr }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) { daySum += hr; dayN++ }
-                    if (!asleep && !inEx && (t.epochSecond / 60) !in moving) {
+                    val still = (t.epochSecond / 60).let { it !in moving && it !in light }
+                    if (!asleep && !inEx && still) {
                         val q = (t.atZone(zone).hour * 4 + t.atZone(zone).minute / 15).coerceIn(0, 95); qSum[q] += hr; qCnt[q]++
+                        if (hr >= rhr + (thr - rhr) * 0.45 && recentlyActive(t)) qAfter[q]++
                     }
-                    if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
+                    if (h in 7..21 && !asleep && !inEx && still) {
                         if (hr >= thr && pct < 0.6) { if (recentlyActive(t)) after += dt else { stress += dt; hStress[h] += dt } }
                         else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
                     }
@@ -510,7 +515,9 @@ class HealthRepo(private val ctx: Context) {
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 val curve = (0 until 96).map { q -> if (qCnt[q] == 0) -1 else { val v = qSum[q] / qCnt[q]
                     when { v <= rhr + 8 -> 0; v <= rhr + (thr - rhr) * 0.45 -> 1; v < thr -> 2; else -> 3 } } }
-                upd(k) { it.copy(stressCurve = curve, stressAfterMin = after) }
+                // Viertelstunden, deren erhöhter Puls überwiegend direkt nach Bewegung oder Training kam
+                val afterQ = (0 until 96).filter { q -> curve[q] >= 2 && qAfter[q] * 2 >= qCnt[q] }
+                upd(k) { it.copy(stressCurve = curve, stressAfterMin = after, stressAfterQ = afterQ) }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
