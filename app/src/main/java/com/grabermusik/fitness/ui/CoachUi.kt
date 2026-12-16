@@ -130,6 +130,7 @@ fun overviewTiles(d: AppData): List<Tile> {
 fun TileGrid(d: AppData, nav: Nav, hidden: List<String>, cols: Int = 2) {
     val p = LocalPal.current
     val tiles = rememberAsync(d) { overviewTiles(d) }.orEmpty().filter { it.id !in hidden }
+        .sortedBy { t -> d.settings.cardOrder.indexOf(t.id).let { if (it < 0) 1000 else it } }
     if (tiles.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tiles.chunked(cols).forEach { row ->

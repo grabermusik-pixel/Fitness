@@ -171,41 +171,6 @@ fun StressBar(stress: Double?, rec: Double?) {
     }
 }
 
-@Composable
-fun StressScreen(d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val s = remember(d) { Insights.stress(d) }
-    val days = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
-    Page {
-        BackRow("Gesundheit", nav.back)
-        H1("Stress")
-        StressCard(d, nav)
-        BigButton("Atemübung starten") { nav.go("atem:" + if ((s.stressMin ?: 0.0) > (s.recoveryMin ?: 0.0)) "Entspannen" else "Fokus") }
-        CardBox(pad = 14.dp) {
-            Lbl("Stressminuten der letzten 7 Tage")
-            Spacer(Modifier.height(8.dp))
-            Bars(days.map { d.day(it.toString()).stressMin }, days.map { if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }, p.warn, prev = days.map { d.day(it.toString()).recoveryMin }, height = 90.dp)
-            Lbl("Orange: Stress · hinterlegt: Erholung")
-        }
-        CardBox(pad = 16.dp) {
-            Lbl("Resilienz · 14 Tage")
-            T(s.resilience ?: "Noch zu wenig Daten", 22, FontWeight.Bold)
-            s.resilienceScore?.let { Bar(it / 100f, p.accent) }
-            Spacer(Modifier.height(4.dp))
-            Lbl("Wie gut du Belastung wegsteckst: Verhältnis von Erholung zu Stress tagsüber und wie erholsam du schläfst. Stufen: Eingeschränkt, Angemessen, Solide, Stark, Außergewöhnlich.")
-        }
-        CardBox(pad = 16.dp, border = if (s.cumulative == "Hoch" || s.cumulative == "Erhöht") p.warn else null) {
-            Lbl("Kumulativer Stress · 4 Wochen")
-            T(s.cumulative ?: "Noch zu wenig Daten", 22, FontWeight.Bold)
-            s.cumulativeScore?.let { Bar(it / 100f, if (it >= 55) p.warn else p.accent) }
-            Spacer(Modifier.height(4.dp))
-            Lbl(s.cumulativeText)
-            Lbl("Vergleicht Ruhepuls, HRV, Stressminuten und Schlaf der letzten vier Wochen mit den vier Wochen davor.")
-        }
-        Lbl("Stress zählt nur, wenn dein Puls in Ruhe deutlich über deinem Ruhepuls liegt – Bewegung und Training werden herausgerechnet.")
-    }
-}
-
 // ================= Atemübung
 data class BreathMode(val name: String, val sub: String, val phases: List<Pair<String, Int>>)
 val BREATH = listOf(

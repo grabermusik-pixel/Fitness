@@ -75,7 +75,7 @@ fun HealthTab(vm: MainVm, d: AppData, nav: Nav) {
             MonitorBanner(d, nav)
             val secs = healthSections(d.settings)
             @Composable fun section(sec: HealthSection, i: Int) {
-                val cards = sec.cards.filter { it.id !in d.settings.hiddenCards }
+                val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards }
                 if (cards.isEmpty()) return
                 if (sec.name != "Heute") T(sec.name, 13, FontWeight.SemiBold, LocalPal.current.muted, Modifier.padding(top = 8.dp))
                 if (sec.name == "Überblick") TileGrid(d, nav, d.settings.hiddenCards, if (wide) 3 else 2)
@@ -406,6 +406,7 @@ class HealthSection(val name: String, val cards: List<HealthCard>)
 private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
         HealthCard("form", "Tagesform, Schlaf, Energie") { _, d, n -> FormHero(d, n) },
+        HealthCard("stresstag", "Stress tagsüber") { _, d, n -> StressHomeCard(d, n) },
         HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },
         HealthCard("tagschlaf", "Nachfrage Tagschlaf") { vm, d, _ -> NapAskCard(vm, d) },
         HealthCard("energie", "Energie-Konto") { _, d, _ -> EnergyBankCard(d) },
@@ -426,8 +427,13 @@ private val HEALTH_SECTIONS = listOf(
 )
 fun healthSections(s: Settings): List<HealthSection> = HEALTH_SECTIONS.sortedBy { sec -> s.sectionOrder.indexOf(sec.name).let { if (it < 0) 100 + HEALTH_SECTIONS.indexOf(sec) else it } }
 
+/** Karten eines Abschnitts in deiner Reihenfolge; neue Karten hinten an ihrer Standardstelle. */
+fun orderedCards(sec: HealthSection, st: Settings): List<HealthCard> =
+    sec.cards.sortedBy { c -> st.cardOrder.indexOf(c.id).let { if (it < 0) 1000 + sec.cards.indexOf(c) else it } }
+
 @Composable
 fun CustomizeScreen(vm: MainVm, d: AppData, nav: Nav) {
+    val p = LocalPal.current
     val secs = healthSections(d.settings)
     fun move(name: String, dir: Int) {
         val order = secs.map { it.name }.toMutableList(); val i = order.indexOf(name); val j = i + dir
@@ -435,21 +441,40 @@ fun CustomizeScreen(vm: MainVm, d: AppData, nav: Nav) {
         order[i] = order[j]; order[j] = name
         vm.update { it.copy(settings = it.settings.copy(sectionOrder = order)) }
     }
+    fun moveCard(sec: HealthSection, id: String, dir: Int) {
+        val list = orderedCards(sec, d.settings).map { it.id }.toMutableList(); val i = list.indexOf(id); val j = i + dir
+        if (j !in list.indices) return
+        list[i] = list[j]; list[j] = id
+        // Reihenfolge dieses Abschnitts übernehmen, andere Abschnitte unverändert lassen
+        vm.update { x -> x.copy(settings = x.settings.copy(cardOrder = x.settings.cardOrder.filter { it !in list } + list)) }
+    }
     Page {
         BackRow("Gesundheit", nav.back)
-        H1("Seite anpassen")
-        Lbl("Abschnitte mit den Pfeilen verschieben, einzelne Karten ein- und ausblenden. Karten ohne Daten bleiben ohnehin unsichtbar.")
+        H1("Startseite anpassen")
+        Lbl("Mit den Pfeilen legst du die Reihenfolge fest, mit dem Schalter, ob eine Karte angezeigt wird. Karten ohne Daten bleiben ohnehin unsichtbar.")
         secs.forEachIndexed { i, sec ->
             CardBox(pad = 12.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    T(sec.name, 16, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (i > 0) T("↑", 20, FontWeight.Bold, LocalPal.current.accentText, Modifier.clickable { move(sec.name, -1) }.padding(horizontal = 14.dp, vertical = 8.dp))
-                    if (i < secs.size - 1) T("↓", 20, FontWeight.Bold, LocalPal.current.accentText, Modifier.clickable { move(sec.name, 1) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    T(sec.name, 17, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (i > 0) T("↑", 20, FontWeight.Bold, p.accentText, Modifier.clickable { move(sec.name, -1) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    if (i < secs.size - 1) T("↓", 20, FontWeight.Bold, p.accentText, Modifier.clickable { move(sec.name, 1) }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
-                sec.cards.forEach { c ->
-                    Toggle(c.title, null, c.id !in d.settings.hiddenCards) { on -> vm.update { it.copy(settings = it.settings.copy(hiddenCards = if (on) it.settings.hiddenCards - c.id else (it.settings.hiddenCards + c.id).distinct())) } }
+                val cards = orderedCards(sec, d.settings)
+                cards.forEachIndexed { k, c ->
+                    val on = c.id !in d.settings.hiddenCards
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            T("▲", 14, color = if (k > 0) p.accentText else p.line2, modifier = Modifier.clickable(enabled = k > 0) { moveCard(sec, c.id, -1) }.padding(4.dp))
+                            T("▼", 14, color = if (k < cards.size - 1) p.accentText else p.line2, modifier = Modifier.clickable(enabled = k < cards.size - 1) { moveCard(sec, c.id, 1) }.padding(4.dp))
+                        }
+                        T(c.title, 14, FontWeight.SemiBold, if (on) p.text else p.muted, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(on, { o -> vm.update { it.copy(settings = it.settings.copy(hiddenCards = if (o) it.settings.hiddenCards - c.id else (it.settings.hiddenCards + c.id).distinct())) } },
+                            colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = p.accent, checkedThumbColor = p.onAccent, uncheckedTrackColor = p.line2, uncheckedThumbColor = p.bg, uncheckedBorderColor = p.line2))
+                    }
+                    if (k < cards.size - 1) androidx.compose.material3.HorizontalDivider(color = p.line)
                 }
             }
         }
+        OutlineButton("Standard wiederherstellen") { vm.update { it.copy(settings = it.settings.copy(cardOrder = emptyList(), hiddenCards = emptyList(), sectionOrder = emptyList())) } }
     }
 }

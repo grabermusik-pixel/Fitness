@@ -59,7 +59,9 @@ data class Day(
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     val hourSteps: List<Int> = emptyList(),
-    val spo2: Double? = null,            // Sauerstoffsättigung der Nacht (Ring), %
+    val spo2: Double? = null,
+    val stressCurve: List<Int> = emptyList(), // je Viertelstunde: -1 keine Daten, 0 Ruhe, 1 entspannt, 2 angespannt, 3 Stress
+    val stressAfterMin: Double? = null,        // erhöhter Puls kurz nach Bewegung oder Training            // Sauerstoffsättigung der Nacht (Ring), %
     val hrMin: Double? = null, val hrMax: Double? = null,   // Puls tagsüber (Uhr)
     val hourHr: List<Double> = emptyList(),                 // Puls je Stunde (Uhr)
     val hyp: String? = null,             // Schlafphasen der Nacht in 5-Minuten-Schritten ab Bettzeit: W wach, R REM, L leicht, D tief
@@ -157,6 +159,7 @@ data class Settings(
     val backupUri: String = "",          // Ordner für die tägliche Sicherung
     val lastBackup: String = "",
     val hiddenCards: List<String> = emptyList(),
+    val cardOrder: List<String> = emptyList(),   // Reihenfolge der Karten auf der Startseite
     val sectionOrder: List<String> = emptyList(),
 )
 
