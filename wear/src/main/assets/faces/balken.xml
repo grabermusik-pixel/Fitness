@@ -96,15 +96,7 @@
       <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
       <Complication type="RANGED_VALUE">
           <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
-          <Condition>
-            <Expressions>
-              <Expression name="gut"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.7]]></Expression>
-              <Expression name="mittel"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.5]]></Expression>
-            </Expressions>
-            <Compare expression="gut"><PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.25, 1) * 140" /><Fill color="[CONFIGURATION.akzent.0]" /></RoundRectangle></PartDraw></Compare>
-            <Compare expression="mittel"><PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.25, 1) * 140" /><Fill color="#FFF2B544" /></RoundRectangle></PartDraw></Compare>
-            <Default><PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.25, 1) * 140" /><Fill color="#FFEF6B5E" /></RoundRectangle></PartDraw></Default>
-          </Condition>
+          <PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.25, 1) * 140" /><Fill color="[CONFIGURATION.akzent.0]" /></RoundRectangle></PartDraw>
           <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>

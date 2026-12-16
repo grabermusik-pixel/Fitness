@@ -146,12 +146,14 @@ class WearActivity : ComponentActivity() {
             try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.POST_NOTIFICATIONS), 1) } catch (_: Exception) { }
         if (intent?.getBooleanExtra("summary", false) == true) startScreen = "summary"
         intent?.getStringExtra("screen")?.let { startScreen = it }
+        intent?.getStringExtra("page")?.let { startScreen = "pager"; jumpTo.value = it }
 
         setContent { WearApp(state) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        intent.getStringExtra("page")?.let { startScreen = "pager"; jumpTo.value = it; setContent { WearApp(state) }; return }
         val sc = if (intent.getBooleanExtra("summary", false)) "summary" else intent.getStringExtra("screen")
         if (sc != null) { startScreen = sc; setContent { WearApp(state) } }
     }
@@ -181,6 +183,8 @@ fun WText(text: String, size: Int, weight: FontWeight = FontWeight.Normal, color
     Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, textAlign = align, maxLines = maxLines)
 
 var startScreen = "pager"
+/** Seite, auf die der Pager springen soll (vom Zifferblatt aus) */
+val jumpTo = mutableStateOf<String?>(null)
 
 @Composable
 fun WearApp(s: WatchState) {
@@ -212,7 +216,9 @@ fun WearApp(s: WatchState) {
 @Composable
 fun Pages(s: WatchState, go: (String) -> Unit) {
     val pages = buildList { if (s.question != null) add("frage"); add("form"); if (s.coachTitle != null) add("coach"); add("ziele"); add("belastung"); add("plan"); add("gewicht"); add("zb") }
-    val st = rememberPagerState(initialPage = if (s.question != null) 1 else 0) { pages.size }
+    val st = rememberPagerState(initialPage = jumpTo.value?.let { pages.indexOf(it) }?.takeIf { it >= 0 } ?: if (s.question != null) 1 else 0) { pages.size }
+    val jump by jumpTo
+    LaunchedEffect(jump) { jump?.let { pages.indexOf(it) }?.takeIf { it >= 0 }?.let { st.scrollToPage(it) }; jumpTo.value = null }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(st, Modifier.fillMaxSize()) { i ->
             when (pages[i]) {

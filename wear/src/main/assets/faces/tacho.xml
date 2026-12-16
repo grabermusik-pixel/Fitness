@@ -47,21 +47,9 @@
       <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingRoundBox x="155" y="50" width="140" height="84" cornerRadius="20" />
       <Complication type="RANGED_VALUE">
-          <Condition>
-            <Expressions>
-              <Expression name="gut"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.7]]></Expression>
-              <Expression name="mittel"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.5]]></Expression>
-            </Expressions>
-            <Compare expression="gut"><PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
             <Arc centerX="225" centerY="225" width="404" height="404" startAngle="0" endAngle="180"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 180" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="16" cap="ROUND" /></Arc>
-          </PartDraw></Compare>
-            <Compare expression="mittel"><PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
-            <Arc centerX="225" centerY="225" width="404" height="404" startAngle="0" endAngle="180"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 180" /><Stroke color="#FFF2B544" thickness="16" cap="ROUND" /></Arc>
-          </PartDraw></Compare>
-            <Default><PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
-            <Arc centerX="225" centerY="225" width="404" height="404" startAngle="0" endAngle="180"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 180" /><Stroke color="#FFEF6B5E" thickness="16" cap="ROUND" /></Arc>
-          </PartDraw></Default>
-          </Condition>
+          </PartDraw>
           <PartText x="155" y="50" width="140" height="62"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="56" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="155" y="112" width="140" height="20"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>

@@ -45,15 +45,7 @@
       <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingRoundBox x="170" y="52" width="110" height="66" cornerRadius="16" />
       <Complication type="RANGED_VALUE">
-          <Condition>
-            <Expressions>
-              <Expression name="gut"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.7]]></Expression>
-              <Expression name="mittel"><![CDATA[([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) >= 0.5]]></Expression>
-            </Expressions>
-            <Compare expression="gut"><PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw></Compare>
-            <Compare expression="mittel"><PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFF2B544" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw></Compare>
-            <Default><PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFEF6B5E" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw></Default>
-          </Condition>
+          <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw>
           <PartText x="170" y="52" width="110" height="44"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="38" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="170" y="96" width="110" height="18"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>

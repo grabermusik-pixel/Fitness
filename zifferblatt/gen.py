@@ -12,6 +12,9 @@ BLUE="#FF6FA8FF"; ORANGE="#FFF2B544"; GREY="#FF9AA4AE"; nl="\n"
 def txt(x,y,w,h,size,color,expr,fam="outfit_medium",align="CENTER",extra=""):
     return f'<PartText x="{x}" y="{y}" width="{w}" height="{h}"><Text align="{align}" ellipsis="TRUE"{extra}><Font family="{fam}" size="{size}" color="{color}"><Template>%s<Parameter expression="{expr}" /></Template></Font></Text></PartText>'
 def cond(fn):
+    # Farbe nach Bewertung wurde auf der Uhr nicht gezeichnet – darum die Akzentfarbe
+    return fn(ACC)
+def cond_old(fn):
     return f'''<Condition>
             <Expressions>
               <Expression name="gut"><![CDATA[{FR} >= 0.7]]></Expression>
@@ -97,7 +100,7 @@ TAIL='''
 </WatchFace>
 '''
 # ================= A: Große Zahlen
-RD=432; RT=4
+RD=430; RT=8
 def face_a():
     def ring(color):
         return f'''<PartDraw x="0" y="0" width="450" height="450">
@@ -105,7 +108,7 @@ def face_a():
           </PartDraw>
           <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="0">
             <Transform target="angle" value="{FRC} * 360" />
-            <Ellipse x="218" y="2" width="14" height="14"><Fill color="{color}" /></Ellipse>
+            <Ellipse x="216" y="1" width="18" height="18"><Fill color="{color}" /></Ellipse>
           </PartDraw>'''
     def row(slot,name,y,color,prov):
         body=f'''<PartDraw x="0" y="0" width="170" height="48"><RoundRectangle x="0" y="5" width="4" height="38" cornerRadiusX="2" cornerRadiusY="2"><Fill color="{color}" /></RoundRectangle></PartDraw>
@@ -128,12 +131,12 @@ def face_a():
           <TimeText format="mm" align="END" x="0" y="130" width="190" height="146" alpha="255"><Font family="{f[2]}" size="{f[3]}" color="{ACC}" /></TimeText>
         </DigitalClock>'''
     return head(0)+f'''
-    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="{RD}" height="{RD}" startAngle="0" endAngle="360"><Stroke color="#1CFFFFFF" thickness="{RT}" /></Arc></PartDraw>
+    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="{RD}" height="{RD}" startAngle="0" endAngle="360"><Stroke color="#33FFFFFF" thickness="{RT}" /></Arc></PartDraw>
 {date(226,92,170,"START")}
 {clocks(clk)}
     <ComplicationSlot slotId="0" displayName="s_ring" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       {policy("FormComplication","RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
-      <BoundingArc centerX="225" centerY="225" width="{RD}" height="{RD}" thickness="30" startAngle="0" endAngle="360" />
+      <BoundingArc centerX="225" centerY="225" width="{RD}" height="{RD}" thickness="30" startAngle="1" endAngle="359" />
       <Complication type="RANGED_VALUE">
           {cond(ring)}
       </Complication>
@@ -165,7 +168,7 @@ def face_b():
         return f'''
     <ComplicationSlot slotId="{i}" displayName="{name}" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       {policy(prov,"RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
-      <BoundingArc centerX="225" centerY="225" width="{d}" height="{d}" thickness="14" startAngle="0" endAngle="360" />
+      <BoundingArc centerX="225" centerY="225" width="{d}" height="{d}" thickness="14" startAngle="1" endAngle="359" />
       <Complication type="RANGED_VALUE">
           {cond(draw) if color is None else draw(color)}
           {lab}
@@ -380,7 +383,7 @@ def face_h():
         return f'''
     <ComplicationSlot slotId="{i}" displayName="{name}" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       {policy(prov,"RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
-      <BoundingArc centerX="225" centerY="225" width="{2*r}" height="{2*r}" thickness="16" startAngle="0" endAngle="360" />
+      <BoundingArc centerX="225" centerY="225" width="{2*r}" height="{2*r}" thickness="16" startAngle="1" endAngle="359" />
       <Complication type="RANGED_VALUE">
           {cond(draw) if color is None else draw(color)}
           {lab}
