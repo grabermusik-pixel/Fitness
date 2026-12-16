@@ -1,5 +1,6 @@
 package com.grabermusik.fitness
 
+import kotlinx.coroutines.tasks.await
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -100,6 +101,25 @@ object WatchNotify {
 }
 
 /** Empfängt Daten vom Handy auch dann, wenn die App auf der Uhr geschlossen ist: Zifferblatt bleibt aktuell, Hinweise tippen an. */
+/** Akkustand der Uhr ans Handy melden (höchstens alle 10 Minuten oder wenn er sich ändert) */
+fun sendBattery(c: Context) {
+    try {
+        val b = c.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val level = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val charging = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val p = c.getSharedPreferences("fitness", Context.MODE_PRIVATE)
+        val body = "$level|$charging"
+        if (body == p.getString("bat_last", null) && System.currentTimeMillis() - p.getLong("bat_t", 0) < 10 * 60_000L) return
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                val nodes = com.google.android.gms.wearable.Wearable.getNodeClient(c).connectedNodes.await()
+                nodes.forEach { n -> com.google.android.gms.wearable.Wearable.getMessageClient(c).sendMessage(n.id, "/battery", body.toByteArray()).await() }
+                p.edit().putString("bat_last", body).putLong("bat_t", System.currentTimeMillis()).apply()
+            }
+        }
+    } catch (_: Exception) { }
+}
+
 class WatchListener : com.google.android.gms.wearable.WearableListenerService() {
     override fun onDataChanged(buf: com.google.android.gms.wearable.DataEventBuffer) {
         buf.forEach { e ->
@@ -107,7 +127,7 @@ class WatchListener : com.google.android.gms.wearable.WearableListenerService() 
                 if (e.type != com.google.android.gms.wearable.DataEvent.TYPE_CHANGED) return@forEach
                 val m = com.google.android.gms.wearable.DataMapItem.fromDataItem(e.dataItem).dataMap
                 when (e.dataItem.uri.path) {
-                    "/state" -> m.getString("json")?.let { Link.save(this, it) }
+                    "/state" -> { m.getString("json")?.let { Link.save(this, it) }; sendBattery(this) }
                     "/nudge" -> if (System.currentTimeMillis() - m.getLong("t") < 10 * 60_000L) {
                         val stress = m.getString("type") == "stress"
                         WatchNotify.show(this, 72, m.getString("title") ?: "Coach", (m.getString("text") ?: "") + if (stress) " Tippe für die Atemübung." else "", if (stress) "atem" else "pager")

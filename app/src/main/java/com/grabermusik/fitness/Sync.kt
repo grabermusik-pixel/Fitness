@@ -226,6 +226,7 @@ class PhoneListener : WearableListenerService() {
                 "/ask" -> { WearSync.put(this, "/answer", mapOf("q" to s, "a" to Ask.answer(s, store.value))); return }
                 "/journal" -> { val l = s.split("\n"); val day = l.first(); store.update { d -> d.copy(journal = d.journal + (day to l.drop(1).filter { it.isNotBlank() })) } }
                 "/sync" -> runBlocking(Dispatchers.IO) { withTimeoutOrNull(25_000) { Engine.syncAll(this@PhoneListener) } }
+                "/battery" -> { val (lv, ch) = s.split("|"); store.update { d -> d.copy(watchBattery = lv.toIntOrNull(), watchCharging = ch == "true", watchBatteryAt = System.currentTimeMillis()) }; return }
             }
             store.update { Scores.recomputeAll(it) }
             WearSync.push(this)

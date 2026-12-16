@@ -183,6 +183,7 @@ data class AppData(
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
     val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
     val napOk: Map<String, Boolean> = emptyMap(),
+    val watchBattery: Int? = null, val watchCharging: Boolean = false, val watchBatteryAt: Long = 0,   // Akku der Uhr, von der Uhr gemeldet
     val manualNaps: Map<String, List<String>> = emptyMap(),   // Schlaftag → von dir eingetragene Tagschläfe "HH:mm–HH:mm"      // Datum → erkannten Tagschlaf bestätigt oder abgelehnt
     val sportOverride: Map<String, String> = emptyMap(), // Training → von dir geänderte Sportart
 )

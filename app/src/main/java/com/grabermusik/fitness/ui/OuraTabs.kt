@@ -131,6 +131,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("☰", 26, color = Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("einstellungen") }.padding(6.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(dateText(), 14, color = Color.White.copy(alpha = 0.85f)); SyncLine(vm, d) }
+                WatchBattery(d)
                 T("+", 28, FontWeight.Light, Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("nachtragen:Messwert") }.padding(horizontal = 10.dp))
             }
             // Wertekreise: alle sechs passen nebeneinander
@@ -174,6 +175,21 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 Spacer(Modifier.height(90.dp))
             }
         }
+    }
+}
+
+/** Kleine Akkuanzeige der Uhr oben in der Ecke; grau, wenn der Wert älter als 2 Stunden ist */
+@Composable private fun WatchBattery(d: AppData) {
+    val lv = d.watchBattery ?: return
+    val fresh = System.currentTimeMillis() - d.watchBatteryAt < 2 * 3600_000L
+    val col = if (!fresh) Color.White.copy(alpha = 0.45f) else if (d.watchCharging) Color(0xFF6CCFAE) else if (lv <= 20) Color(0xFFE9967A) else Color.White.copy(alpha = 0.9f)
+    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.25f)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Uhr-Symbol: Kreis mit Armband
+        Canvas(Modifier.size(12.dp)) {
+            drawRoundRect(col, Offset(size.width * 0.3f, 0f), Size(size.width * 0.4f, size.height), CornerRadius(1.dp.toPx()))
+            drawCircle(Color(0xFF1A1A1A), size.width * 0.36f, center); drawCircle(col, size.width * 0.36f, center, style = Stroke(1.5.dp.toPx()))
+        }
+        Spacer(Modifier.width(4.dp)); T((if (d.watchCharging) "⚡" else "") + "$lv %", 12, FontWeight.Medium, col)
     }
 }
 
