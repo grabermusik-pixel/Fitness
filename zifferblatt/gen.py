@@ -456,7 +456,7 @@ HB=[(0,"s_h1","FormComplication"),(1,"s_h2","SleepComplication"),(2,"s_h3","Acti
 HX=[69,147,225,303,381]; HY=258; HD=70
 def bubble(slot,name,cx,prov):
     w=HD+8; h=HD+24; o=4; r=HD//2
-    circ=f'<PartDraw x="0" y="0" width="{w}" height="{h}"><Ellipse x="{o}" y="0" width="{HD}" height="{HD}"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>'
+    circ=f'<PartDraw x="0" y="0" width="{w}" height="{h}"><Ellipse x="{o}" y="0" width="{HD}" height="{HD}"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="{w}" height="{h}"><Arc centerX="{o+r}" centerY="{r}" width="{HD-1}" height="{HD-1}" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>'
     ring=f'<PartDraw x="0" y="0" width="{w}" height="{h}"><Arc centerX="{o+r}" centerY="{r}" width="{HD-4}" height="{HD-4}" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{ACC}" thickness="3" cap="ROUND" /></Arc></PartDraw>'
     val=txt(o,r-17,HD,32,24,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_medium")
     lab=txt(0,HD+3,w,19,13,"#FFDDE3E8","[COMPLICATION.TITLE]","outfit_medium")
@@ -487,11 +487,13 @@ def face_j():
     kcal=f'''
     <ComplicationSlot slotId="7" displayName="s_kcal" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="100" isCustomizable="TRUE">
       {policy("KcalComplication","RANGED_VALUE","STEP_COUNT","RANGED_VALUE")}
-      <BoundingBox x="60" y="0" width="330" height="100" />
+      <BoundingRoundBox x="60" y="0" width="330" height="100" cornerRadius="30" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="450" height="450">
-            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Stroke color="#B3FFFFFF" thickness="1.5" /></Arc>
-            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Transform target="endAngle" value="300 + {FRC} * 120" /><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Arc>
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="-60">
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="0" endAngle="120"><Stroke color="#B3FFFFFF" thickness="1.5" /></Arc>
+          </PartDraw>
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="-60">
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="0" endAngle="120"><Transform target="endAngle" value="{FRC} * 120" /><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Arc>
           </PartDraw>
           {txt(125,44,200,26,22,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_medium")}
           {txt(125,68,200,18,11,"#FFDDE3E8","[COMPLICATION.TITLE]","outfit_semibold")}
@@ -500,7 +502,7 @@ def face_j():
     sky='''
     <PartDraw x="0" y="0" width="450" height="450">
       <Variant mode="AMBIENT" target="alpha" value="0" />
-      <Rectangle x="0" y="0" width="450" height="450"><Fill color="#00000000"><LinearGradient startX="225" startY="0" endX="225" endY="450" colors="#00000000 #00000000 #3AE8A27A #55301828" positions="0.0 0.45 0.78 1.0" /></Fill></Rectangle>
+      <Ellipse x="-125" y="250" width="700" height="500"><Fill color="#00FFFFFF"><RadialGradient centerX="225" centerY="500" radius="330" colors="#44E8A27A #00E8A27A" positions="0.0 1.0" /></Fill></Ellipse>
     </PartDraw>'''
     return head(6)+sky+f'''
     <PartDraw x="0" y="0" width="450" height="450"><Variant mode="AMBIENT" target="alpha" value="0" />{dots}</PartDraw>

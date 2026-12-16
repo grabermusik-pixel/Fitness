@@ -42,7 +42,7 @@
     </PartDraw>
     <PartDraw x="0" y="0" width="450" height="450">
       <Variant mode="AMBIENT" target="alpha" value="0" />
-      <Rectangle x="0" y="0" width="450" height="450"><Fill color="#00000000"><LinearGradient startX="225" startY="0" endX="225" endY="450" colors="#00000000 #00000000 #3AE8A27A #55301828" positions="0.0 0.45 0.78 1.0" /></Fill></Rectangle>
+      <Ellipse x="-125" y="250" width="700" height="500"><Fill color="#00FFFFFF"><RadialGradient centerX="225" centerY="500" radius="330" colors="#44E8A27A #00E8A27A" positions="0.0 1.0" /></Fill></Ellipse>
     </PartDraw>
     <PartDraw x="0" y="0" width="450" height="450"><Variant mode="AMBIENT" target="alpha" value="0" /><Ellipse x="102" y="56" width="6" height="6"><Fill color="#CCFFFFFF" /></Ellipse><Ellipse x="179" y="21" width="6" height="6"><Fill color="#CCFFFFFF" /></Ellipse><Ellipse x="265" y="21" width="6" height="6"><Fill color="#CCFFFFFF" /></Ellipse><Ellipse x="342" y="56" width="6" height="6"><Fill color="#CCFFFFFF" /></Ellipse></PartDraw>
     <ListConfiguration id="schrift">
@@ -89,11 +89,13 @@
 
     <ComplicationSlot slotId="7" displayName="s_kcal" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="100" isCustomizable="TRUE">
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="RANGED_VALUE" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.KcalComplication" primaryProviderType="RANGED_VALUE" />
-      <BoundingBox x="60" y="0" width="330" height="100" />
+      <BoundingRoundBox x="60" y="0" width="330" height="100" cornerRadius="30" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="450" height="450">
-            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Stroke color="#B3FFFFFF" thickness="1.5" /></Arc>
-            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="300" endAngle="420"><Transform target="endAngle" value="300 + clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 120" /><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Arc>
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="-60">
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="0" endAngle="120"><Stroke color="#B3FFFFFF" thickness="1.5" /></Arc>
+          </PartDraw>
+          <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="-60">
+            <Arc centerX="225" centerY="225" width="388" height="388" startAngle="0" endAngle="120"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 120" /><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Arc>
           </PartDraw>
           <PartText x="125" y="44" width="200" height="26"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="22" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="125" y="68" width="200" height="18"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="11" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
@@ -104,13 +106,13 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="4" y="0" width="70" height="70" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="66" height="66" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="3" cap="ROUND" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -119,13 +121,13 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.SleepComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="4" y="0" width="70" height="70" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="66" height="66" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="3" cap="ROUND" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -134,13 +136,13 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.ActivityComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="4" y="0" width="70" height="70" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="66" height="66" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="3" cap="ROUND" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -149,13 +151,13 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.PulseComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="4" y="0" width="70" height="70" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="66" height="66" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="3" cap="ROUND" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -164,13 +166,13 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.StressComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="4" y="0" width="70" height="70" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="66" height="66" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="3" cap="ROUND" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
       <Complication type="SHORT_TEXT">
-          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /><Stroke color="#38FFFFFF" thickness="1.5" /></Ellipse></PartDraw>
+          <PartDraw x="0" y="0" width="78" height="94"><Ellipse x="4" y="0" width="70" height="70"><Fill color="#24FFFFFF" /></Ellipse></PartDraw><PartDraw x="0" y="0" width="78" height="94"><Arc centerX="39" centerY="35" width="69" height="69" startAngle="0" endAngle="360"><Stroke color="#38FFFFFF" thickness="1.5" /></Arc></PartDraw>
           <PartText x="4" y="18" width="70" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="24" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="0" y="73" width="78" height="19"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FFDDE3E8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
