@@ -3,7 +3,7 @@ import math, os
 from PIL import Image, ImageDraw, ImageFont
 P='com.grabermusik.fitness/com.grabermusik.fitness.'
 ACC='[CONFIGURATION.akzent.0]'
-FR='([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])'
+FR='(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001)'
 FRC=f'clamp({FR}, 0.02, 1)'
 ACCS=[("c_gruen","#FF5FD4A0"),("c_blau","#FF6FA8FF"),("c_orange","#FFF2B544"),("c_pink","#FFFF6FA5"),("c_violett","#FFB08CFF"),("c_weiss","#FFFFFFFF"),("c_rot","#FFFF6B5E"),("c_tuerkis","#FF4DD8E6"),("c_gelb","#FFFFE066"),("c_limette","#FFB6F23C")]
 BGS=[("b_nacht","#FF0A1622"),("b_schwarz","#FF000000"),("b_wald","#FF0C2A1E"),("b_wein","#FF331018"),("b_aubergine","#FF1C1030"),("b_anthrazit","#FF202327"),("b_ozean","#FF06262E"),("b_kaffee","#FF2E1D10")]
@@ -100,7 +100,7 @@ TAIL='''
 </WatchFace>
 '''
 # ================= A: Große Zahlen
-RD=430; RT=8
+RD=402; RT=8
 def face_a():
     def ring(color):
         return f'''<PartDraw x="0" y="0" width="450" height="450">
@@ -108,7 +108,7 @@ def face_a():
           </PartDraw>
           <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="0">
             <Transform target="angle" value="{FRC} * 360" />
-            <Ellipse x="216" y="1" width="18" height="18"><Fill color="{color}" /></Ellipse>
+            <Ellipse x="216" y="15" width="18" height="18"><Fill color="{color}" /></Ellipse>
           </PartDraw>'''
     def row(slot,name,y,color,prov):
         body=f'''<PartDraw x="0" y="0" width="170" height="48"><RoundRectangle x="0" y="5" width="4" height="38" cornerRadiusX="2" cornerRadiusY="2"><Fill color="{color}" /></RoundRectangle></PartDraw>
@@ -156,7 +156,7 @@ def face_a():
       </Complication>
     </ComplicationSlot>{ask(203,384,44,False)}'''+TAIL
 # ================= B: Ringe
-RINGS=[(213,"s_r1","FormComplication",None,150),(197,"s_r2","EnergyComplication",BLUE,225),(181,"s_r3","StrainComplication",ORANGE,300)]
+RINGS=[(198,"s_r1","FormComplication",None,150),(182,"s_r2","EnergyComplication",BLUE,225),(166,"s_r3","StrainComplication",ORANGE,300)]
 def face_b():
     def ringslot(i,r,name,prov,color,lx):
         d=2*r
@@ -264,7 +264,7 @@ def coachline(x,y,w,size=16):
 def face_d():
     ticks=[]
     for i in range(60):
-        a=math.radians(i*6); big=i%5==0; r0=218; r1=200 if big else 211
+        a=math.radians(i*6); big=i%5==0; r0=204; r1=186 if big else 197
         col=ACC if i==0 else ("#CCFFFFFF" if big else "#44FFFFFF")
         ticks.append(f'      <Line startX="{225+r0*math.sin(a):.1f}" startY="{225-r0*math.cos(a):.1f}" endX="{225+r1*math.sin(a):.1f}" endY="{225-r1*math.cos(a):.1f}"><Stroke color="{col}" thickness="{4 if big else 2}" cap="ROUND" /></Line>')
     fontcfg='    <ListConfiguration id="schrift" displayName="schrift" defaultValue="0">\n'+nl.join(f'      <ListOption id="{i}" displayName="{f[0]}" />' for i,f in enumerate(FONTS))+'\n    </ListConfiguration>\n'
@@ -313,7 +313,7 @@ def face_e():
 # ================= F: Tacho
 def face_f():
     def gauge(c): return f'''<PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
-            <Arc centerX="225" centerY="225" width="404" height="404" startAngle="0" endAngle="180"><Transform target="endAngle" value="{FRC} * 180" /><Stroke color="{c}" thickness="16" cap="ROUND" /></Arc>
+            <Arc centerX="225" centerY="225" width="384" height="384" startAngle="0" endAngle="180"><Transform target="endAngle" value="{FRC} * 180" /><Stroke color="{c}" thickness="16" cap="ROUND" /></Arc>
           </PartDraw>'''
     def pill(slot,name,x,prov,color):
         body=f'<PartDraw x="0" y="0" width="92" height="52"><RoundRectangle x="0" y="0" width="92" height="52" cornerRadiusX="18" cornerRadiusY="18"><Fill color="#17FFFFFF" /></RoundRectangle><Ellipse x="12" y="10" width="8" height="8"><Fill color="{color}" /></Ellipse></PartDraw>'+"\n          "+txt(24,5,62,18,12,GREY,"[COMPLICATION.TITLE]","outfit_medium","START")+"\n          "+txt(6,22,80,28,22,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")
@@ -330,7 +330,7 @@ def face_f():
     </ComplicationSlot>'''
     return head(5)+f'''
     <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" angle="270">
-      <Arc centerX="225" centerY="225" width="404" height="404" startAngle="0" endAngle="180"><Stroke color="#1AFFFFFF" thickness="16" cap="ROUND" /></Arc>
+      <Arc centerX="225" centerY="225" width="384" height="384" startAngle="0" endAngle="180"><Stroke color="#1AFFFFFF" thickness="16" cap="ROUND" /></Arc>
     </PartDraw>
     <ComplicationSlot slotId="0" displayName="s_tacho" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       {policy("FormComplication","RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
@@ -368,7 +368,7 @@ def face_g():
 {date(125,36,200,"CENTER")}
 {clocks(line_clock(52,92,86/136))}{coachline(72,148,306,16)}{barslot(1,"s_b1",117,"FormComplication",None)}{barslot(2,"s_b2",189,"EnergyComplication",BLUE)}{barslot(3,"s_b3",261,"StrainComplication",ORANGE)}{barslot(4,"s_b4",333,"StepsComplication","#FF4DD8E6")}{ask(205,384,40,False)}'''+TAIL
 # ================= H: Orbit
-ORBITS=[(212,"s_r1","FormComplication",None,150),(192,"s_r2","EnergyComplication",BLUE,225),(172,"s_r3","StrainComplication",ORANGE,300)]
+ORBITS=[(198,"s_r1","FormComplication",None,150),(180,"s_r2","EnergyComplication",BLUE,225),(162,"s_r3","StrainComplication",ORANGE,300)]
 def face_h():
     def orbit(i,r,name,prov,color,lx):
         def draw(c): return f'''<PartDraw x="0" y="0" width="450" height="450">
@@ -411,7 +411,7 @@ def face_h():
 # ================= I: Segmente
 def face_i():
     DASH='dashIntervals="14.2 7.58"'
-    def seg(c): return f'<PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{c}" thickness="20" {DASH} /></Arc></PartDraw>'
+    def seg(c): return f'<PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="392" height="392" startAngle="0" endAngle="360"><Transform target="endAngle" value="{FRC} * 360" /><Stroke color="{c}" thickness="20" {DASH} /></Arc></PartDraw>'
     def pill(slot,name,x,prov,color):
         body=f'<PartDraw x="0" y="0" width="92" height="52"><RoundRectangle x="0" y="0" width="92" height="52" cornerRadiusX="18" cornerRadiusY="18"><Fill color="#17FFFFFF" /></RoundRectangle><Ellipse x="12" y="10" width="8" height="8"><Fill color="{color}" /></Ellipse></PartDraw>'+"\n          "+txt(24,5,62,18,12,GREY,"[COMPLICATION.TITLE]","outfit_medium","START")+"\n          "+txt(6,22,80,28,22,"#FFFFFFFF","[COMPLICATION.TEXT]","outfit_semibold")
         return f'''
@@ -426,7 +426,7 @@ def face_i():
       </Complication>
     </ComplicationSlot>'''
     return head(1)+f'''
-    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Stroke color="#20FFFFFF" thickness="20" {DASH} /></Arc></PartDraw>
+    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="392" height="392" startAngle="0" endAngle="360"><Stroke color="#20FFFFFF" thickness="20" {DASH} /></Arc></PartDraw>
     <ComplicationSlot slotId="0" displayName="s_ring" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       {policy("FormComplication","RANGED_VALUE","WATCH_BATTERY","RANGED_VALUE")}
       <BoundingRoundBox x="170" y="52" width="110" height="66" cornerRadius="16" />
@@ -507,7 +507,7 @@ def ringp(d,cx,cy,fr,c,v,l):
 def prev_d():
     im,d=canvas((32,35,39))
     for i in range(60):
-        a=math.radians(i*6); big=i%5==0; r0=218; r1=200 if big else 211
+        a=math.radians(i*6); big=i%5==0; r0=204; r1=186 if big else 197
         d.line([((225+r0*math.sin(a))*K,(225-r0*math.cos(a))*K),((225+r1*math.sin(a))*K,(225-r1*math.cos(a))*K)],fill=A if i==0 else ((255,255,255,204) if big else (255,255,255,68)),width=(4 if big else 2)*K)
     T(d,225,85,'Di 15. Dez','medium',15,G); T(d,225,112,'Guter Tag fürs Training','medium',15,Wc); spark(d,225,148,12,A)
     ringp(d,120,232,.84,A,'84','Form'); ringp(d,330,232,.71,Bc,'71','Energie'); ringp(d,225,330,.45,Oc,'9,4','Belastung')
@@ -522,7 +522,7 @@ def prev_e():
     d.rounded_rectangle([125*K,316*K,325*K,320*K],radius=2*K,fill=(255,255,255,40)); d.rounded_rectangle([125*K,316*K,(125+200*.84)*K,320*K],radius=2*K,fill=A)
     T(d,225,337,'Form 84','medium',14,G); spark(d,225,384,13,A); return fin(im,'minimal')
 def prev_f():
-    im,d=canvas((32,35,39)); arc(d,202,270,450,(255,255,255,26),16); arc(d,202,270,270+180*.84,A,16)
+    im,d=canvas((32,35,39)); arc(d,192,270,450,(255,255,255,26),16); arc(d,192,270,270+180*.84,A,16)
     T(d,225,80,'84','semibold',56,Wc); T(d,225,122,'Form','medium',14,G); T(d,225,151,'Di 15. Dez','medium',15,G)
     T(d,220,210,'10','semibold',92,Wc,'rm'); T(d,230,210,'08','light',92,A,'lm'); T(d,225,280,'Guter Tag fürs Training','medium',16,Wc)
     for x,l,v,c in ((75,'Energie','71',Bc),(179,'Last','9,4',Oc),(283,'fehlen','3,2k',Wc)):
@@ -545,7 +545,7 @@ def prev_h():
 def prev_i():
     im,d=canvas((0,0,0))
     for i in range(60):
-        a0=i*6; col=A if i<50 else (255,255,255,32); arc(d,208,a0,a0+3.9,col,20,False)
+        a0=i*6; col=A if i<50 else (255,255,255,32); arc(d,196,a0,a0+3.7,col,20,False)
     T(d,225,74,'84','semibold',38,Wc); T(d,225,105,'Form','medium',13,G); T(d,225,135,'Di 15. Dez','medium',15,G); T(d,220,196,'10','semibold',100,Wc,'rm'); T(d,230,196,'08','light',100,A,'lm')
     T(d,225,266,'Guter Tag fürs Training','semibold',17,Wc); T(d,225,289,'Belastungsziel 10–14','medium',14,G)
     for x,l,v,c in ((127,'Energie','71',Bc),(231,'Last','9,4',Oc)):

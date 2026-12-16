@@ -33,66 +33,66 @@
       <Ellipse x="-75" y="-140" width="600" height="600"><Fill color="#00FFFFFF"><RadialGradient centerX="300" centerY="300" radius="300" colors="#24FFFFFF #00FFFFFF" positions="0.0 1.0" /></Fill></Ellipse>
     </PartDraw>
     <PartDraw x="0" y="0" width="450" height="450">
-      <Line startX="225.0" startY="7.0" endX="225.0" endY="25.0"><Stroke color="[CONFIGURATION.akzent.0]" thickness="4" cap="ROUND" /></Line>
-      <Line startX="247.8" startY="8.2" endX="247.1" endY="15.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="270.3" startY="11.8" endX="268.9" endY="18.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="292.4" startY="17.7" endX="290.2" endY="24.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="313.7" startY="25.8" endX="310.8" endY="32.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="334.0" startY="36.2" endX="325.0" endY="51.8"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="353.1" startY="48.6" endX="349.0" endY="54.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="370.9" startY="63.0" endX="366.2" endY="68.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="387.0" startY="79.1" endX="381.8" endY="83.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="401.4" startY="96.9" endX="395.7" endY="101.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="413.8" startY="116.0" endX="398.2" endY="125.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="424.2" startY="136.3" endX="417.8" endY="139.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="432.3" startY="157.6" endX="425.7" endY="159.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="438.2" startY="179.7" endX="431.4" endY="181.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="441.8" startY="202.2" endX="434.8" endY="202.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="443.0" startY="225.0" endX="425.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="441.8" startY="247.8" endX="434.8" endY="247.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="438.2" startY="270.3" endX="431.4" endY="268.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="432.3" startY="292.4" endX="425.7" endY="290.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="424.2" startY="313.7" endX="417.8" endY="310.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="413.8" startY="334.0" endX="398.2" endY="325.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="401.4" startY="353.1" endX="395.7" endY="349.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="387.0" startY="370.9" endX="381.8" endY="366.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="370.9" startY="387.0" endX="366.2" endY="381.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="353.1" startY="401.4" endX="349.0" endY="395.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="334.0" startY="413.8" endX="325.0" endY="398.2"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="313.7" startY="424.2" endX="310.8" endY="417.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="292.4" startY="432.3" endX="290.2" endY="425.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="270.3" startY="438.2" endX="268.9" endY="431.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="247.8" startY="441.8" endX="247.1" endY="434.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="225.0" startY="443.0" endX="225.0" endY="425.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="202.2" startY="441.8" endX="202.9" endY="434.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="179.7" startY="438.2" endX="181.1" endY="431.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="157.6" startY="432.3" endX="159.8" endY="425.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="136.3" startY="424.2" endX="139.2" endY="417.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="116.0" startY="413.8" endX="125.0" endY="398.2"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="96.9" startY="401.4" endX="101.0" endY="395.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="79.1" startY="387.0" endX="83.8" endY="381.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="63.0" startY="370.9" endX="68.2" endY="366.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="48.6" startY="353.1" endX="54.3" endY="349.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="36.2" startY="334.0" endX="51.8" endY="325.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="25.8" startY="313.7" endX="32.2" endY="310.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="17.7" startY="292.4" endX="24.3" endY="290.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="11.8" startY="270.3" endX="18.6" endY="268.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="8.2" startY="247.8" endX="15.2" endY="247.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="7.0" startY="225.0" endX="25.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="8.2" startY="202.2" endX="15.2" endY="202.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="11.8" startY="179.7" endX="18.6" endY="181.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="17.7" startY="157.6" endX="24.3" endY="159.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="25.8" startY="136.3" endX="32.2" endY="139.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="36.2" startY="116.0" endX="51.8" endY="125.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="48.6" startY="96.9" endX="54.3" endY="101.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="63.0" startY="79.1" endX="68.2" endY="83.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="79.1" startY="63.0" endX="83.8" endY="68.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="96.9" startY="48.6" endX="101.0" endY="54.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="116.0" startY="36.2" endX="125.0" endY="51.8"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
-      <Line startX="136.3" startY="25.8" endX="139.2" endY="32.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="157.6" startY="17.7" endX="159.8" endY="24.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="179.7" startY="11.8" endX="181.1" endY="18.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
-      <Line startX="202.2" startY="8.2" endX="202.9" endY="15.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="225.0" startY="21.0" endX="225.0" endY="39.0"><Stroke color="[CONFIGURATION.akzent.0]" thickness="4" cap="ROUND" /></Line>
+      <Line startX="246.3" startY="22.1" endX="245.6" endY="29.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="267.4" startY="25.5" endX="266.0" endY="32.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="288.0" startY="31.0" endX="285.9" endY="37.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="308.0" startY="38.6" endX="305.1" endY="45.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="327.0" startY="48.3" endX="318.0" endY="63.9"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="344.9" startY="60.0" endX="340.8" endY="65.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="361.5" startY="73.4" endX="356.8" endY="78.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="376.6" startY="88.5" endX="371.4" endY="93.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="390.0" startY="105.1" endX="384.4" endY="109.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="401.7" startY="123.0" endX="386.1" endY="132.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="411.4" startY="142.0" endX="405.0" endY="144.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="419.0" startY="162.0" endX="412.4" endY="164.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="424.5" startY="182.6" endX="417.7" endY="184.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="427.9" startY="203.7" endX="420.9" endY="204.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="429.0" startY="225.0" endX="411.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="427.9" startY="246.3" endX="420.9" endY="245.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="424.5" startY="267.4" endX="417.7" endY="266.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="419.0" startY="288.0" endX="412.4" endY="285.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="411.4" startY="308.0" endX="405.0" endY="305.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="401.7" startY="327.0" endX="386.1" endY="318.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="390.0" startY="344.9" endX="384.4" endY="340.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="376.6" startY="361.5" endX="371.4" endY="356.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="361.5" startY="376.6" endX="356.8" endY="371.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="344.9" startY="390.0" endX="340.8" endY="384.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="327.0" startY="401.7" endX="318.0" endY="386.1"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="308.0" startY="411.4" endX="305.1" endY="405.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="288.0" startY="419.0" endX="285.9" endY="412.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="267.4" startY="424.5" endX="266.0" endY="417.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="246.3" startY="427.9" endX="245.6" endY="420.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="225.0" startY="429.0" endX="225.0" endY="411.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="203.7" startY="427.9" endX="204.4" endY="420.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="182.6" startY="424.5" endX="184.0" endY="417.7"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="162.0" startY="419.0" endX="164.1" endY="412.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="142.0" startY="411.4" endX="144.9" endY="405.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="123.0" startY="401.7" endX="132.0" endY="386.1"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="105.1" startY="390.0" endX="109.2" endY="384.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="88.5" startY="376.6" endX="93.2" endY="371.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="73.4" startY="361.5" endX="78.6" endY="356.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="60.0" startY="344.9" endX="65.6" endY="340.8"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="48.3" startY="327.0" endX="63.9" endY="318.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="38.6" startY="308.0" endX="45.0" endY="305.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="31.0" startY="288.0" endX="37.6" endY="285.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="25.5" startY="267.4" endX="32.3" endY="266.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="22.1" startY="246.3" endX="29.1" endY="245.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="21.0" startY="225.0" endX="39.0" endY="225.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="22.1" startY="203.7" endX="29.1" endY="204.4"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="25.5" startY="182.6" endX="32.3" endY="184.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="31.0" startY="162.0" endX="37.6" endY="164.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="38.6" startY="142.0" endX="45.0" endY="144.9"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="48.3" startY="123.0" endX="63.9" endY="132.0"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="60.0" startY="105.1" endX="65.6" endY="109.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="73.4" startY="88.5" endX="78.6" endY="93.2"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="88.5" startY="73.4" endX="93.2" endY="78.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="105.1" startY="60.0" endX="109.2" endY="65.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="123.0" startY="48.3" endX="132.0" endY="63.9"><Stroke color="#CCFFFFFF" thickness="4" cap="ROUND" /></Line>
+      <Line startX="142.0" startY="38.6" endX="144.9" endY="45.0"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="162.0" startY="31.0" endX="164.1" endY="37.6"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="182.6" startY="25.5" endX="184.0" endY="32.3"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
+      <Line startX="203.7" startY="22.1" endX="204.4" endY="29.1"><Stroke color="#44FFFFFF" thickness="2" cap="ROUND" /></Line>
     </PartDraw>
     <PartText x="125" y="74" width="200" height="22">
       <Text align="CENTER"><Font family="outfit_medium" size="15" color="#FF9AA4AE"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font></Text>
@@ -102,7 +102,7 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="0" y="0" width="92" height="92" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="6" cap="ROUND" /></Arc></PartDraw>
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="6" cap="ROUND" /></Arc></PartDraw>
           <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -116,7 +116,7 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.EnergyComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="0" y="0" width="92" height="92" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FF6FA8FF" thickness="6" cap="ROUND" /></Arc></PartDraw>
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="#FF6FA8FF" thickness="6" cap="ROUND" /></Arc></PartDraw>
           <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>
@@ -130,7 +130,7 @@
       <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.StrainComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingOval x="0" y="0" width="92" height="92" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="#FFF2B544" thickness="6" cap="ROUND" /></Arc></PartDraw>
+          <PartDraw x="0" y="0" width="92" height="92"><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Stroke color="#22FFFFFF" thickness="6" /></Arc><Arc centerX="46" centerY="46" width="84" height="84" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="#FFF2B544" thickness="6" cap="ROUND" /></Arc></PartDraw>
           <PartText x="8" y="22" width="76" height="32"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="26" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="12" y="53" width="68" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>

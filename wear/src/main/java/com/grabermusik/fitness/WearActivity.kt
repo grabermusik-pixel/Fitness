@@ -144,18 +144,23 @@ class WearActivity : ComponentActivity() {
         state = Link.load(this)
         if (checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.POST_NOTIFICATIONS), 1) } catch (_: Exception) { }
-        if (intent?.getBooleanExtra("summary", false) == true) startScreen = "summary"
-        intent?.getStringExtra("screen")?.let { startScreen = it }
-        intent?.getStringExtra("page")?.let { startScreen = "pager"; jumpTo.value = it }
+        route(intent)
 
         setContent { WearApp(state) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra("page")?.let { startScreen = "pager"; jumpTo.value = it; setContent { WearApp(state) }; return }
-        val sc = if (intent.getBooleanExtra("summary", false)) "summary" else intent.getStringExtra("screen")
-        if (sc != null) { startScreen = sc; setContent { WearApp(state) } }
+        setIntent(intent)
+        route(intent)
+    }
+
+    /** Wohin ein Antippen auf dem Zifferblatt führt */
+    private fun route(i: android.content.Intent?) {
+        i ?: return
+        if (i.getBooleanExtra("summary", false)) { navTo.value = "summary"; return }
+        i.getStringExtra("page")?.let { jumpTo.value = it; navTo.value = "pager"; return }
+        i.getStringExtra("screen")?.let { navTo.value = it }
     }
 
     override fun onResume() {
@@ -185,17 +190,21 @@ fun WText(text: String, size: Int, weight: FontWeight = FontWeight.Normal, color
 var startScreen = "pager"
 /** Seite, auf die der Pager springen soll (vom Zifferblatt aus) */
 val jumpTo = mutableStateOf<String?>(null)
+/** Bildschirm, der vom Zifferblatt aus geöffnet werden soll */
+val navTo = mutableStateOf<String?>(null)
 
 @Composable
 fun WearApp(s: WatchState) {
     val pal = wpal(s)
-    var screen by remember(startScreen) { mutableStateOf(startScreen) }
-    LaunchedEffect(Unit) { startScreen = "pager" }
+    var screen by remember { mutableStateOf(navTo.value ?: startScreen) }
+    val nav by navTo
+    LaunchedEffect(nav) { nav?.let { screen = it; navTo.value = null } }
     var sport by remember { mutableStateOf("Laufen") }
     CompositionLocalProvider(LocalW provides pal) {
         MaterialTheme {
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 BackHandler(enabled = screen != "pager" && screen != "run") { screen = if (screen.startsWith("zb:")) "zifferblaetter" else "pager" }
+                // vom Zifferblatt geöffnete Seite: Zurück schließt die App, statt in die Übersicht zu springen
                 AnimatedContent(screen, transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(320), 0.92f)) togetherWith fadeOut(tween(120)) }, label = "w") { sc ->
                     when (sc) {
                         "sports" -> SportList(s) { sport = it; screen = "run" }
@@ -205,7 +214,9 @@ fun WearApp(s: WatchState) {
                         "tagebuch" -> JournalWatch(s) { screen = "pager" }
                         "stimme" -> VoiceScreen()
                         "zifferblaetter" -> FaceGallery { screen = "zb:$it" }
-                        else -> if (sc.startsWith("zb:")) FaceEditor(sc.substringAfter(':')) else Pages(s) { screen = it }
+                        else -> if (sc.startsWith("zb:")) FaceEditor(sc.substringAfter(':'))
+                            else if (sc.startsWith("info:")) InfoScreen(s, sc.substringAfter(':')) { screen = it }
+                            else Pages(s) { screen = it }
                     }
                 }
             }

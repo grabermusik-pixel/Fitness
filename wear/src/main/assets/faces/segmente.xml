@@ -40,12 +40,12 @@
       <Rectangle x="0" y="0" width="450" height="450"><Fill color="[CONFIGURATION.hintergrund.0]" /></Rectangle>
       <Ellipse x="-75" y="-140" width="600" height="600"><Fill color="#00FFFFFF"><RadialGradient centerX="300" centerY="300" radius="300" colors="#24FFFFFF #00FFFFFF" positions="0.0 1.0" /></Fill></Ellipse>
     </PartDraw>
-    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Stroke color="#20FFFFFF" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw>
+    <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="392" height="392" startAngle="0" endAngle="360"><Stroke color="#20FFFFFF" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw>
     <ComplicationSlot slotId="0" displayName="s_ring" supportedTypes="RANGED_VALUE EMPTY" x="0" y="0" width="450" height="450" isCustomizable="TRUE">
       <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
       <BoundingRoundBox x="170" y="52" width="110" height="66" cornerRadius="16" />
       <Complication type="RANGED_VALUE">
-          <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw>
+          <PartDraw x="0" y="0" width="450" height="450"><Arc centerX="225" centerY="225" width="392" height="392" startAngle="0" endAngle="360"><Transform target="endAngle" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 360" /><Stroke color="[CONFIGURATION.akzent.0]" thickness="20" dashIntervals="14.2 7.58" /></Arc></PartDraw>
           <PartText x="170" y="52" width="110" height="44"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="38" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
           <PartText x="170" y="96" width="110" height="18"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="13" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
       </Complication>

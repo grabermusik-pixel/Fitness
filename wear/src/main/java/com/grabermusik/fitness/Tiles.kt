@@ -111,14 +111,14 @@ abstract class BaseComplication : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? { val s = Link.load(this); top = range(s); return build(request.complicationType, value(s)) }
 }
 
-class FormComplication : BaseComplication() { override val title = "Form"; override val max = 100f; override fun value(s: WatchState) = s.form?.toFloat() }
-class EnergyComplication : BaseComplication() { override val page = "form"; override val title = "Energie"; override val max = 100f; override fun value(s: WatchState) = s.energy?.toFloat() }
-class StrainComplication : BaseComplication() { override val page = "belastung";
+class FormComplication : BaseComplication() { override val page = "info:form"; override val title = "Form"; override val max = 100f; override fun value(s: WatchState) = s.form?.toFloat() }
+class EnergyComplication : BaseComplication() { override val page = "info:energie"; override val title = "Energie"; override val max = 100f; override fun value(s: WatchState) = s.energy?.toFloat() }
+class StrainComplication : BaseComplication() { override val page = "info:belastung";
     override val title = "Belastung"; override val max = 21f
     override fun value(s: WatchState) = s.strain?.toFloat()
     override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v)
 }
-class StepsComplication : BaseComplication() { override val page = "ziele";
+class StepsComplication : BaseComplication() { override val page = "info:schritte";
     override val title = "Schritte"; override val max = 10000f
     override fun range(s: WatchState) = s.stepsGoal.toFloat()
     override fun value(s: WatchState) = s.steps.toFloat()
@@ -127,7 +127,7 @@ class StepsComplication : BaseComplication() { override val page = "ziele";
 
 /** Coach-Zeile fürs Zifferblatt: zeigt, was der Coach gerade sagt. */
 class CoachComplication : SuspendingComplicationDataSourceService() {
-    private fun tap() = openPage(this, "coach")
+    private fun tap() = openPage(this, "summary")
     private fun build(type: ComplicationType, title: String, text: String): ComplicationData? {
         val desc = PlainComplicationText.Builder("Coach: $title. $text").build()
         return when (type) {
@@ -188,7 +188,7 @@ class NowComplication : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? = build(type, Triple("fehlen", "3,2k", 0.68f))
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val pk = pick(Link.load(this))
-        target = when (pk.first) { "Schlaf" -> "form"; "Ins Bett", "Schlafen" -> "plan"; "Stress" -> "bildschirm:atem"; "Zu viel" -> "belastung"; "Training" -> "bildschirm:sports"; else -> "ziele" }
+        target = when (pk.first) { "Schlaf" -> "info:schlaf"; "Ins Bett", "Schlafen" -> "info:plan"; "Stress" -> "info:stress"; "Zu viel", "Training" -> "info:belastung"; else -> "info:schritte" }
         return build(request.complicationType, pk)
     }
 }
@@ -244,24 +244,24 @@ class PlanTile : BaseTile() {
 }
 
 // Weitere Werte, die auf dem Zifferblatt in jedes Feld gelegt werden können
-class SleepComplication : BaseComplication() { override val page = "form"; override val title = "Schlaf"; override val max = 100f; override fun value(s: WatchState) = s.sleepScore?.toFloat() }
-class SleepTimeComplication : BaseComplication() { override val page = "form";
+class SleepComplication : BaseComplication() { override val page = "info:schlaf"; override val title = "Schlaf"; override val max = 100f; override fun value(s: WatchState) = s.sleepScore?.toFloat() }
+class SleepTimeComplication : BaseComplication() { override val page = "info:schlaf";
     override val title = "Schlafzeit"; override val max = 480f
     override fun range(s: WatchState) = s.sleepGoal.toFloat()
     override fun value(s: WatchState) = s.sleepMin.toFloat().takeIf { it > 0 }
     override fun text(v: Float) = "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())}"
 }
-class StressComplication : BaseComplication() { override val page = "bildschirm:atem"; override val title = "Stress"; override val max = 180f; override fun value(s: WatchState) = s.stressMin?.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
-class RestHrComplication : BaseComplication() { override val page = "form"; override val title = "Ruhepuls"; override val max = 100f; override fun value(s: WatchState) = s.restingHr?.toFloat() }
-class HrvComplication : BaseComplication() { override val page = "form"; override val title = "HRV"; override val max = 150f; override fun value(s: WatchState) = s.hrv?.toFloat() }
-class KcalComplication : BaseComplication() { override val page = "ziele"; override val title = "Kalorien"; override val max = 650f; override fun range(s: WatchState) = s.kcalGoal.toFloat(); override fun value(s: WatchState) = s.kcal.toFloat() }
-class ActiveComplication : BaseComplication() { override val page = "ziele"; override val title = "Aktiv"; override val max = 30f; override fun range(s: WatchState) = s.activeGoal.toFloat(); override fun value(s: WatchState) = s.activeMin.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
-class DistComplication : BaseComplication() { override val page = "ziele"; override val title = "Kilometer"; override val max = 7f; override fun range(s: WatchState) = s.distGoal.toFloat(); override fun value(s: WatchState) = s.distKm.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
-class WeightComplication : BaseComplication() { override val page = "gewicht"; override val title = "Gewicht"; override val max = 150f; override fun value(s: WatchState) = s.weight?.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
+class StressComplication : BaseComplication() { override val page = "info:stress"; override val title = "Stress"; override val max = 180f; override fun value(s: WatchState) = s.stressMin?.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
+class RestHrComplication : BaseComplication() { override val page = "info:ruhepuls"; override val title = "Ruhepuls"; override val max = 100f; override fun value(s: WatchState) = s.restingHr?.toFloat() }
+class HrvComplication : BaseComplication() { override val page = "info:hrv"; override val title = "HRV"; override val max = 150f; override fun value(s: WatchState) = s.hrv?.toFloat() }
+class KcalComplication : BaseComplication() { override val page = "info:kalorien"; override val title = "Kalorien"; override val max = 650f; override fun range(s: WatchState) = s.kcalGoal.toFloat(); override fun value(s: WatchState) = s.kcal.toFloat() }
+class ActiveComplication : BaseComplication() { override val page = "info:aktiv"; override val title = "Aktiv"; override val max = 30f; override fun range(s: WatchState) = s.activeGoal.toFloat(); override fun value(s: WatchState) = s.activeMin.toFloat(); override fun text(v: Float) = "${v.roundToInt()}m" }
+class DistComplication : BaseComplication() { override val page = "info:strecke"; override val title = "Kilometer"; override val max = 7f; override fun range(s: WatchState) = s.distGoal.toFloat(); override fun value(s: WatchState) = s.distKm.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
+class WeightComplication : BaseComplication() { override val page = "info:gewicht"; override val title = "Gewicht"; override val max = 150f; override fun value(s: WatchState) = s.weight?.toFloat(); override fun text(v: Float) = String.format(java.util.Locale.GERMANY, "%.1f", v) }
 
 /** Öffnet die Uhr-App direkt auf einer Seite ("seite") oder einem Bildschirm ("bildschirm:atem"). */
 fun openPage(c: android.content.Context, target: String): PendingIntent {
     val i = Intent(c, WearActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    if (target.startsWith("bildschirm:")) i.putExtra("screen", target.substringAfter(':')) else i.putExtra("page", target)
-    return PendingIntent.getActivity(c, 900 + target.hashCode() % 500, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        .putExtra("screen", target.removePrefix("bildschirm:")).setData(android.net.Uri.parse("fitness://open/$target"))
+    return PendingIntent.getActivity(c, 900 + (target.hashCode() and 0x3ff), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }

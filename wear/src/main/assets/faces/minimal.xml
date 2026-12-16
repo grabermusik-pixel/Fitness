@@ -97,7 +97,7 @@
       <BoundingRoundBox x="0" y="0" width="200" height="34" cornerRadius="10" />
       <Complication type="RANGED_VALUE">
           <PartDraw x="0" y="0" width="200" height="4"><RoundRectangle x="0" y="0" width="200" height="4" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#28FFFFFF" /></RoundRectangle></PartDraw>
-          <PartDraw x="0" y="0" width="200" height="4"><RoundRectangle x="0" y="0" width="200" height="4" cornerRadiusX="2" cornerRadiusY="2"><Transform target="width" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.02, 1) * 200" /><Fill color="[CONFIGURATION.akzent.0]" /></RoundRectangle></PartDraw>
+          <PartDraw x="0" y="0" width="200" height="4"><RoundRectangle x="0" y="0" width="200" height="4" cornerRadiusX="2" cornerRadiusY="2"><Transform target="width" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.02, 1) * 200" /><Fill color="[CONFIGURATION.akzent.0]" /></RoundRectangle></PartDraw>
           <PartText x="0" y="10" width="200" height="22"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="14" color="#FF9AA4AE"><Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" /><Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
       </Complication>
     </ComplicationSlot>
