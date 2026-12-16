@@ -118,6 +118,7 @@ class StrainComplication : BaseComplication() {
 }
 class StepsComplication : BaseComplication() {
     override val title = "Schritte"; override val max = 10000f
+    override fun range(s: WatchState) = s.stepsGoal.toFloat()
     override fun value(s: WatchState) = s.steps.toFloat()
     override fun text(v: Float) = if (v >= 1000) String.format(java.util.Locale.GERMANY, "%.1fk", v / 1000) else v.roundToInt().toString()
 }
