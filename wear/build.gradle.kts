@@ -33,7 +33,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     packaging {
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}"; excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"; excludes += "org/bouncycastle/pqc/**"; excludes += "docs.zip" }
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}"; excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"; excludes += "org/bouncycastle/pqc/**" }
         // komprimiert ablegen: die Datei wird viel kleiner und lässt sich per WLAN übertragen
         dex { useLegacyPackaging = true }
         jniLibs { useLegacyPackaging = true }
