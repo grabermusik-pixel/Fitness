@@ -1,0 +1,79 @@
+package com.grabermusik.fitness
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Prüft die vereinbarten Regeln einzeln mit festen Beispielen. */
+class RulesTest {
+    private val zone = ZoneId.systemDefault()
+    private fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+    private val today = LocalDate.now()
+
+    @Test fun trainingNurEinmal() {
+        val own = Workout("w1", "Laufen", at(today, 10), 60.0, source = "Eigene Eingabe")
+        val watch = Workout("hc-1", "Laufen", at(today, 10, 2), 58.0, source = "Pixel Watch (Fitbit)")
+        val ring = Workout("hc-2", "Gehen", at(today, 10, 5), 50.0, source = "Oura")
+        val other = Workout("hc-3", "Radfahren", at(today, 17), 30.0, source = "Pixel Watch (Fitbit)")
+        val m = WorkoutMerge.dedupe(listOf(ring, watch, own, other))
+        assertEquals(2, m.size)
+        assertTrue(m.any { it.id == "w1" }); assertTrue(m.any { it.id == "hc-3" })
+        val w2 = WorkoutMerge.dedupe(listOf(ring, watch))
+        assertEquals("Uhr vor Ring", "hc-1", w2.single().id)
+    }
+
+    @Test fun aktiveMinutenOhneUeberschneidung() {
+        val a = Workout("a", "Laufen", at(today, 10), 60.0); val b = Workout("b", "Laufen", at(today, 10, 30), 60.0)
+        assertEquals(90.0, WorkoutMerge.activeMin(listOf(a, b), today), 0.01)
+        val night = Workout("n", "Gehen", at(today.minusDays(1), 23, 30), 60.0)
+        assertEquals("nur der Teil nach Mitternacht", 30.0, WorkoutMerge.activeMin(listOf(night), today), 0.01)
+    }
+
+    @Test fun tagschlafUeberallGleich() {
+        val k = today.toString()
+        val d = AppData(days = mapOf(k to Day(k, napMin = 30.0, napText = "13:00–13:30", napGuess = "15:00–15:45", napGuessMin = 45.0)),
+            napOk = mapOf(k to true), manualNaps = mapOf(k to listOf("17:00–17:20")))
+        assertEquals(95.0, Daily.napTotal(d, k), 0.01)
+        assertEquals(17, Daily.napInfo(d, k).second)
+        assertEquals(40.0, NapEntry.minutes("23:30–00:10"), 0.01)
+        assertEquals(0.0, NapEntry.minutes("25:00–26:00"), 0.01)
+        assertEquals("Uhr zeigt dieselbe Schlafsumme", WearSync.state(d).sleepMin, Daily.napTotal(d, k), 0.01)
+    }
+
+    @Test fun zieleAusEinerQuelle() {
+        val rest = LocalDate.now().dayOfWeek.value
+        val d = AppData(settings = Settings(restDay = rest))
+        assertEquals(0.6, Daily.factor(d), 0.001)
+        assertEquals(Daily.goal(d, "Aktive Kalorien"), WearSync.state(d).kcalGoal, 0.01)
+        assertEquals(Daily.goal(d, "Schritte"), WearSync.state(d).stepsGoal, 0.01)
+        assertEquals("Schlafziel wird nicht gesenkt", 480.0, Daily.goal(d, "Schlaf"), 0.01)
+        val off = AppData(settings = Settings(adaptGoals = false, goals = DEFAULT_GOALS + ("Schritte" to 0.0)))
+        assertEquals(1.0, Daily.factor(off), 0.001)
+        assertTrue("Ziel 0 fällt auf Standard zurück", Daily.goal(off, "Schritte") > 1)
+    }
+
+    @Test fun schlafenszeitNachMitternacht() {
+        val days = (0L..20L).associate { i -> val k = today.minusDays(i).toString(); k to Day(k, bedH = 24.75, wakeH = 8.5, sleepMin = 420.0, sleepScore = 75, form = 70) }
+        val d = AppData(days = days)
+        val b = Insights.bedtime(d)
+        assertTrue("Empfehlung vorhanden", b != null)
+        assertTrue("zwischen 21 und 4 Uhr: ${b!!.from}", b.from in 20.5..28.5)
+    }
+
+    @Test fun messfehlerZaehlenNicht() {
+        val k = today.toString()
+        val d = AppData(days = mapOf(k to Day(k, restingHr = 0.0, hrv = -5.0, resp = 0.0, weight = 0.0)))
+        val e = Eff(d.settings, d); val x = d.day(k)
+        assertEquals(null, e.rhr(x)); assertEquals(null, e.hrv(x)); assertEquals(null, e.resp(x)); assertEquals(null, e.weight(x))
+    }
+
+    @Test fun stressAusEinerRechnung() {
+        val days = (0L..20L).associate { i -> val k = today.minusDays(i).toString(); k to Day(k, stressMin = 60.0 + i, recoveryMin = 90.0, sleepScore = 80, restingHr = 55.0, hrv = 50.0) }
+        val d = AppData(days = days)
+        val a = Insights.stress(d); val r = StressLogic.resilience(d)
+        assertEquals(r?.score, a.resilienceScore)
+        assertEquals(StressLogic.cumulativeScore(d, LocalDate.now()), a.cumulativeScore)
+    }
+}

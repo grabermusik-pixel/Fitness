@@ -68,7 +68,7 @@ object Daily {
         // Aktiv bleiben: lange Sitzphasen
         val t = d.day(date)
         if (t.hourSteps.size == 24) {
-            val wake = (t.wakeH ?: 7.0).toInt(); val now = if (date == today()) java.time.LocalTime.now().hour else 22
+            val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today()) java.time.LocalTime.now().hour else 22
             val idle = (wake + 1..minOf(now, 22)).count { t.hourSteps[it] < 100 }
             parts += Part("Aktiv bleiben", (100 - idle * 10).coerceIn(0, 100), "$idle Std. ruhig")
         }

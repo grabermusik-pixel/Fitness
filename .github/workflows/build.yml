@@ -20,7 +20,7 @@ jobs:
           gradle --no-daemon :app:assembleRelease :wear:assembleRelease 2>&1 | tee build.log
       - name: Logik testen
         continue-on-error: true
-        run: gradle --no-daemon :app:testReleaseUnitTest 2>&1 | tail -60 > test.log
+        run: gradle --no-daemon :app:testReleaseUnitTest 2>&1 | tail -80 > test.log; for x in app/build/test-results/testReleaseUnitTest/*.xml; do grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' $x; grep -A3 "<failure" $x | head -8; done >> test.log 2>/dev/null || true
       - name: Lint
         continue-on-error: true
         run: gradle --no-daemon :app:lintRelease :wear:lintRelease -Pandroid.lint.abortOnError=false 2>&1 | tail -40 > lint.log

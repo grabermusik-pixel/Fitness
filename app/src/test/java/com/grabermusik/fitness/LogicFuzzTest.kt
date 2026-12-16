@@ -113,7 +113,7 @@ class LogicFuzzTest {
     private fun inRange(name: String, seed: Int, v: Int?, lo: Int = 0, hi: Int = 100) { if (v != null && v !in lo..hi) problems += "[$seed] $name außerhalb $lo..$hi: $v" }
 
     @Test fun alleBerechnungen() {
-        for (seed in 0 until 400) {
+        for (seed in 0 until 1500) {
             val raw = data(seed)
             val d = chk("Scores.recomputeAll", seed) { Scores.recomputeAll(raw) } ?: raw
             d.days.values.forEach { x -> inRange("Tagesform ${x.date}", seed, x.form); inRange("Schlafwert ${x.date}", seed, x.sleepScore); inRange("Energie ${x.date}", seed, x.energy) }
@@ -194,7 +194,7 @@ class LogicFuzzTest {
                 .forEach { q -> chk("Ask.answer '$q'", seed) { Ask.answer(q, d) } }
         }
         val uniq = problems.groupBy { it.substringAfter("] ").substringBefore(":") }.map { (k, v) -> "${v.size}× $k → ${v.first()}" }
-        java.io.File("build/fuzz-report.txt").writeText(if (uniq.isEmpty()) "OK – keine Probleme in 400 Datensätzen\n" else uniq.joinToString("\n"))
+        java.io.File("build/fuzz-report.txt").writeText(if (uniq.isEmpty()) "OK – keine Probleme in 1500 Datensätzen\n" else uniq.joinToString("\n"))
         assertTrue(uniq.joinToString("\n"), uniq.isEmpty())
     }
 }
