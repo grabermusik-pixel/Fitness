@@ -56,7 +56,7 @@ object Insights {
         val rec = (load * 0.35 * (1.6 - form / 100.0) - 6).coerceIn(0.0, 72.0).roundToInt()
         val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 }
         val rhr = (0L..13L).mapNotNull { Eff(data.settings, data).rhr(d(data, it)) }.avg()
-        val vo2 = vo2m ?: rhr?.let { 15.3 * hrMax(data.settings) / it }
+        val vo2 = vo2m ?: rhr?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
         return Status(name, text, acute, chronic, ratio, focus, rec, vo2, vo2m == null && vo2 != null)
     }
 
@@ -94,7 +94,7 @@ object Insights {
         val parts = mutableListOf<AgePart>()
         span { e.rhr(it) }?.let { parts += AgePart("Ruhepuls", "${it.roundToInt()} bpm", ((it - 60) * 0.25).coerceIn(-3.0, 4.0)) }
         span { e.hrv(it) }?.let { val norm = (62 - 0.7 * (real - 20)).coerceAtLeast(18.0); parts += AgePart("HRV", "${it.roundToInt()} ms · üblich ${norm.roundToInt()}", (-(it - norm) / norm * 6).coerceIn(-3.0, 3.0)) }
-        val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: span { e.rhr(it) }?.let { 15.3 * hrMax(data.settings) / it }
+        val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: span { e.rhr(it) }?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
         vo2?.let { val norm = (if (data.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (real - 20); parts += AgePart("VO₂max", "${it.de(1)} · üblich ${norm.de(0)}", (-(it - norm) * 0.4).coerceIn(-5.0, 5.0)) }
         span { e.sleep(it) }?.let { h -> val hh = h / 60; parts += AgePart("Schlafdauer", hm(h) + " Std.", if (hh in 7.0..8.75) -0.7 else (abs(hh - 7.8) * 1.2).coerceAtMost(3.0)) }
         val mids = (offset..offset + 13).mapNotNull { d(data, it).sleepMid }
@@ -128,8 +128,9 @@ object Insights {
         val need = goal + debt.coerceAtMost(60.0)
         val lat = (0L..13L).mapNotNull { e.latency(d(data, it)) }.avg() ?: 15.0
         val awake = (0L..13L).mapNotNull { e.awake(d(data, it)) }.avg()?.coerceAtMost(60.0) ?: 30.0
-        val usual = (0L..13L).mapNotNull { d(data, it).bedH }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }
-        val bed = (wake + 24 - (need + lat.coerceAtMost(40.0) + awake * 0.6) / 60).coerceIn(maxOf(21.0, usual - 1.5), usual + 1.0)
+        val usual = (0L..13L).mapNotNull { d(data, it).bedH?.let { b -> if (b < 12) b + 24 else b } }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }
+        val lo = maxOf(21.0, usual - 1.5)
+        val bed = (wake + 24 - (need + lat.coerceAtMost(40.0) + awake * 0.6) / 60).coerceIn(lo, maxOf(lo, usual + 1.0))
         return Bedtime(bed - 0.25, bed + 0.25, need, debt, wake)
     }
     fun clock(h: Double): String { val x = ((h % 24) + 24) % 24; return "%02d:%02d".format(x.toInt(), ((x % 1) * 60).roundToInt().coerceAtMost(59)) }

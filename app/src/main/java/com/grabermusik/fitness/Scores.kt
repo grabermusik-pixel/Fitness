@@ -10,31 +10,34 @@ import kotlin.math.sqrt
 
 /** Wählt je Wert die Quelle, die du unter „Quellen“ festgelegt hast. */
 class Eff(private val s: Settings, private val data: AppData? = null) {
+    // Messfehler (0, negativ, unendlich) zählen nicht als Wert
+    private fun pos(v: Double?) = v?.takeIf { it.isFinite() && it > 0 }
+    private fun nn(v: Double?) = v?.takeIf { it.isFinite() && it >= 0 }
     private fun pick(metric: String, hc: Double?, oura: Double?): Double? =
         if (s.sources[metric] == OURA_API) oura ?: hc else hc ?: oura
-    fun rhr(d: Day) = pick("Ruhepuls", d.restingHr, d.oRhr)
-    fun hrv(d: Day) = pick("HRV", d.hrv, d.oHrv)
-    fun resp(d: Day) = pick("Atmung", d.resp, d.oResp)
-    fun sleep(d: Day) = pick("Schlaf", d.sleepMin, d.oSleepMin)
-    fun deep(d: Day) = pick("Schlaf", d.deepMin, d.oDeepMin)
-    fun rem(d: Day) = pick("Schlaf", d.remMin, d.oRemMin)
-    fun awake(d: Day) = pick("Schlaf", d.awakeMin, d.oAwakeMin)
-    fun inBed(d: Day) = pick("Schlaf", d.inBedMin, d.oInBedMin)
-    fun latency(d: Day) = pick("Schlaf", d.latencyMin, d.oLatencyMin)
+    fun rhr(d: Day) = pick("Ruhepuls", pos(d.restingHr), pos(d.oRhr))?.takeIf { it in 25.0..140.0 }
+    fun hrv(d: Day) = pick("HRV", pos(d.hrv), pos(d.oHrv))?.takeIf { it <= 400 }
+    fun resp(d: Day) = pick("Atmung", pos(d.resp), pos(d.oResp))?.takeIf { it in 4.0..40.0 }
+    fun sleep(d: Day) = pick("Schlaf", nn(d.sleepMin), nn(d.oSleepMin))
+    fun deep(d: Day) = pick("Schlaf", nn(d.deepMin), nn(d.oDeepMin))
+    fun rem(d: Day) = pick("Schlaf", nn(d.remMin), nn(d.oRemMin))
+    fun awake(d: Day) = pick("Schlaf", nn(d.awakeMin), nn(d.oAwakeMin))
+    fun inBed(d: Day) = pick("Schlaf", nn(d.inBedMin), nn(d.oInBedMin))
+    fun latency(d: Day) = pick("Schlaf", nn(d.latencyMin), nn(d.oLatencyMin))
     fun weight(d: Day): Double? {
         val m = data?.measures?.lastOrNull { it.date == d.date && it.weight != null }?.weight
-        return if (s.sources["Gewicht"] == MANUAL) m ?: d.weight else d.weight ?: m
+        return pos(if (s.sources["Gewicht"] == MANUAL) m ?: d.weight else d.weight ?: m)
     }
     fun bodyFat(d: Day): Double? {
         val m = data?.measures?.lastOrNull { it.date == d.date && it.bodyFat != null }?.bodyFat
-        return if (s.sources["Körperfett"] == MANUAL) m ?: d.bodyFat else d.bodyFat ?: m
+        return pos(if (s.sources["Körperfett"] == MANUAL) m ?: d.bodyFat else d.bodyFat ?: m)
     }
 }
 
 data class Contrib(val name: String, val weight: Int, val score: Int, val value: String)
 data class ScoreResult(val form: Int?, val sleep: Int?, val energy: Int?, val formParts: List<Contrib>, val sleepParts: List<Contrib>, val energyParts: List<Contrib>)
 
-private fun clamp(v: Double) = v.coerceIn(0.0, 100.0)
+private fun clamp(v: Double) = if (v.isNaN()) 50.0 else v.coerceIn(0.0, 100.0)
 private fun List<Double>.mean() = if (isEmpty()) null else average()
 private fun List<Double>.sd(): Double? { if (size < 4) return null; val m = average(); return sqrt(sumOf { (it - m) * (it - m) } / (size - 1)) }
 
@@ -120,13 +123,13 @@ object Scores {
                 en += Contrib("Stress", 0, bank.stress.roundToInt(), "−${bank.stress.roundToInt()}")
                 en += Contrib("Wachzeit", 0, bank.base.roundToInt(), "−${bank.base.roundToInt()}")
                 if (bank.rec >= 0.5) en += Contrib("Erholung tagsüber", 0, bank.rec.roundToInt(), "+${bank.rec.roundToInt()}")
-                if (bank.nap > 0) en += Contrib("Nickerchen", 0, bank.nap.roundToInt(), "+${bank.nap.roundToInt()}")
+                if (bank.nap > 0) en += Contrib("Nickerchen", 0, bank.nap.coerceAtMost(100.0).roundToInt(), "+${bank.nap.roundToInt()}")
             } else {
             energy = clamp(start - act - time + napGain).roundToInt()
             en += Contrib("Start am Morgen", 0, start.roundToInt(), "${start.roundToInt()} %")
             en += Contrib("Aktivität", 0, act.roundToInt(), "−${act.roundToInt()}")
             en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
-            if (nap > 0) en += Contrib("Nickerchen", 0, napGain.roundToInt(), "+${napGain.roundToInt()}")
+            if (nap > 0) en += Contrib("Nickerchen", 0, napGain.coerceIn(0.0, 100.0).roundToInt(), "+${napGain.roundToInt()}")
             }
         }
         return ScoreResult(form, sleep, energy, f, s, en)

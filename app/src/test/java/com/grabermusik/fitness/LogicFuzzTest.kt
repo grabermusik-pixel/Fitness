@@ -1,6 +1,7 @@
 package com.grabermusik.fitness
 
 import com.grabermusik.fitness.ui.goalVals
+import com.grabermusik.fitness.ui.goalProgress
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -182,6 +183,7 @@ class LogicFuzzTest {
             chk("Symptoms.patterns", seed) { Symptoms.patterns(d) }; chk("Symptoms.warning", seed) { Symptoms.warning(d) }
             chk("RunCoach.week", seed) { RunCoach.week(d) }; chk("RunCoach.today", seed) { RunCoach.today(d) }
             chk("mySports", seed) { mySports(d) }
+            d.goal?.let { g -> chk("goalProgress", seed) { goalProgress(g, d) } }
             d.goal?.let { g -> chk("Plan.week", seed) { Plan.week(g, d) }; chk("Plan.weekInfo", seed) { Plan.weekInfo(g) }; chk("Plan.check", seed) { Plan.check(g, 80.0) }; chk("Plan.check null", seed) { Plan.check(g, null) } }
             mySports(d).forEach { s -> chk("Plan.milestones $s", seed) { Plan.milestones(s, d.workouts) } }
             chk("WearSync.state", seed) { WearSync.state(d) }

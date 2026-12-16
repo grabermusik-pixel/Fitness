@@ -21,7 +21,7 @@ object SleepLearn {
         val e = Eff(d.settings, d)
         return (0L until days).mapNotNull { n ->
             val x = d.day(dateMinus(today(), n))
-            val bed = x.bedH ?: return@mapNotNull null; val wake = x.wakeH ?: return@mapNotNull null
+            val bed = x.bedH?.let { if (it < 12) it + 24 else it } ?: return@mapNotNull null; val wake = x.wakeH ?: return@mapNotNull null
             val dur = e.sleep(x) ?: return@mapNotNull null
             if (dur < 180) return@mapNotNull null
             Night(x.date, bed, wake, dur, x.sleepScore?.toDouble(), x.form?.toDouble(), e.deep(x), e.rem(x), e.latency(x))
@@ -82,7 +82,8 @@ object SleepLearn {
         val lb = learnedBed?.takeIf { abs(it - usualBed) <= 1.5 }
         val raw = if (lb != null && lb < byWake) (byWake * 0.6 + lb * 0.4) else byWake
         // Nie mehr als 90 Minuten vor deiner üblichen Zeit und nie vor 21 Uhr – sonst ist der Plan nicht lebbar
-        val target = raw.coerceIn(maxOf(21.0, usualBed - 1.5), usualBed + 1.0)
+        val lo = maxOf(21.0, usualBed - 1.5)
+        val target = raw.coerceIn(lo, maxOf(lo, usualBed + 1.0))
         val dayName = tomorrow.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
         val reason = buildString {
             append("Am $dayName stehst du gewöhnlich um ${Insights.clock(wake)} auf. ")

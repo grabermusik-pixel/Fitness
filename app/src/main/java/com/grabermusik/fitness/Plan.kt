@@ -44,7 +44,7 @@ object Plan {
     data class Check(val verdict: String, val detail: String, val level: Int) // 0 gut, 1 ehrgeizig, 2 zu schnell
 
     fun check(goal: Goal, current: Double?): Check {
-        val weeks = max(1.0, ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.parse(goal.endDate)) / 7.0)
+        val weeks = max(1.0, ChronoUnit.DAYS.between(LocalDate.now(), pd(goal.endDate, 84)) / 7.0)
         return when (goal.type) {
             "Gewicht" -> {
                 val now = current ?: return Check("Gewicht fehlt", "Trag zuerst dein aktuelles Gewicht ein oder verbinde die Waage.", 1)
@@ -76,9 +76,11 @@ object Plan {
 
     data class Item(val day: DayOfWeek, val sport: String, val text: String, val sub: String)
 
+    /** Datum lesen; fehlt es, gilt heute plus [plus] Tage */
+    private fun pd(s: String, plus: Long): LocalDate = try { LocalDate.parse(s) } catch (e: Exception) { LocalDate.now().plusDays(plus) }
     fun weekInfo(goal: Goal): Triple<Int, Int, String> {
-        val start = LocalDate.parse(goal.startDate)
-        val total = max(1, ceil(ChronoUnit.DAYS.between(start, LocalDate.parse(goal.endDate)) / 7.0).toInt())
+        val start = pd(goal.startDate, 0)
+        val total = max(1, ceil(ChronoUnit.DAYS.between(start, pd(goal.endDate, 84)) / 7.0).toInt())
         val week = (ChronoUnit.DAYS.between(start, LocalDate.now()) / 7).toInt().coerceIn(0, total - 1) + 1
         val f = week.toDouble() / total
         val phase = when { f <= 0.27 -> "Grundlage"; f <= 0.64 -> "Aufbau"; f <= 0.91 -> "Steigern"; else -> "Halten" }
