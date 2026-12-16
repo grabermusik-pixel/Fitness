@@ -83,13 +83,15 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
 }
 
 // ================= Heute
-@Composable private fun ScoreBubble(g: Glyph, value: String, label: String, onClick: () -> Unit) {
-    Column(Modifier.width(96.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(88.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.25f))))
+@Composable private fun ScoreBubble(g: Glyph, value: String, label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    // Größe passt sich an, damit alle Kreise nebeneinander auf den Bildschirm passen
+    val big = (size.value * 0.30f).toInt().coerceIn(15, 24); val small = (size.value * 0.19f).toInt().coerceIn(10, 15)
+    Column(Modifier.width(size + 4.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(size).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.25f))))
             .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { GlyphIcon(g, Color.White, 16.dp); Spacer(Modifier.height(4.dp)); T(value, if (value.length > 4) 15 else 24, color = Color.White, maxLines = 1) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { GlyphIcon(g, Color.White, (size.value * 0.18f).dp); Spacer(Modifier.height(3.dp)); T(value, if (value.length > 4) small else big, color = Color.White, maxLines = 1) }
         }
-        Spacer(Modifier.height(6.dp)); T(label, 13, color = Color.White, maxLines = 1)
+        Spacer(Modifier.height(6.dp)); T(label, (size.value * 0.16f).toInt().coerceIn(10, 13), color = Color.White, maxLines = 1)
     }
 }
 
@@ -130,14 +132,17 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(dateText(), 14, color = Color.White.copy(alpha = 0.85f)); SyncLine(vm, d) }
                 T("+", 28, FontWeight.Light, Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("nachtragen:Messwert") }.padding(horizontal = 10.dp))
             }
-            // Wertekreise
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ScoreBubble(Glyph.SPROUT, t.form?.toString() ?: "–", "Tagesform") { open("Tagesform") }
-                ScoreBubble(Glyph.CROWN, t.sleepScore?.toString() ?: "–", "Schlaf") { open("Schlafwert") }
-                ScoreBubble(Glyph.FLAME, act?.first?.toString() ?: "–", "Aktivität") { nav.go("aktivitaet") }
-                ScoreBubble(Glyph.HEART, hr?.first?.toString() ?: "–", "Herzfrequenz") { nav.go("herz") }
-                ScoreBubble(Glyph.WAVES, hm(t.stressMin ?: 0.0).replace(":", "h") + "m", "Stress") { nav.go("stress") }
-                ScoreBubble(Glyph.PULSE, t.energy?.let { "$it" } ?: "–", "Energie") { open("Energie") }
+            // Wertekreise: alle sechs passen nebeneinander
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                val sz = (maxWidth / 6 - 6.dp).coerceIn(44.dp, 96.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ScoreBubble(Glyph.SPROUT, t.form?.toString() ?: "–", "Tagesform", sz) { open("Tagesform") }
+                    ScoreBubble(Glyph.CROWN, t.sleepScore?.toString() ?: "–", "Schlaf", sz) { open("Schlafwert") }
+                    ScoreBubble(Glyph.FLAME, act?.first?.toString() ?: "–", "Aktivität", sz) { nav.go("aktivitaet") }
+                    ScoreBubble(Glyph.HEART, hr?.first?.toString() ?: "–", "Puls", sz) { nav.go("herz") }
+                    ScoreBubble(Glyph.WAVES, (t.stressMin ?: 0.0).roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }, "Stress", sz) { nav.go("stress") }
+                    ScoreBubble(Glyph.PULSE, t.energy?.let { "$it" } ?: "–", "Energie", sz) { open("Energie") }
+                }
             }
             // Aktiver Kalorienverbrauch
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
