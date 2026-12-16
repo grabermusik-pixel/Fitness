@@ -154,7 +154,8 @@ class LogicFuzzTest {
                 chk("Daily.napInfo", seed) { Daily.napInfo(d, dt) }?.let { (m, h) -> if (m < 0 || m > 1440 || (h != null && h !in 0..23)) problems += "[$seed] Tagschlaf unmöglich: $m / $h" }
             }
             chk("Daily.cardioAge", seed) { Daily.cardioAge(d) }
-            chk("Daily.areas", seed) { Daily.areas(d) }
+            chk("Daily.areas", seed) { Daily.areas(d) }?.forEach { a -> if (a.pos !in 0f..1f) problems += "[$seed] Bereich ${a.key} außerhalb der Skala: ${a.pos}" }
+            chk("Daily.areas 30", seed) { Daily.areas(d, 30) }
             chk("Daily.habits", seed) { Daily.habits(d) }
             chk("StressLogic.now", seed) { StressLogic.now(d) }
             chk("StressLogic.resilience", seed) { StressLogic.resilience(d) }?.let { inRange("Resilienz", seed, it.score) }

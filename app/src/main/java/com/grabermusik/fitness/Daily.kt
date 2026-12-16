@@ -169,21 +169,31 @@ object Daily {
     }
 
     // ---------------- Langfristig (Gesundheit)
-    data class Area(val key: String, val title: String, val icon: String, val status: String, val rank: Int, val chip: String)
-    /** rank: 0 braucht Aufmerksamkeit … 3 in Bestform */
-    fun areas(d: AppData): List<Area> {
+    /** pos: Lage auf der Skala 0 (braucht Aufmerksamkeit) … 1 (in Bestform), fein abgestuft für die Spur „woher“ */
+    data class Area(val key: String, val title: String, val icon: String, val status: String, val rank: Int, val chip: String, val pos: Float = (rank + 0.5f) / 4f)
+    private fun lerp(v: Double, xs: List<Double>): Float {
+        val ys = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+        if (v <= xs.first()) return 0f; if (v >= xs.last()) return 1f
+        val i = (0 until xs.size - 1).first { v < xs[it + 1] }
+        return ys[i] + ((v - xs[i]) / (xs[i + 1] - xs[i])).toFloat() * 0.25f
+    }
+    private val LABELS = listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")
+    /** rank: 0 braucht Aufmerksamkeit … 3 in Bestform; [back] Tage zurück (für den Vergleich mit früher) */
+    fun areas(d: AppData, back: Long = 0): List<Area> {
         val out = mutableListOf<Area>()
-        val sleeps = (0L..29L).mapNotNull { dd(d, today(), it).sleepScore }
+        val end = dateMinus(today(), back); val endDate = LocalDate.now().minusDays(back)
+        val sleeps = (0L..29L).mapNotNull { dd(d, end, it).sleepScore }
         if (sleeps.size >= 5) { val m = sleeps.average().roundToInt()
             val r = when { m >= 82 -> 3; m >= 74 -> 2; m >= 65 -> 1; else -> 0 }
-            out += Area("schlaf", "Schlafgesundheit", "☾", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r, "Üblicher Schlafwert: $m") }
-        StressLogic.cumulativeScore(d, LocalDate.now())?.let { c -> val l = StressLogic.cumulativeLevel(c); val res = StressLogic.resilience(d)?.level ?: 2
+            out += Area("schlaf", "Schlafgesundheit", "☾", LABELS[r], r, "Üblicher Schlafwert: $m", lerp(m.toDouble(), listOf(50.0, 65.0, 74.0, 82.0, 95.0))) }
+        StressLogic.cumulativeScore(d, endDate)?.let { c -> val l = StressLogic.cumulativeLevel(c); val res = StressLogic.resilience(d, endDate)?.level ?: 2
             val r = when { l == 0 && res >= 2 -> 3; l == 0 -> 2; l == 1 -> 1; else -> 0 }
-            out += Area("stress", "Stressbewältigung", "≈", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r, "Kumulativer Stress: ${StressLogic.CUM[l]}") }
-        cardioAge(d)?.let { a ->
+            val within = ((50 - c) / 250f).coerceIn(-0.1f, 0.1f)
+            out += Area("stress", "Stressbewältigung", "≈", LABELS[r], r, "Kumulativer Stress: ${StressLogic.CUM[l]}", ((r + 0.5f) / 4f + within).coerceIn(0f, 1f)) }
+        Insights.bioAge(d, back)?.let { b -> val a = b.real - b.age
             val r = when { a >= 3 -> 3; a >= 0 -> 2; a >= -3 -> 1; else -> 0 }
-            out += Area("herz", "Herzgesundheit", "♡", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r,
-                "Biologisches Alter: " + (if (a >= 0) "${a.de(1)} Jahre jünger" else "${(-a).de(1)} Jahre älter")) }
+            out += Area("herz", "Herzgesundheit", "♡", LABELS[r], r,
+                "Biologisches Alter: " + (if (a >= 0) "${a.de(1)} Jahre jünger" else "${(-a).de(1)} Jahre älter"), lerp(a, listOf(-8.0, -3.0, 0.0, 3.0, 8.0))) }
         return out
     }
     data class Habit(val title: String, val icon: String, val value: String, val unit: String, val text: String, val avg30: Double?, val avg60: Double?, val goal: Double?, val areas: List<String>)

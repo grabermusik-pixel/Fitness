@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -367,32 +368,67 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
 fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current
     val areas = remember(d) { Daily.areas(d) }
+    // Stand vor 30 Tagen – für die verschwommene Spur „woher es kommt“
+    val before = remember(d) { Daily.areas(d, 30).associateBy { it.key } }
     val habits = remember(d) { Daily.habits(d) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(380.dp)) {
+        // Ein Bogen als Skala: links „Braucht Aufmerksamkeit“ (rot) bis rechts „In Bestform“ (blau).
+        // Jeder Bereich sitzt als Kreis genau an seiner Stelle auf dem Bogen.
+        val scale = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))
+        BoxWithConstraints(Modifier.fillMaxWidth().height(400.dp)) {
+            val w = maxWidth; val r = w * 0.62f; val top = 96.dp; val cy = top + r
+            val a0 = 205f; val sweep = 130f
+            fun pos(f: Float): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
+                val ang = Math.toRadians((a0 + sweep * f).toDouble())
+                return (w / 2 + r * kotlin.math.cos(ang).toFloat()) to (cy + r * kotlin.math.sin(ang).toFloat())
+            }
             Canvas(Modifier.fillMaxSize()) {
-                val cols = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))
-                (0 until 4).forEach { i ->
-                    val r = size.width * (1.25f - i * 0.12f); val c = Offset(size.width / 2, r + 50.dp.toPx() + i * 30.dp.toPx())
-                    drawArc(Brush.sweepGradient(cols + cols.first(), c), 200f, 140f, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke((2.5f - i * 0.4f).dp.toPx()), alpha = 0.9f - i * 0.18f)
-                }
+                val c = Offset(size.width / 2, cy.toPx()); val rr = r.toPx()
                 drawRect(Brush.verticalGradient(listOf(Color(0x33CFC88A), Color.Transparent), endY = size.height))
-            }
-            // Bereiche als Kugeln: links braucht Aufmerksamkeit, rechts in Bestform
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                areas.forEachIndexed { i, a ->
-                    val fx = 0.15f + a.rank / 3f * 0.7f
-                    val y = 70.dp + (i * 70).dp + (kotlin.math.abs(fx - 0.5f) * 120).dp
-                    Box(Modifier.offset(maxWidth * fx - 36.dp, y).size(72.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))))
-                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }, contentAlignment = Alignment.Center) {
-                        GlyphIcon(when (a.key) { "schlaf" -> Glyph.MOON; "stress" -> Glyph.WAVES; else -> Glyph.HEART }, Color.White, 28.dp)
+                val stops = arrayOf(0f to scale[0], (a0 / 360f) to scale[0], ((a0 + sweep * 0.35f) / 360f) to scale[1], ((a0 + sweep * 0.65f) / 360f) to scale[2], ((a0 + sweep) / 360f) to scale[3], 1f to scale[3])
+                drawArc(Brush.sweepGradient(*stops, center = c), a0, sweep, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                // Spur von früher zu heute: weicher, breiter Streifen auf dem Bogen, der zum heutigen Kreis hin kräftiger wird
+                areas.forEach { a -> before[a.key]?.let { b ->
+                    val f0 = 0.04f + b.pos * 0.92f; val f1 = 0.04f + a.pos * 0.92f
+                    if (kotlin.math.abs(f1 - f0) > 0.015f) {
+                        val s0 = a0 + sweep * minOf(f0, f1); val sw = sweep * kotlin.math.abs(f1 - f0)
+                        val from = (a0 + sweep * f0) / 360f; val to = (a0 + sweep * f1) / 360f
+                        val trail = if (f1 > f0) arrayOf(0f to Color.Transparent, from to Color.White.copy(alpha = 0.02f), to to Color.White.copy(alpha = 0.35f), 1f to Color.Transparent)
+                                    else arrayOf(0f to Color.Transparent, to to Color.White.copy(alpha = 0.35f), from to Color.White.copy(alpha = 0.02f), 1f to Color.Transparent)
+                        listOf(26.dp to 0.5f, 14.dp to 1f).forEach { (wdt, al) ->
+                            drawArc(Brush.sweepGradient(*trail, center = c), s0, sw, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), alpha = al, style = Stroke(wdt.toPx(), cap = StrokeCap.Round)) }
                     }
+                } }
+            }
+            // verschwommener Kreis an der Stelle von vor 30 Tagen
+            areas.forEach { a -> before[a.key]?.takeIf { kotlin.math.abs(it.pos - a.pos) > 0.015f }?.let { b ->
+                val (bx, by) = pos(0.04f + b.pos * 0.92f)
+                Box(Modifier.offset(bx - 30.dp, by - 30.dp).size(60.dp).blur(10.dp).clip(CircleShape).background(scale[b.rank].copy(alpha = 0.35f)))
+            } }
+            areas.forEach { a ->
+                // nahe beieinander liegende Kreise etwas auseinanderziehen
+                val near = areas.filter { kotlin.math.abs(it.pos - a.pos) < 0.12f }.sortedBy { it.pos }; val k = near.indexOf(a)
+                val f = (0.04f + a.pos * 0.92f + (k - (near.size - 1) / 2f) * 0.12f).coerceIn(0.04f, 0.96f)
+                val (x, y) = pos(f)
+                val col = scale[a.rank]
+                Column(Modifier.offset(x - 45.dp, y - 34.dp).width(90.dp).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.08f))))
+                        .border(2.dp, col, CircleShape), contentAlignment = Alignment.Center) {
+                        GlyphIcon(when (a.key) { "schlaf" -> Glyph.MOON; "stress" -> Glyph.WAVES; else -> Glyph.HEART }, Color.White, 26.dp)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    T(a.title.removeSuffix("gesundheit").removeSuffix("bewältigung").let { if (it == "Herz" || it == "Schlaf" || it == "Stress") it else a.title }, 12, color = Color.White, maxLines = 1)
+                    val trend = before[a.key]?.let { b -> if (a.pos - b.pos > 0.015f) " ↗" else if (b.pos - a.pos > 0.015f) " ↘" else "" } ?: ""
+                    T(a.status.lowercase().replaceFirstChar { it.uppercase() } + trend, 11, FontWeight.SemiBold, col, maxLines = 2, align = TextAlign.Center)
                 }
             }
+            // Enden der Skala beschriften
+            val (lx, ly) = pos(0f); val (rx, ry) = pos(1f)
+            T("Braucht\nAufmerksamkeit", 11, color = scale[0], modifier = Modifier.offset(lx - 10.dp, ly + 10.dp))
+            T("In\nBestform", 11, color = scale[3], align = TextAlign.End, modifier = Modifier.offset(rx - 60.dp, ry + 10.dp).width(70.dp))
             Box(Modifier.fillMaxWidth().padding(top = 14.dp)) { T("Gesundheit", 17, modifier = Modifier.align(Alignment.Center)) }
         }
         Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row { T("BRAUCHT AUFMERKSAMKEIT", 13, FontWeight.SemiBold, Color(0xFFD99A8B), modifier = Modifier.weight(1f)); T("IN BESTFORM", 13, FontWeight.SemiBold, Color(0xFF6FB3E8)) }
             Headline("Was sagen deine langfristigen Gesundheitswerte aus?", 34)
             T("Freu dich über deine Stärken und überleg dir, was du noch verbessern kannst. Kleine Schritte für guten Schlaf, ausgewogene Erholung und regelmäßige Bewegung machen mit der Zeit einen echten Unterschied.", 16, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             if (areas.isEmpty()) Lbl("Nach ein paar Wochen mit Ring und Uhr erscheinen hier deine langfristigen Bereiche.")
