@@ -1,6 +1,7 @@
 package com.grabermusik.fitness.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -163,6 +164,38 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
             }
             val more = when (key) { "Tagesform" -> "form"; "Schlafwert" -> "schlaf"; else -> null }
             more?.let { OutlineButton("Mehr dazu") { close(); nav.go(it) } }
+            if (key == "Tagesform" || key == "Schlafwert") OuraCompare(key, d)
         }
+    }
+}
+
+/** Unauffälliger Abgleich mit Oura: Ouras Wert von heute eintragen, die App gleicht sich daran an */
+@Composable
+private fun OuraCompare(key: String, d: AppData) {
+    val p = LocalPal.current
+    val vm: MainVm = androidx.lifecycle.viewmodel.compose.viewModel()
+    val k = today(); val t = d.day(k)
+    val form = key == "Tagesform"
+    val oura = if (form) t.ouraReadiness else t.ouraSleep
+    val own = if (form) t.form else t.sleepScore
+    var open by remember { mutableStateOf(false) }
+    var txt by remember(oura) { mutableStateOf(oura?.toString() ?: "") }
+    val info = Calibrate.info(d.settings, if (form) "form" else "sleep")
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(if (oura != null) "Oura heute: $oura" + (own?.let { o -> " · App $o" } ?: "") else "Mit Oura vergleichen", 13, color = p.muted, modifier = Modifier.weight(1f))
+            T(if (open) "×" else "✎", 14, color = p.muted)
+        }
+        if (open) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(if (form) "Ouras Tagesform" else "Ouras Schlafwert", txt, { v -> txt = v.filter { it.isDigit() }.take(3) }, Modifier.weight(1f), androidx.compose.ui.text.input.KeyboardType.Number)
+            val v = txt.toIntOrNull()?.takeIf { it in 1..100 }
+            OutlineButton("Sichern", Modifier.width(120.dp)) {
+                vm.update { a -> val x = a.day(k)
+                    Calibrate.fit(a.copy(days = a.days + (k to if (form) x.copy(ouraReadiness = v) else x.copy(ouraSleep = v)))) }
+                open = false
+            }
+        }
+        info?.let { c -> T("Angeglichen aus ${c.n} Tagen · Abweichung ${c.before.roundToInt()} → ${c.after.roundToInt()} Punkte", 12, color = p.muted.copy(alpha = 0.7f)) }
+            ?: T("Ab 14 Tagen mit Oura-Wert gleicht sich die App an.", 12, color = p.muted.copy(alpha = 0.7f))
     }
 }
