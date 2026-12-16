@@ -97,7 +97,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
         }
     } else {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
-            content(Modifier.fillMaxSize().padding(bottom = if (stack.isEmpty() && tab in setOf("fitness", "ziele")) 84.dp else 0.dp))
+            content(Modifier.fillMaxSize().padding(bottom = 0.dp))
             if (stack.isEmpty()) FloatingTabs(tab, { nav.tab(it) }, { vm.coachOpen = true }, Modifier.align(Alignment.BottomCenter))
             else if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(16.dp))
         }
@@ -124,8 +124,8 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "vital" -> VitalsTab(vm, d, nav)
         "gesund" -> LongTermTab(vm, d, nav)
         "aktivitaet" -> ActivityScreen(d, nav)
-        "fitness" -> FitnessTab(vm, d, nav)
-        "ziele" -> GoalsTab(vm, d, nav)
+        "fitness" -> FitnessTabNew(vm, d, nav)
+        "ziele" -> GoalsTabNew(vm, d, nav)
         "analyse" -> AnalyseTab(d, nav)
         "quellen" -> SourcesTab(vm, d, act, nav)
         "form" -> FormScreen(d, nav)
@@ -162,6 +162,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "abzeichen" -> BadgesScreen(d, nav)
         "frag" -> AskScreen(d, nav, act)
         "anpassen" -> CustomizeScreen(vm, d, nav)
+        "vitalanpassen" -> VitalsCustomize(vm, d, nav)
         else -> TodayTab(vm, d, nav)
     }
 }

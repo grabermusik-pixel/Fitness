@@ -38,8 +38,8 @@ val AppFont = FontFamily(
 val SerifFont = FontFamily(Font(R.font.playfair, FontWeight.Normal))
 
 /** Überschrift wie ein Satz aus einem Magazin. */
-@Composable fun Headline(text: String, size: Int = 28, align: TextAlign? = null, modifier: Modifier = Modifier) =
-    androidx.compose.material3.Text(text, modifier, color = LocalPal.current.text, fontSize = size.sp, fontFamily = SerifFont, lineHeight = (size * 1.18).sp, textAlign = align)
+@Composable fun Headline(text: String, size: Int = 28, align: TextAlign? = null, modifier: Modifier = Modifier, color: Color = LocalPal.current.text) =
+    androidx.compose.material3.Text(text, modifier, color = color, fontSize = size.sp, fontFamily = SerifFont, lineHeight = (size * 1.18).sp, textAlign = align)
 
 // ================= Bewertungsstufen
 val Good = Color(0xFF6CCFAE)

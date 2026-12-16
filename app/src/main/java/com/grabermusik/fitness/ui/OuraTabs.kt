@@ -94,7 +94,7 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
 }
 
 /** Großer dünner Bogen mit Punkten wie im Heute-Bildschirm */
-@Composable private fun ThinGauge(frac: Float, max: String, modifier: Modifier = Modifier) {
+@Composable fun ThinGauge(frac: Float, max: String, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { shown = true }
     val a by animateFloatAsState(if (shown) frac.coerceIn(0f, 1f) else 0f, tween(1400, easing = FastOutSlowInEasing), label = "g")
     Box(modifier.fillMaxWidth().height(190.dp)) {
@@ -197,7 +197,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
 }
 
 // ================= Vitalwerte
-@Composable private fun VTile(title: String, status: String?, statusColor: Color, value: String, unit: String = "", tint: Color = Color(0xFF6FB3E8), modifier: Modifier, onClick: () -> Unit, crown: Boolean = false, graphic: (@Composable BoxScope.() -> Unit)? = null) {
+@Composable fun VTile(title: String, status: String?, statusColor: Color, value: String, unit: String = "", tint: Color = Color(0xFF6FB3E8), modifier: Modifier, onClick: () -> Unit, crown: Boolean = false, graphic: (@Composable BoxScope.() -> Unit)? = null) {
     val p = LocalPal.current
     Box(modifier.height(236.dp).clip(RoundedCornerShape(30.dp)).background(p.card).background(Brush.radialGradient(listOf(tint.copy(alpha = 0.10f), Color.Transparent), radius = 420f)).clickable(onClick = onClick)) {
         graphic?.invoke(this)
@@ -215,7 +215,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
 }
 
 /** Weiche Kurve über die ganze Kachel, links ausgeblendet */
-@Composable private fun BoxScope.Wave(values: List<Double>, color: Color, yFrac: Float = 0.45f) {
+@Composable fun BoxScope.Wave(values: List<Double>, color: Color, yFrac: Float = 0.45f) {
     if (values.size < 2) return
     Canvas(Modifier.matchParentSize()) {
         val mn = values.min(); val mx = values.max(); val r = (mx - mn).takeIf { it > 0 } ?: 1.0
@@ -227,24 +227,24 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
     }
 }
 
-@Composable private fun Segs(count: Int, active: Int, color: Color, pos: Float? = null) = Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+@Composable fun Segs(count: Int, active: Int, color: Color, pos: Float? = null) = Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { (0 until count).forEach { i -> Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i == active) color else p.line2.copy(alpha = 0.6f))) } }
     pos?.let { f -> BoxWithConstraints(Modifier.fillMaxWidth()) { Box(Modifier.offset(maxWidth * f.coerceIn(0.03f, 0.97f) - 10.dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(color)) } } }
 }
 
-@Composable private fun Section(g: Glyph, title: String) = Row(Modifier.padding(start = 4.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun Section(g: Glyph, title: String) = Row(Modifier.padding(start = 4.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
     GlyphIcon(g, LocalPal.current.text, 22.dp); Spacer(Modifier.width(12.dp)); T(title, 22)
 }
 
-@Composable private fun Grid(vararg tiles: (@Composable (Modifier) -> Unit)?) {
-    val list = tiles.filterNotNull()
+@Composable fun Grid(vararg tiles: Pair<String, (@Composable (Modifier) -> Unit)?>, hidden: List<String> = emptyList()) {
+    val list = tiles.filter { it.first !in hidden }.mapNotNull { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         list.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { it(Modifier.weight(1f)) }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
     }
 }
 
-private fun statusColor(s: String): Color = when (s) {
+fun statusColor(s: String): Color = when (s) {
     "Optimal", "Keine", "Gut", "Übereinstimmend", "Konstant", "Gering", "Hoch", "Sehr hoch", "Entspannt", "Ruhe", "Durchschnittlich", "Stark", "Hervorragend" -> Color(0xFF6CCFAE)
     "Mittelmäßig", "Mittel", "Mäßig", "Ausreichend", "Verändert", "Später als üblich", "Früher als üblich", "Angespannt" -> Color(0xFFE2D58A)
     else -> Color(0xFFE9967A)
@@ -256,11 +256,12 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
     var yesterday by remember { mutableStateOf(false) }
     val date = if (yesterday) dateMinus(today(), 1) else today()
     val t = d.day(date); val e = Eff(d.settings, d)
+    val hid = d.settings.hiddenVitals
     val blue = Color(0xFF6FB3E8); val green = Color(0xFF6CCFAE); val sand = Color(0xFFE2D58A)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Box(Modifier.fillMaxWidth().padding(top = 14.dp)) {
             T("Vitalwerte", 17, modifier = Modifier.align(Alignment.Center))
-            T("✎", 22, modifier = Modifier.align(Alignment.CenterEnd).clickable { nav.go("anpassen") }.padding(6.dp))
+            T("✎", 22, modifier = Modifier.align(Alignment.CenterEnd).clickable { nav.go("vitalanpassen") }.padding(6.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
             listOf(true to "Gestern", false to "Heute").forEach { (y, l) ->
@@ -274,9 +275,9 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
         Section(Glyph.SPROUT, "Tagesform")
         val m = remember(d, date) { Scores.monitor(d, date) }
         Grid(
-            { mod -> VTile("Tagesformbewertung", statusOf(t.form).first, statusOf(t.form).second, t.form?.toString() ?: "–", tint = green, modifier = mod, onClick = { open("Tagesform") }) },
-            { mod -> VTile("Symptommelder", null, p.muted, when (m.level) { 2 -> "Starke Anzeichen"; 1 -> "Leichte Anzeichen"; else -> "Keine Anzeichen" }, modifier = mod, onClick = { nav.go("monitor") }) { Planet(Modifier.matchParentSize(), m.level) } },
-        )
+            "Tagesformbewertung" to { mod -> VTile("Tagesformbewertung", statusOf(t.form).first, statusOf(t.form).second, t.form?.toString() ?: "–", tint = green, modifier = mod, onClick = { open("Tagesform") }) },
+            "Symptommelder" to { mod -> VTile("Symptommelder", null, p.muted, when (m.level) { 2 -> "Starke Anzeichen"; 1 -> "Leichte Anzeichen"; else -> "Keine Anzeichen" }, modifier = mod, onClick = { nav.go("monitor") }) { Planet(Modifier.matchParentSize(), m.level) } },
+        hidden = hid)
         // Schlaf
         Section(Glyph.MOON, "Schlaf")
         val clock = remember(d, date) { Daily.innerClock(d, date) }
@@ -284,8 +285,8 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
         val debt = remember(d, date) { Daily.sleepDebt(d, date) }
         val br = remember(d, date) { Daily.breathing(d, date) }
         Grid(
-            { mod -> VTile("Schlafwert", statusOf(t.sleepScore).first, blue, t.sleepScore?.toString() ?: "–", tint = blue, modifier = mod, onClick = { open("Schlafwert") }, crown = (t.sleepScore ?: 0) >= 85) },
-            clock?.let { (l, diff) -> @Composable { mod: Modifier -> VTile("Innere Uhr", null, p.muted, l, modifier = mod, onClick = { nav.go("schlaf") }) {
+            "Schlafwert" to { mod -> VTile("Schlafwert", statusOf(t.sleepScore).first, blue, t.sleepScore?.toString() ?: "–", tint = blue, modifier = mod, onClick = { open("Schlafwert") }, crown = (t.sleepScore ?: 0) >= 85) },
+            "Innere Uhr" to clock?.let { (l, diff) -> @Composable { mod: Modifier -> VTile("Innere Uhr", null, p.muted, l, modifier = mod, onClick = { nav.go("schlaf") }) {
                 Canvas(Modifier.matchParentSize()) {
                     val y = size.height * 0.5f
                     listOf(0f to Color.White.copy(alpha = 0.3f), 14f to Color.White.copy(alpha = 0.25f)).forEachIndexed { k, (dy, c) ->
@@ -296,40 +297,40 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
                     drawCircle(Color.White, 7.dp.toPx(), Offset(x, y - 1.dp.toPx())); drawCircle(blue, 3.5.dp.toPx(), Offset(x, y - 1.dp.toPx()))
                     drawCircle(Color.White, 6.dp.toPx(), Offset(size.width / 2, y + 12.dp.toPx()))
                 } } } },
-            reg?.let { (l, _, beds) -> @Composable { mod: Modifier -> VTile("Schlafzeitenkonstanz", null, p.muted, l, tint = green, modifier = mod, onClick = { nav.go("schlaf") }) { Wave(beds, green) } } },
-            debt?.let { (l, mins, series) -> @Composable { mod: Modifier -> VTile("Schlafdefizit", l, statusColor(l), "${(mins / 60).toInt()} Std. ${(mins % 60).toInt()} m", modifier = mod, onClick = { nav.go("schlaf") }) { Wave(series.ifEmpty { listOf(0.0, 0.0) }, blue) } } },
-            br?.let { l -> @Composable { mod: Modifier -> VTile("Atmung nachts", null, p.muted, l, modifier = mod, onClick = { open("Atmung") }) } },
-        )
+            "Schlafzeitenkonstanz" to reg?.let { (l, _, beds) -> @Composable { mod: Modifier -> VTile("Schlafzeitenkonstanz", null, p.muted, l, tint = green, modifier = mod, onClick = { nav.go("schlaf") }) { Wave(beds, green) } } },
+            "Schlafdefizit" to debt?.let { (l, mins, series) -> @Composable { mod: Modifier -> VTile("Schlafdefizit", l, statusColor(l), "${(mins / 60).toInt()} Std. ${(mins % 60).toInt()} m", modifier = mod, onClick = { nav.go("schlaf") }) { Wave(series.ifEmpty { listOf(0.0, 0.0) }, blue) } } },
+            "Atmung nachts" to br?.let { l -> @Composable { mod: Modifier -> VTile("Atmung nachts", null, p.muted, l, modifier = mod, onClick = { open("Atmung") }) } },
+        hidden = hid)
         // Aktivität
         Section(Glyph.FLAME, "Aktivität")
         val act = remember(d, date) { Daily.activityScore(d, date) }
         val target = Daily.kcalTarget(d, date); val kc = t.activeKcal ?: 0.0
         val (cm, cl) = Daily.cardioEffort(d, date)
         Grid(
-            act?.let { (s, _) -> @Composable { mod: Modifier -> VTile("Aktivitätsbewertung", statusOf(s).first, statusOf(s).second, "$s", tint = sand, modifier = mod, onClick = { nav.go("aktivitaet") }) } },
-            { mod -> VTile("Aktivitätsziel", "${kc.roundToInt()} / ${target.roundToInt()} kcal", p.text, "${(kc / target * 100).roundToInt()}", "%", modifier = mod, onClick = { nav.go("aktivitaet") }) {
+            "Aktivitätsbewertung" to act?.let { (s, _) -> @Composable { mod: Modifier -> VTile("Aktivitätsbewertung", statusOf(s).first, statusOf(s).second, "$s", tint = sand, modifier = mod, onClick = { nav.go("aktivitaet") }) } },
+            "Aktivitätsziel" to { mod -> VTile("Aktivitätsziel", "${kc.roundToInt()} / ${target.roundToInt()} kcal", p.text, "${(kc / target * 100).roundToInt()}", "%", modifier = mod, onClick = { nav.go("aktivitaet") }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) {
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.line2))
                     BoxWithConstraints(Modifier.fillMaxWidth()) { val f = (kc / target).toFloat().coerceIn(0f, 1f)
                         Box(Modifier.width(maxWidth * f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFF3F1EC)))
                         Box(Modifier.offset(maxWidth * f - 10.dp, (-7).dp).size(20.dp).clip(CircleShape).background(Color(0xFFF3F1EC)), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(p.line2)) } }
                 } } },
-            { mod -> VTile("Cardio-Anstrengung", if (cm == 0) "Keine erfassten Aktivitäten" else listOf("Sehr leicht", "Leicht", "Moderat", "Hoch", "Sehr hoch")[cl], p.text, "$cm", "Min.", modifier = mod, onClick = { nav.go("belastung") }) {
+            "Cardio-Anstrengung" to { mod -> VTile("Cardio-Anstrengung", if (cm == 0) "Keine erfassten Aktivitäten" else listOf("Sehr leicht", "Leicht", "Moderat", "Hoch", "Sehr hoch")[cl], p.text, "$cm", "Min.", modifier = mod, onClick = { nav.go("belastung") }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) { Segs(5, if (cm == 0) -1 else cl, Color(0xFFE9967A)) } } },
-        )
+        hidden = hid)
         // Stress
         Section(Glyph.WAVES, "Stress")
-        val now = remember(d) { StressLogic.now(d) }
+        val now = remember(d, date) { if (date == today()) StressLogic.now(d) else Daily.dayStress(d, date)?.let { it to -1 } }
         val res = remember(d) { StressLogic.resilience(d) }
         val resTr = remember(d) { StressLogic.resilienceTrend(d, 21).filterNotNull().map { it.toDouble() } }
         val cum = remember(d) { StressLogic.cumulativeScore(d, java.time.LocalDate.now()) }
         val cumTr = remember(d) { StressLogic.cumulativeTrend(d, 12).filterNotNull().map { it.toDouble() } }
         Grid(
-            now?.let { (l, i) -> @Composable { mod: Modifier -> VTile("Stress tagsüber", "%d:%02d Uhr".format(i / 4, (i % 4) * 15), p.text, StressLogic.LEVELS[l], modifier = mod, onClick = { nav.go("stress") }) {
+            "Stress tagsüber" to now?.let { (l, i) -> @Composable { mod: Modifier -> VTile("Stress tagsüber", if (i < 0) "Überwiegend am Tag" else "%d:%02d Uhr".format(i / 4, (i % 4) * 15), p.text, StressLogic.LEVELS[l], modifier = mod, onClick = { nav.go("stress") }) {
                 Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) { Segs(4, l, if (l >= 2) StressPink else Color(0xFF8DA2F5), (l + 0.5f) / 4f) } } } },
-            res?.let { r -> @Composable { mod: Modifier -> VTile("Resilienz", null, p.muted, StressLogic.RES[r.level], tint = green, modifier = mod, onClick = { nav.go("stress") }) { Wave(resTr, green) } } },
-            cum?.let { c -> @Composable { mod: Modifier -> VTile("Kumulativer Stress", null, p.muted, StressLogic.CUM[StressLogic.cumulativeLevel(c)], modifier = mod, onClick = { nav.go("stress") }) { Wave(cumTr, blue) } } },
-        )
+            "Resilienz" to res?.let { r -> @Composable { mod: Modifier -> VTile("Resilienz", null, p.muted, StressLogic.RES[r.level], tint = green, modifier = mod, onClick = { nav.go("stress") }) { Wave(resTr, green) } } },
+            "Kumulativer Stress" to cum?.let { c -> @Composable { mod: Modifier -> VTile("Kumulativer Stress", null, p.muted, StressLogic.CUM[StressLogic.cumulativeLevel(c)], modifier = mod, onClick = { nav.go("stress") }) { Wave(cumTr, blue) } } },
+        hidden = hid)
         // Herzgesundheit
         Section(Glyph.HEART, "Herzgesundheit")
         val ca = remember(d) { Daily.cardioAge(d) }
@@ -337,20 +338,20 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
         val hr = remember(d, date) { Daily.currentHr(d, date) }
         val bioTr = remember(d) { (0L..5L).mapNotNull { Insights.bioAge(d, it * 7)?.age }.reversed() }
         Grid(
-            ca?.let { a -> @Composable { mod: Modifier -> VTile("Biologisches Alter", if (kotlin.math.abs(a) < 1) "Übereinstimmend" else if (a > 0) "Jünger" else "Älter", if (a >= -1) green else Low,
+            "Biologisches Alter" to ca?.let { a -> @Composable { mod: Modifier -> VTile("Biologisches Alter", if (kotlin.math.abs(a) < 1) "Übereinstimmend" else if (a > 0) "Jünger" else "Älter", if (a >= -1) green else Low,
                 kotlin.math.abs(a).de(1), if (a >= 0) "Jahre jünger" else "Jahre älter", tint = green, modifier = mod, onClick = { nav.go("bioalter") }) { Wave(bioTr, green, 0.5f) } } },
-            vo2?.let { v -> @Composable { mod: Modifier -> VTile("Ausdauerleistungsfähigkeit", Daily.endurance(v), statusColor(Daily.endurance(v)), v.roundToInt().toString(), "VO₂max", tint = green, modifier = mod, onClick = { open("VO2max") }) } },
-            hr?.let { (v, h) -> @Composable { mod: Modifier -> VTile("Herzfrequenz", "um $h Uhr", p.text, "$v", "S/min", modifier = mod, onClick = { nav.go("herz") }) } },
-        )
+            "Ausdauerleistungsfähigkeit" to vo2?.let { v -> @Composable { mod: Modifier -> VTile("Ausdauerleistungsfähigkeit", Daily.endurance(v), statusColor(Daily.endurance(v)), v.roundToInt().toString(), "VO₂max", tint = green, modifier = mod, onClick = { open("VO2max") }) } },
+            "Herzfrequenz" to hr?.let { (v, h) -> @Composable { mod: Modifier -> VTile("Herzfrequenz", "um $h Uhr", p.text, "$v", "S/min", modifier = mod, onClick = { nav.go("herz") }) } },
+        hidden = hid)
         // Wichtige Messparameter
         Section(Glyph.PULSE, "Wichtige Messparameter")
         Grid(
-            e.rhr(t)?.let { v -> @Composable { mod: Modifier -> VTile("Ruhepuls", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "S/min", modifier = mod, onClick = { open("Ruhepuls") }) } },
-            e.hrv(t)?.let { v -> @Composable { mod: Modifier -> VTile("HFV", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "ms", modifier = mod, onClick = { open("HRV") }) } },
-            t.tempDev?.let { v -> @Composable { mod: Modifier -> VTile("Temperatur", "Letzte Schlafphase", p.text, (if (v >= 0) "+" else "−") + kotlin.math.abs(v).de(1), "°C", modifier = mod, onClick = { open("Temperatur") }) } },
-            e.resp(t)?.let { v -> @Composable { mod: Modifier -> VTile("Atemfrequenz", "Letzte Schlafphase", p.text, v.de(1), "/Min.", modifier = mod, onClick = { open("Atmung") }) } },
-            t.spo2?.let { v -> @Composable { mod: Modifier -> VTile("Sauerstoff", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "%", modifier = mod, onClick = { open("SpO2") }) } },
-        )
+            "Ruhepuls" to e.rhr(t)?.let { v -> @Composable { mod: Modifier -> VTile("Ruhepuls", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "S/min", modifier = mod, onClick = { open("Ruhepuls") }) } },
+            "HFV" to e.hrv(t)?.let { v -> @Composable { mod: Modifier -> VTile("HFV", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "ms", modifier = mod, onClick = { open("HRV") }) } },
+            "Temperatur" to t.tempDev?.let { v -> @Composable { mod: Modifier -> VTile("Temperatur", "Letzte Schlafphase", p.text, (if (v >= 0) "+" else "−") + kotlin.math.abs(v).de(1), "°C", modifier = mod, onClick = { open("Temperatur") }) } },
+            "Atemfrequenz" to e.resp(t)?.let { v -> @Composable { mod: Modifier -> VTile("Atemfrequenz", "Letzte Schlafphase", p.text, v.de(1), "/Min.", modifier = mod, onClick = { open("Atmung") }) } },
+            "Sauerstoff" to t.spo2?.let { v -> @Composable { mod: Modifier -> VTile("Sauerstoff", "Letzte Schlafphase", p.text, v.roundToInt().toString(), "%", modifier = mod, onClick = { open("SpO2") }) } },
+        hidden = hid)
         Spacer(Modifier.height(110.dp))
     }
 }
@@ -471,5 +472,29 @@ fun ActivityScreen(d: AppData, nav: Nav) {
         DailyActivityCard(d, nav)
         CardioWeekCard(d)
         CaloriesCard(d)
+    }
+}
+
+val VITAL_TILES = listOf("Tagesform" to listOf("Tagesformbewertung", "Symptommelder"),
+    "Schlaf" to listOf("Schlafwert", "Innere Uhr", "Schlafzeitenkonstanz", "Schlafdefizit", "Atmung nachts"),
+    "Aktivität" to listOf("Aktivitätsbewertung", "Aktivitätsziel", "Cardio-Anstrengung"),
+    "Stress" to listOf("Stress tagsüber", "Resilienz", "Kumulativer Stress"),
+    "Herzgesundheit" to listOf("Biologisches Alter", "Ausdauerleistungsfähigkeit", "Herzfrequenz"),
+    "Wichtige Messparameter" to listOf("Ruhepuls", "HFV", "Temperatur", "Atemfrequenz", "Sauerstoff"))
+
+/** Stift in den Vitalwerten: Kacheln ein- und ausblenden */
+@Composable
+fun VitalsCustomize(vm: MainVm, d: AppData, nav: Nav) {
+    Page {
+        BackRow("Vitalwerte", nav.back)
+        Headline("Kacheln wählen", 30)
+        Lbl("Ausgeblendete Kacheln erscheinen nicht in den Vitalwerten. Kacheln ohne Messwerte blendet die App von selbst aus.")
+        VITAL_TILES.forEach { (sec, tiles) ->
+            CardBox(pad = 14.dp) {
+                T(sec, 17)
+                tiles.forEach { tl -> val on = tl !in d.settings.hiddenVitals
+                    Toggle(tl, null, on) { v -> vm.update { a -> a.copy(settings = a.settings.copy(hiddenVitals = if (v) a.settings.hiddenVitals - tl else a.settings.hiddenVitals + tl)) } } }
+            }
+        }
     }
 }

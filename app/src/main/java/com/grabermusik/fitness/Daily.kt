@@ -11,17 +11,25 @@ object Daily {
     private fun sd(xs: List<Double>): Double { if (xs.size < 2) return 0.0; val m = xs.average(); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }
 
     // ---------------- Aktivität
-    /** Ziel für aktive Kalorien, angepasst an die Tagesform */
-    fun kcalTarget(d: AppData, date: String = today()): Double {
-        val base = d.settings.goals["Kalorien"] ?: 500.0
-        val f = d.day(date).form ?: return base
-        return (base * when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }).roundToInt().toDouble()
+    /** Ein Faktor für alle Tagesziele – Handy, Uhr und Zifferblatt rechnen damit gleich. */
+    fun factor(d: AppData, date: String = today()): Double {
+        if (!d.settings.adaptGoals) return 1.0
+        if (LocalDate.parse(date).dayOfWeek.value == d.settings.restDay) return 0.6
+        val f = d.day(date).form ?: return 1.0
+        return when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }
     }
+    fun base(d: AppData, key: String) = d.settings.goals[key] ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0
+    /** Tagesziel nach Tagesform; Schlaf und Etagen bleiben fest */
+    fun goal(d: AppData, key: String, date: String = today()) = base(d, key) * (if (key == "Schlaf" || key == "Etagen") 1.0 else factor(d, date))
+    fun kcalTarget(d: AppData, date: String = today()): Double = goal(d, "Aktive Kalorien", date).roundToInt().toDouble()
     fun targetText(d: AppData, date: String = today()): Pair<String, String> {
         val t = d.day(date); val target = kcalTarget(d, date); val k = t.activeKcal ?: 0.0
         val head = when { k >= target -> "Ziel erreicht"; k >= target * 0.6 -> "Fast geschafft"; k >= target * 0.25 -> "Gut unterwegs"; else -> "Guter Anfang" }
         val f = t.form
+        val rest = LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
         val why = when {
+            rest && d.settings.adaptGoals -> "Heute ist dein Ruhetag. Leichte Bewegung reicht, dein Ziel ist entsprechend niedriger."
+            !d.settings.adaptGoals -> "Dein Aktivitätsziel ist fest eingestellt."
             f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
             f >= 85 -> "Dein Aktivitätsziel liegt über deinem Basiswert, weil deine Tagesform optimal ist."
             f >= 70 -> "Das heutige Aktivitätsziel entspricht deinem Basiswert, da deine Tagesform gut ist."
@@ -50,10 +58,13 @@ object Daily {
             parts += Part("Aktiv bleiben", (100 - idle * 10).coerceIn(0, 100), "$idle Std. ruhig")
         }
         // Trainingshäufigkeit und -umfang
-        val zm = days.mapNotNull { Activity.zoneMinutes(it) }
-        val trainDays = zm.count { it >= 20 }
-        parts += Part("Trainingshäufigkeit", (trainDays / 3.0 * 100).roundToInt().coerceAtMost(100), "$trainDays Tage")
-        parts += Part("Trainingsumfang", (zm.sum() / 150.0 * 100).roundToInt().coerceAtMost(100), "${zm.sum()} Min. in Zonen")
+        val zm = days.map { Activity.zoneMinutes(it) ?: 0 }
+        val zone = java.time.ZoneId.systemDefault()
+        val wDays = d.workouts.map { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() }.toSet()
+        val trainDays = days.count { it.date in wDays || (Activity.zoneMinutes(it) ?: 0) >= 20 }
+        val tdGoal = base(d, "Trainingstage").coerceAtLeast(1.0); val zGoal = base(d, "Aktivzonen").coerceAtLeast(1.0)
+        parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays von ${tdGoal.roundToInt()} Tagen")
+        parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")
         // Erholungszeit: mindestens ein ruhiger Tag
         val rest = days.count { (Insights.strain(it.trimp) ?: 0.0) < 6 }
         parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
@@ -101,6 +112,12 @@ object Daily {
         return if (abs(v - base.average()) <= maxOf(0.8, 1.5 * sd(base))) "Konstant" else "Verändert"
     }
 
+    /** Vorherrschende Stufe tagsüber (8–22 Uhr) aus der Stresskurve eines Tages */
+    fun dayStress(d: AppData, date: String): Int? {
+        val c = d.day(date).stressCurve.drop(32).take(56).filter { it >= 0 }; if (c.size < 8) return null
+        return c.average().roundToInt().coerceIn(0, 3)
+    }
+
     // ---------------- Herz
     fun cardioAge(d: AppData): Double? = Insights.bioAge(d)?.let { it.real - it.age }
     fun endurance(vo2: Double): String = when { vo2 >= 48 -> "Sehr hoch"; vo2 >= 42 -> "Hoch"; vo2 >= 36 -> "Gut"; vo2 >= 30 -> "Mittel"; else -> "Niedrig" }
@@ -133,11 +150,11 @@ object Daily {
     fun habits(d: AppData): List<Habit> {
         fun avg(n: Long, f: (Day) -> Double?) = (0L until n).mapNotNull { f(dd(d, today(), it)) }.filter { it > 0 }.takeIf { it.size >= 3 }?.average()
         val out = mutableListOf<Habit>()
-        val kGoal = d.settings.goals["Kalorien"] ?: 500.0
+        val kGoal = base(d, "Aktive Kalorien")
         avg(30) { it.activeKcal }?.let { a -> out += Habit("AKTIVER KALORIENVERBRAUCH", "♨", a.roundToInt().de(), "Kalorien/Tag",
             if (a >= kGoal) "Du erreichst dein Basisziel im Schnitt. So unterstützt du Herz und Stoffwechsel." else "Messwerte wie diese schwanken. Für Herz und Stoffwechsel hilft ein Aktivitätsniveau, das sich am jeweiligen Tag richtig anfühlt.",
             a, avg(60) { it.activeKcal }, kGoal, listOf("Herz", "Stoffwechsel")) }
-        val sGoal = d.settings.goals["Schritte"] ?: 10000.0
+        val sGoal = base(d, "Schritte")
         avg(30) { it.steps?.toDouble() }?.let { a -> out += Habit("DURCHSCHN. SCHRITTE", "👣", a.roundToInt().de(), "Schritte/Tag",
             if (a >= sGoal) "Du hältst einen Schrittdurchschnitt über deinem Basisziel. Weiter so!" else "Bewegung ist ein wichtiger Faktor für langfristige Gesundheit. Jeder zusätzliche Spaziergang zählt.",
             a, avg(60) { it.steps?.toDouble() }, sGoal, listOf("Herz", "Stoffwechsel")) }

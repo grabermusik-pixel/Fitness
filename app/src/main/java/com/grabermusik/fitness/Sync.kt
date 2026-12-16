@@ -138,7 +138,6 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
 object WearSync {
     fun state(d: AppData): WatchState {
         val t = d.day(today()); val g = d.settings.goals; val e = Eff(d.settings, d)
-        val adapt = if (d.settings.adaptGoals && (t.form ?: 100) < 70) 0.8 else 1.0
         val q = Scores.pendingQuestion(d)
         val plan = d.goal?.let { Plan.week(it, d) }.orEmpty()
         val dow = LocalDate.now().dayOfWeek
@@ -148,11 +147,11 @@ object WearSync {
         val weight = (0L..30L).firstNotNullOfOrNull { e.weight(d.day(dateMinus(today(), it))) }
         val brief = try { Coach.briefing(d) } catch (e: Exception) { null }
         return WatchState(
-            date = today(), steps = t.steps ?: 0, stepsGoal = (g["Schritte"] ?: 10000.0) * adapt,
-            kcal = t.activeKcal ?: 0.0, kcalGoal = (g["Aktive Kalorien"] ?: 650.0) * adapt,
-            activeMin = t.activeMin ?: 0.0, activeGoal = (g["Aktive Minuten"] ?: 30.0) * adapt,
+            date = today(), steps = t.steps ?: 0, stepsGoal = Daily.goal(d, "Schritte"),
+            kcal = t.activeKcal ?: 0.0, kcalGoal = Daily.goal(d, "Aktive Kalorien"),
+            activeMin = t.activeMin ?: 0.0, activeGoal = Daily.goal(d, "Aktive Minuten"),
             floors = t.floors ?: 0.0, floorsGoal = g["Etagen"] ?: 10.0,
-            distKm = (t.distanceM ?: 0.0) / 1000, distGoal = (g["Distanz"] ?: 7.0) * adapt,
+            distKm = (t.distanceM ?: 0.0) / 1000, distGoal = Daily.goal(d, "Distanz"),
             sleepMin = (e.sleep(t) ?: 0.0) + (t.napMin ?: 0.0), sleepGoal = g["Schlaf"] ?: 480.0,
             form = t.form, sleepScore = t.sleepScore, energy = t.energy, restingHr = e.rhr(t), hrv = e.hrv(t),
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,

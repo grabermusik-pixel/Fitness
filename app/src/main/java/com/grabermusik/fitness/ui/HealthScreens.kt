@@ -29,8 +29,7 @@ data class GoalVal(val name: String, val have: Double, val goal: Double, val tex
 fun goalVals(d: AppData, date: String): List<GoalVal> {
     val t = d.day(date); val g = d.settings.goals; val e = Eff(d.settings, d)
     val restDay = LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
-    val adapt = if (d.settings.adaptGoals && (t.form ?: 100) < 70) 0.8 else 1.0
-    fun gg(k: String) = (g[k] ?: DEFAULT_GOALS[k] ?: 1.0) * (if (k == "Schlaf" || k == "Etagen") 1.0 else adapt)
+    fun gg(k: String) = Daily.goal(d, k, date)
     val all = listOf(
         GoalVal("Schritte", (t.steps ?: 0).toDouble(), gg("Schritte"), "${(t.steps ?: 0).de()} / ${gg("Schritte").roundToInt().de()}", "Pixel Watch"),
         GoalVal("Aktive Kalorien", t.activeKcal ?: 0.0, gg("Aktive Kalorien"), "${(t.activeKcal ?: 0.0).roundToInt().de()} / ${gg("Aktive Kalorien").roundToInt().de()} kcal", "Pixel Watch"),
@@ -39,7 +38,7 @@ fun goalVals(d: AppData, date: String): List<GoalVal> {
         GoalVal("Distanz", (t.distanceM ?: 0.0) / 1000, gg("Distanz"), "${((t.distanceM ?: 0.0) / 1000).de(1)} / ${gg("Distanz").de(1)} km", "Pixel Watch"),
         GoalVal("Schlaf", e.sleep(t) ?: 0.0, gg("Schlaf"), "${hm(e.sleep(t))} / ${hm(gg("Schlaf"))} Std.", "Oura Ring"),
     )
-    return if (restDay) all.filter { it.name == "Schlaf" } else all
+    return all
 }
 
 fun dateText(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY))
@@ -281,7 +280,7 @@ fun DailyGoals(vm: MainVm, d: AppData, nav: Nav) {
         }
         Lbl("Ziele anpassen")
         CardBox(pad = 12.dp) {
-            Toggle("An Tagesform anpassen", "Unter 70 sinken Aktivitätsziele um 20 %", d.settings.adaptGoals) { v -> vm.update { it.copy(settings = it.settings.copy(adaptGoals = v)) } }
+            Toggle("An Tagesform anpassen", "Ab 85 +10 %, unter 70 −15 bis −30 %, Ruhetag −40 %", d.settings.adaptGoals) { v -> vm.update { it.copy(settings = it.settings.copy(adaptGoals = v)) } }
             HorizontalDivider(color = p.line)
             DEFAULT_GOALS.keys.forEach { k ->
                 val v = d.settings.goals[k] ?: DEFAULT_GOALS[k]!!

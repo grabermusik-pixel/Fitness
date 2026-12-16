@@ -159,6 +159,7 @@ data class Settings(
     val backupUri: String = "",          // Ordner für die tägliche Sicherung
     val lastBackup: String = "",
     val hiddenCards: List<String> = emptyList(),
+    val hiddenVitals: List<String> = emptyList(),
     val cardOrder: List<String> = emptyList(),   // Reihenfolge der Karten auf der Startseite
     val sectionOrder: List<String> = emptyList(),
 )
