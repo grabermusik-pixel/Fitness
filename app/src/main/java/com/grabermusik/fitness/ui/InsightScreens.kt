@@ -140,6 +140,9 @@ val BREATH = listOf(
 
 @Composable
 fun BreathScreen(start: String, nav: Nav) {
+    // Während der Atemübung bleibt der Bildschirm an
+    val keepView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) { keepView.keepScreenOn = true; onDispose { keepView.keepScreenOn = false } }
     val p = LocalPal.current
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(BREATH.firstOrNull { it.name == start } ?: BREATH[0]) }

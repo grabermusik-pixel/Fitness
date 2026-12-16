@@ -70,6 +70,9 @@ fun StrainFace(s: WatchState, go: (String) -> Unit) {
 
 @Composable
 fun BreathWatch(done: () -> Unit) {
+    // Während der Atemübung bleibt der Bildschirm an
+    val keepView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) { keepView.keepScreenOn = true; onDispose { keepView.keepScreenOn = false } }
     val p = LocalW.current
     val ctx = LocalContext.current
     val modes = listOf("Entspannen" to listOf("Ein" to 4, "Aus" to 6), "Fokus" to listOf("Ein" to 4, "Halten" to 4, "Aus" to 4, "Halten" to 4))
