@@ -132,7 +132,8 @@ object Scores {
             if (nap > 0) en += Contrib("Nickerchen", 0, napGain.coerceIn(0.0, 100.0).roundToInt(), "+${napGain.roundToInt()}")
             }
         }
-        return ScoreResult(form, sleep, energy, f, s, en)
+        fun fit(l: List<Contrib>) = l.map { it.copy(score = it.score.coerceIn(0, 100)) }
+        return ScoreResult(form, sleep, energy, fit(f), fit(s), fit(en))
     }
 
     // Kurven an Oura-Werten kalibriert (Oura veröffentlicht die genauen Formeln nicht)
