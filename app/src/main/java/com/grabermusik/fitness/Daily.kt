@@ -14,8 +14,32 @@ object Daily {
     fun napTotal(d: AppData, date: String): Double {
         val x = d.day(date)
         fun ok(v: Double?) = v?.takeIf { it.isFinite() }?.coerceIn(0.0, 720.0) ?: 0.0
-        // Liefert Health Connect schon Tagschlaf (z. B. von der Uhr), zählt die Puls-Schätzung nicht zusätzlich
-        return (ok(x.napMin) + (if (d.napOk[date] == true && ok(x.napMin) < 10) ok(x.napGuessMin) else 0.0) + d.manualNaps[date].orEmpty().sumOf { NapEntry.minutes(it) }).coerceAtMost(1440.0)
+        /** "13:00–13:40" → Minuten des Tages (Beginn, Ende) */
+        fun span(t: String): Pair<Int, Int>? = try {
+            val (p, q) = t.trim().split("–").map { it.trim().split(":").let { v -> val h = v[0].toInt(); val m = v[1].toInt(); require(h in 0..23 && m in 0..59); h * 60 + m } }
+            p to (if (q < p) q + 1440 else q)
+        } catch (_: Exception) { null }
+        // Gemessener Tagschlaf (Geräte; sonst bestätigte Puls-Schätzung) mit seinen Zeitfenstern
+        val measured = mutableListOf<Triple<Int, Int, Double>>()
+        fun addMeasured(text: String?, total: Double) {
+            val spans = text.orEmpty().split(",").mapNotNull { span(it) }
+            val len = spans.sumOf { it.second - it.first }.coerceAtLeast(1)
+            if (spans.isEmpty()) { if (total > 0) measured += Triple(-1, -1, total); return }
+            spans.forEach { sp -> measured += Triple(sp.first, sp.second, total * (sp.second - sp.first) / len) }
+        }
+        if (ok(x.napMin) > 0) addMeasured(x.napText, ok(x.napMin))
+        else if (d.napOk[date] == true) addMeasured(x.napGuess, ok(x.napGuessMin))
+        // Von Hand eingetragen: überschneidet es einen gemessenen Tagschlaf, ist es derselbe → Mittelwert, sonst zusätzlich
+        val manual = d.manualNaps[date].orEmpty().mapNotNull { e -> span(e)?.let { Triple(it.first, it.second, NapEntry.minutes(e)) } }
+        var total = 0.0
+        val usedManual = HashSet<Int>()
+        measured.forEach { m ->
+            val same = manual.withIndex().filter { (i, h) -> i !in usedManual && m.first >= 0 && h.first < m.second && m.first < h.second }
+            same.forEach { usedManual += it.index }
+            total += if (same.isEmpty()) m.third else (listOf(m.third) + same.map { it.value.third }).average()
+        }
+        manual.withIndex().filter { it.index !in usedManual }.forEach { total += it.value.third }
+        return total.coerceIn(0.0, 1440.0)
     }
 
     /** Tagschlaf gesamt und die Stunde, in der der letzte endete */

@@ -41,6 +41,11 @@ class RulesTest {
         assertEquals(65.0, Daily.napTotal(noHc, k), 0.01)
         assertEquals(17, Daily.napInfo(d, k).second)
         assertEquals(17, Daily.napInfo(noHc, k).second)
+        // Von Hand eingetragen und von der Uhr gemessen, gleiche Zeit → Mittelwert statt Summe
+        val both = AppData(days = mapOf(k to Day(k, napMin = 56.0, napText = "14:00–15:04")), manualNaps = mapOf(k to listOf("13:00–15:40")))
+        assertEquals((56.0 + 160.0) / 2, Daily.napTotal(both, k), 0.01)
+        val apart = AppData(days = mapOf(k to Day(k, napMin = 56.0, napText = "14:00–15:04")), manualNaps = mapOf(k to listOf("17:00–17:30")))
+        assertEquals(86.0, Daily.napTotal(apart, k), 0.01)
         assertEquals(40.0, NapEntry.minutes("23:30–00:10"), 0.01)
         assertEquals(0.0, NapEntry.minutes("25:00–26:00"), 0.01)
         assertEquals("Uhr zeigt dieselbe Schlafsumme", WearSync.state(d).sleepMin, Daily.napTotal(d, k), 0.01)
