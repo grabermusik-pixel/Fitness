@@ -72,7 +72,7 @@ object Scores {
             val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
             f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.45 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
         }
-        e.awake(d)?.let { v -> f += Contrib("Wachzeit", 8, clamp(100 - max(0.0, v - 20) * 1.2).roundToInt(), "${v.roundToInt()} min") }
+        e.awake(d)?.let { v -> f += Contrib("Wachzeit", 8, clamp(100 - max(0.0, v - 30) * 0.9).roundToInt(), "${v.roundToInt()} min") }
         d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 7, restScore(v).roundToInt(), "$v in der Nacht") }
         e.resp(d)?.let { v ->
             val b = baseline(data, date) { e.resp(it) }.mean()
@@ -84,12 +84,12 @@ object Scores {
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
         val ib = e.inBed(d)
         if (sl != null && ib != null && ib > 0) { val eff = sl / ib * 100; s += Contrib("Effizienz", 10, effScore(eff).roundToInt(), "${eff.roundToInt()} % der Bettzeit") }
-        d.wakeUps?.let { v -> s += Contrib("Ruhe", 10, restScore(v).roundToInt(), "$v Unterbrechungen") }
+        d.wakeUps?.let { v -> s += Contrib("Ruhe", 15, restScore(v).roundToInt(), "$v Unterbrechungen") }
         e.rem(d)?.let { v -> s += Contrib("REM-Schlaf", 10, clamp(v / 115 * 100).roundToInt(), hm(v) + " Std.") }
         e.deep(d)?.let { v -> s += Contrib("Tiefschlaf", 10, clamp(v / 90 * 100).roundToInt(), hm(v) + " Std.") }
         e.latency(d)?.let { v -> s += Contrib("Einschlafzeit", 10, (if (v < 5) 80.0 else clamp(100 - max(0.0, v - 15) * 3)).roundToInt(), "${v.roundToInt()} min") }
         d.sleepMid?.let { v ->
-            val dist = abs(v - 2.0)
+            val dist = max(0.0, abs(v - 2.5) - 1.5) * 1.6   // Schlafmitte zwischen 1 und 4 Uhr gilt als optimal
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
             s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
@@ -142,7 +142,7 @@ object Scores {
         return clamp(sc - max(0.0, h - 9.5) * 15)
     }
     private fun effScore(eff: Double) = clamp(when { eff >= 95 -> 100.0; eff >= 85 -> 85 + 1.5 * (eff - 85); else -> 85 - 3 * (85 - eff) })
-    private fun restScore(ups: Int) = clamp(100.0 - ups * 9)
+    private fun restScore(ups: Int) = clamp(100.0 - ups * 5.5)
 
     /** Nur die letzten Tage neu rechnen – ältere Werte ändern sich nicht mehr. */
     fun recomputeRecent(data: AppData, n: Long = 3): AppData {

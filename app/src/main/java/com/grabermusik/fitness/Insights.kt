@@ -212,7 +212,8 @@ object Insights {
             val b = 1.3 * frac; val l = d.hourLoad[h] * 0.22; val s = d.hourStress.getOrElse(h) { 0.0 } * 0.08; val r = d.hourRec.getOrElse(h) { 0.0 } * 0.03
             base += b; load += l; stress += s; rec += r
             e = e - b - l - s + r
-            if (napHour == h) { e += napGain; nap = napGain }
+            // Schlaf, der nach 18 Uhr endete, gehört zum Vorabend und steckt schon im Startwert
+            if (napHour == h && h < 18) { e += napGain; nap = napGain }
             e = e.coerceIn(0.0, 100.0)
             curve[h] = e
         }

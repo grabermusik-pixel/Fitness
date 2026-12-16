@@ -175,13 +175,14 @@ class HealthRepo(private val ctx: Context) {
         val nights = mutableMapOf<String, Pair<Instant, Instant>>()
         safe(errors, "Schlaf") {
             val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
-            pref("Schlaf", recs).groupBy { it.endTime.atZone(zone).toLocalDate().toString() }.forEach { (k, list) ->
+            // Schlaftag wie bei Oura: was nach 18 Uhr endet, zählt schon zum nächsten Tag (z. B. ein Abendschlaf vor der Nacht)
+            pref("Schlaf", recs).groupBy { it.endTime.atZone(zone).let { e -> if (e.hour >= 18) e.toLocalDate().plusDays(1) else e.toLocalDate() }.toString() }.forEach { (k, list) ->
                 var sleep = 0.0; var deep = 0.0; var rem = 0.0; var awake = 0.0; var inBed = 0.0; var ups = 0; var latency: Double? = null
                 val main = list.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
                 // Nickerchen: weitere Schlafphasen, die tagsüber beginnen. Sie zählen wie bei Oura zum Gesamtschlaf, nicht zur Nacht.
                 fun asleep(ses: SleepSessionRecord): Double = if (ses.stages.isEmpty()) Duration.between(ses.startTime, ses.endTime).seconds / 60.0
                     else ses.stages.filter { it.stage in setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING) }.sumOf { Duration.between(it.startTime, it.endTime).seconds / 60.0 }
-                val naps = list.filter { it !== main && it.startTime.atZone(zone).hour in 9..20 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
+                val naps = list.filter { it !== main && it.startTime.atZone(zone).hour in 9..21 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
                 val napMin = naps.sumOf { asleep(it) }
                 val napText = naps.sortedBy { it.startTime }.joinToString(", ") { n -> val a = n.startTime.atZone(zone); val b = n.endTime.atZone(zone); "%d:%02d–%d:%02d".format(a.hour, a.minute, b.hour, b.minute) }
                 list.filter { it !in naps }.forEach { ses ->
@@ -209,7 +210,7 @@ class HealthRepo(private val ctx: Context) {
                 val eL = main.endTime.atZone(zone); val sL = main.startTime.atZone(zone)
                 val wakeH = eL.hour + eL.minute / 60.0
                 val bedH = (sL.hour + sL.minute / 60.0).let { if (it < 12) it + 24 else it }
-                upd(k) { it.copy(napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = awake, inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+                upd(k) { it.copy(napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = (awake - (latency ?: 0.0)).coerceAtLeast(0.0), inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
             }
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
@@ -230,10 +231,12 @@ class HealthRepo(private val ctx: Context) {
                 var best = Double.MAX_VALUE; var j = 0; var sum = 0.0
                 for (i in smp.indices) {
                     sum += smp[i].beatsPerMinute
-                    while (Duration.between(smp[j].time, smp[i].time).toMinutes() >= 5) { sum -= smp[j].beatsPerMinute; j++ }
+                    // Fenster bis 10 Minuten: Oura liefert nur alle 5 Minuten einen Wert
+                    while (Duration.between(smp[j].time, smp[i].time).toMinutes() > 10) { sum -= smp[j].beatsPerMinute; j++ }
                     val n = i - j + 1
                     if (n >= 2 && Duration.between(smp[j].time, smp[i].time).toMinutes() >= 2) best = minOf(best, sum / n)
                 }
+                if (best > 200) best = smp.minOf { it.beatsPerMinute }.toDouble()
                 if (best < 200) upd(k) { it.copy(restingHr = best) }
             }
         }
