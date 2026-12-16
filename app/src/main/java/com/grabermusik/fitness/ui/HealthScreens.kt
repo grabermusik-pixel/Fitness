@@ -36,7 +36,8 @@ fun goalVals(d: AppData, date: String): List<GoalVal> {
         GoalVal("Aktive Minuten", t.activeMin ?: 0.0, gg("Aktive Minuten"), "${(t.activeMin ?: 0.0).roundToInt()} / ${gg("Aktive Minuten").roundToInt()} min", "Trainings"),
         GoalVal("Etagen", t.floors ?: 0.0, gg("Etagen"), "${(t.floors ?: 0.0).roundToInt()} / ${gg("Etagen").roundToInt()}", "Pixel Watch"),
         GoalVal("Distanz", (t.distanceM ?: 0.0) / 1000, gg("Distanz"), "${((t.distanceM ?: 0.0) / 1000).de(1)} / ${gg("Distanz").de(1)} km", "Pixel Watch"),
-        GoalVal("Schlaf", e.sleep(t) ?: 0.0, gg("Schlaf"), "${hm(e.sleep(t))} / ${hm(gg("Schlaf"))} Std.", "Oura Ring"),
+        // Schlafziel zählt den Tagschlaf mit, wie Gesamtschlaf im Schlafwert
+        ((e.sleep(t) ?: 0.0) + Daily.napTotal(d, date)).let { sl -> GoalVal("Schlaf", sl, gg("Schlaf"), "${hm(sl)} / ${hm(gg("Schlaf"))} Std.", t.sleepSrc ?: "Oura Ring") },
     )
     return all
 }

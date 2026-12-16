@@ -161,7 +161,8 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
             }
             // Karten der Startseite (frei sortierbar)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(p.bg).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                HealthRadarCard(d, nav)
+                // Health Radar nur, wenn etwas auffällig ist
+                if (remember(d) { Scores.monitor(d, today()).level } > 0) HealthRadarCard(d, nav)
                 healthSections(d.settings).forEach { sec ->
                     val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards && it.id != "form" }
                     if (cards.isEmpty()) return@forEach

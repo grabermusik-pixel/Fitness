@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 3  // 3: Ruhepuls nur vom Ring
+        const val TP_VERSION = 4  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -468,7 +468,7 @@ class HealthRepo(private val ctx: Context) {
                     }
                     if (h in 7..21 && !asleep && !inEx && (t.epochSecond / 60) !in moving) {
                         if (hr >= thr && pct < 0.6) { if (recentlyActive(t)) after += dt else { stress += dt; hStress[h] += dt } }
-                        else if (hr <= rhr + 4) { rec += dt; hRec[h] += dt }
+                        else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
                     }
                 }
                 // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): ruhiger Puls nahe am Ruhepuls, kaum Schritte.
@@ -506,7 +506,7 @@ class HealthRepo(private val ctx: Context) {
                 val guesses = listOfNotNull(fromEvening, own)
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 val curve = (0 until 96).map { q -> if (qCnt[q] == 0) -1 else { val v = qSum[q] / qCnt[q]
-                    when { v <= rhr + 4 -> 0; v <= rhr + (thr - rhr) * 0.4 -> 1; v < thr -> 2; else -> 3 } } }
+                    when { v <= rhr + 8 -> 0; v <= rhr + (thr - rhr) * 0.45 -> 1; v < thr -> 2; else -> 3 } } }
                 upd(k) { it.copy(stressCurve = curve, stressAfterMin = after) }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,

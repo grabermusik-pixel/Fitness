@@ -27,7 +27,8 @@ object StressLogic {
         if (withDay.size < 4) return null
         val night = days.mapNotNull { x -> listOfNotNull(x.form?.toDouble(), x.sleepScore?.toDouble()).takeIf { it.isNotEmpty() }?.average() }.takeIf { it.isNotEmpty() }?.average() ?: 70.0
         // Erholung tagsüber wie bei Oura: zählt in Minuten echter Ruhe (rund 2 Stunden am Tag = sehr gut)
-        val recDay = withDay.map { ((it.recoveryMin ?: 0.0) / 120.0 * 85).coerceAtMost(100.0) }.average()
+        // Erholung tagsüber: schon wenig echte Ruhe zählt (Oura wertet ~15 Min. noch durchschnittlich), 90 Min. = sehr gut
+        val recDay = withDay.map { (40.0 + (it.recoveryMin ?: 0.0) / 90.0 * 60).coerceAtMost(100.0) }.average()
         val load = withDay.map { it.stressMin!! }.average()
         val loadScore = (100 - load / 1.5).coerceIn(0.0, 100.0)
         val score = (night * 0.4 + recDay * 0.35 + loadScore * 0.25).roundToInt().coerceIn(0, 100)
