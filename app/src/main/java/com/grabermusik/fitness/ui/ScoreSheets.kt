@@ -71,7 +71,7 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
             when (key) {
                 "Tagesform" -> {
                     val f = t.form ?: run { Lbl("Noch keine Tagesform für heute."); return@Column }
-                    SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }, center = {
+                    SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }.filter { it.score != null }, center = {
                         T(f.toString(), 64, FontWeight.Light); T(statusOf(f).first.uppercase(), 13, FontWeight.SemiBold, statusOf(f).second)
                     })
                     Headline(formHeadline(f), 30, TextAlign.Center, Modifier.fillMaxWidth())

@@ -72,13 +72,17 @@ object SleepLearn {
         val debt = (0L..6L).mapNotNull { e.sleep(d.day(dateMinus(today(), it))) }.sumOf { (baseNeed - it).coerceAtLeast(0.0) } / 7
         val need = baseNeed + debt.coerceAtMost(45.0)
         val lat = ns.mapNotNull { it.lat }.takeIf { it.isNotEmpty() }?.average() ?: 15.0
-        val awake = ns.map { n -> val inBed = ((n.wake + 24 - n.bed) % 24) * 60; (inBed - n.dur).coerceIn(0.0, 90.0) }.average()
+        val awake = ns.map { n -> val inBed = ((n.wake + 24 - n.bed) % 24) * 60; (inBed - n.dur).coerceIn(0.0, 90.0) }.average().coerceAtMost(60.0)
         // Zeit fürs Licht-aus: Aufstehen minus Schlafbedarf minus Einschlaf- und Wachzeit
         val byWake = wake + 24 - (need + lat + awake * 0.7) / 60
         val bc = bedCurve(d)
         val learnedBed = if (ns.count { quality(it) != null } >= 10) bc.best else null
         // Gelernte beste Einschlafzeit zählt mit, aber nur so weit, dass die Aufstehzeit erreichbar bleibt
-        val target = if (learnedBed != null && learnedBed < byWake) (byWake * 0.6 + learnedBed * 0.4) else byWake
+        val usualBed = ns.take(21).map { it.bed }.sorted().let { it[it.size / 2] }
+        val lb = learnedBed?.takeIf { abs(it - usualBed) <= 1.5 }
+        val raw = if (lb != null && lb < byWake) (byWake * 0.6 + lb * 0.4) else byWake
+        // Nie mehr als 90 Minuten vor deiner üblichen Zeit und nie vor 21 Uhr – sonst ist der Plan nicht lebbar
+        val target = raw.coerceIn(maxOf(21.0, usualBed - 1.5), usualBed + 1.0)
         val dayName = tomorrow.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
         val reason = buildString {
             append("Am $dayName stehst du gewöhnlich um ${Insights.clock(wake)} auf. ")
