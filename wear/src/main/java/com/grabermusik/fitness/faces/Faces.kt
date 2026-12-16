@@ -92,29 +92,48 @@ object Faces {
         return if (second is Result.Done) second.copy(note = "Mit der Schrift der Uhr, die eigenen Schriften ließen sich nicht einbauen.") else first
     }
 
+    private fun buildApk(c: Context, f: FaceDef, doc: String): File {
+        val pack = PackPackage(manifest(c.packageName + ".watchfacepush.coach", (System.currentTimeMillis() / 1000L).toInt()))
+        pack.resources.add(PackPackage.Resource.fromStringContents("raw", "watchface.xml", doc))
+        pack.resources.add(PackPackage.Resource.fromStringContents("xml", "watch_face_info.xml", INFO))
+        pack.resources.add(PackPackage.Resource.fromStringContents("values", "strings.xml", c.assets.open("faces/strings.xml").bufferedReader().readText()))
+        pack.resources.add(PackPackage.Resource.fromByteArrayContents("drawable", "preview.png", c.assets.open("faces/${f.id}.png").readBytes()))
+        Regex("resource=\"(hand_\\w+)\"").findAll(doc).map { it.groupValues[1] }.distinct().forEach {
+            pack.resources.add(PackPackage.Resource.fromByteArrayContents("drawable", "$it.png", c.assets.open("faces/img/$it.png").readBytes()))
+        }
+        Regex("family=\"((?:outfit|rajdhani|bebas|orbitron|playfair)\\w*)\"").findAll(doc).map { it.groupValues[1] }.distinct().forEach {
+            pack.resources.add(PackPackage.Resource.fromByteArrayContents("font", "$it.ttf", c.assets.open("faces/font/$it.ttf").readBytes()))
+        }
+        val apk = File(c.cacheDir, "zifferblatt.apk")
+        apk.writeBytes(signApk(pack.compileApk()))
+        return apk
+    }
+
+    /** Scheitert die Prüfung, wird das Zifferblatt ohne je ein Teil geprüft – so zeigt sich, welches Teil die Uhr ablehnt. */
+    private fun diagnose(c: Context, f: FaceDef, doc: String): String = try {
+        val names = Regex("<string name=\"(\\w+)\">(.*?)</string>").findAll(c.assets.open("faces/strings.xml").bufferedReader().readText()).associate { it.groupValues[1] to it.groupValues[2] }
+        val parts = Regex("(?s)\n    <ComplicationSlot slotId=\"\\d+\" displayName=\"(\\w+)\".*?</ComplicationSlot>").findAll(doc).map { (names[it.groupValues[1]] ?: it.groupValues[1]) to it.value }.toList() +
+            Regex("(?s)\n    <PartDraw [^\n]*</PartDraw>|\n    <PartDraw .*?\n    </PartDraw>").findAll(doc).mapIndexed { i, m -> "Grafik ${i + 1}" to m.value }.toList()
+        val ok = parts.filter { (_, part) ->
+            runCatching { DwfValidatorFactory.create().validate(buildApk(c, f, doc.replace(part, "")), c.packageName).failures().isEmpty() }.getOrDefault(false)
+        }.map { it.first }
+        if (ok.isEmpty()) " · Fehlersuche: kein einzelnes Teil schuld" else " · Fehlersuche: ohne ${ok.joinToString(", ")} klappt die Prüfung"
+    } catch (t: Throwable) { " · Fehlersuche nicht möglich: ${t.message}" }
+
     private suspend fun attempt(c: Context, f: FaceDef, cfg: FaceConfig, systemFonts: Boolean, onStep: (String) -> Unit): Result = withContext(Dispatchers.Default) {
         var step = "Paket bauen"
         try {
             onStep(step)
             val doc = xml(c, f, cfg, systemFonts)
-            val pack = PackPackage(manifest(c.packageName + ".watchfacepush.coach", (System.currentTimeMillis() / 1000L).toInt()))
-            pack.resources.add(PackPackage.Resource.fromStringContents("raw", "watchface.xml", doc))
-            pack.resources.add(PackPackage.Resource.fromStringContents("xml", "watch_face_info.xml", INFO))
-            pack.resources.add(PackPackage.Resource.fromStringContents("values", "strings.xml", c.assets.open("faces/strings.xml").bufferedReader().readText()))
-            pack.resources.add(PackPackage.Resource.fromByteArrayContents("drawable", "preview.png", c.assets.open("faces/${f.id}.png").readBytes()))
-            Regex("resource=\"(hand_\\w+)\"").findAll(doc).map { it.groupValues[1] }.distinct().forEach {
-                pack.resources.add(PackPackage.Resource.fromByteArrayContents("drawable", "$it.png", c.assets.open("faces/img/$it.png").readBytes()))
-            }
-            Regex("family=\"((?:outfit|rajdhani|bebas|orbitron|playfair)\\w*)\"").findAll(doc).map { it.groupValues[1] }.distinct().forEach {
-                pack.resources.add(PackPackage.Resource.fromByteArrayContents("font", "$it.ttf", c.assets.open("faces/font/$it.ttf").readBytes()))
-            }
-            val apk = File(c.cacheDir, "zifferblatt.apk")
-            apk.writeBytes(signApk(pack.compileApk()))
+            val apk = buildApk(c, f, doc)
 
             step = "Prüfen"; onStep(step)
             val validation = DwfValidatorFactory.create().validate(apk, c.packageName)
-            if (validation.failures().isNotEmpty())
-                return@withContext Result.Failed(step, validation.failures().joinToString("; ") { it.name() + ": " + it.failureMessage() })
+            if (validation.failures().isNotEmpty()) {
+                val msg = validation.failures().joinToString("; ") { it.name() + ": " + it.failureMessage() }
+                onStep("Fehlersuche")
+                return@withContext Result.Failed(step, msg + diagnose(c, f, doc))
+            }
             val token = validation.validationToken()
 
             step = "Installieren"; onStep(step)
