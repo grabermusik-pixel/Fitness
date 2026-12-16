@@ -39,11 +39,7 @@ data class Actions(
 
 class Nav(val go: (String) -> Unit, val back: () -> Unit, val tab: (String) -> Unit)
 
-private val TABS = listOf(
-    Triple("health", "Gesundheit", Icons.Filled.Favorite),
-    Triple("fitness", "Fitness", Icons.Filled.PlayArrow),
-    Triple("ziele", "Ziele", Icons.Filled.Star),
-)
+
 
 @Composable
 fun FitnessApp(vm: MainVm, act: Actions) {
@@ -70,7 +66,7 @@ fun FitnessApp(vm: MainVm, act: Actions) {
 @Composable
 fun Shell(vm: MainVm, d: AppData, act: Actions) {
     val p = LocalPal.current
-    var tab by rememberSaveable { mutableStateOf("health") }
+    var tab by rememberSaveable { mutableStateOf("heute") }
     val stack = remember { mutableStateListOf<String>() }
     LaunchedEffect(vm.route) { vm.route?.let { stack.clear(); stack.add(it); vm.route = null } }
     val nav = remember { Nav(go = { stack.add(it) }, back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }, tab = { tab = it; stack.clear() }) }
@@ -91,18 +87,19 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(p.nav).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TABS.forEach { (k, l, i) -> TabItem(l, i, tab == k && stack.isEmpty() || tab == k, Modifier.width(80.dp)) { nav.tab(k); tab = k } }
+                OURA_TABS.forEach { (k, l, g) -> val on = tab == k
+                    Column(Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { nav.tab(k) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        GlyphIcon(g, if (on) p.text else p.muted, 24.dp, filled = on && g != Glyph.SUN && g != Glyph.RUN); T(l, 11, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.text else p.muted, maxLines = 1) } }
                 Spacer(Modifier.weight(1f))
                 TabItem("Mehr", Icons.Filled.Settings, route == "einstellungen", Modifier.width(80.dp)) { nav.go("einstellungen") }
             }
             Box(Modifier.weight(1f)) { content(Modifier.fillMaxSize()); if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(20.dp)) }
         }
     } else {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Box(Modifier.weight(1f)) { content(Modifier.fillMaxSize()); if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(16.dp)) }
-            Row(Modifier.fillMaxWidth().background(p.nav).padding(horizontal = 4.dp, vertical = 6.dp)) {
-                TABS.forEach { (k, l, i) -> TabItem(l, i, tab == k, Modifier.weight(1f)) { nav.tab(k) } }
-            }
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+            content(Modifier.fillMaxSize().padding(bottom = if (stack.isEmpty() && tab in setOf("fitness", "ziele")) 84.dp else 0.dp))
+            if (stack.isEmpty()) FloatingTabs(tab, { nav.tab(it) }, { vm.coachOpen = true }, Modifier.align(Alignment.BottomCenter))
+            else if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(16.dp))
         }
     }
 }
@@ -123,7 +120,10 @@ private fun TabItem(label: String, icon: ImageVector, on: Boolean, modifier: Mod
 fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     val arg = r.substringAfter(':', "")
     when (r.substringBefore(':')) {
-        "health" -> HealthTab(vm, d, nav)
+        "heute", "health" -> TodayTab(vm, d, nav)
+        "vital" -> VitalsTab(vm, d, nav)
+        "gesund" -> LongTermTab(vm, d, nav)
+        "aktivitaet" -> ActivityScreen(d, nav)
         "fitness" -> FitnessTab(vm, d, nav)
         "ziele" -> GoalsTab(vm, d, nav)
         "analyse" -> AnalyseTab(d, nav)
@@ -162,7 +162,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "abzeichen" -> BadgesScreen(d, nav)
         "frag" -> AskScreen(d, nav, act)
         "anpassen" -> CustomizeScreen(vm, d, nav)
-        else -> HealthTab(vm, d, nav)
+        else -> TodayTab(vm, d, nav)
     }
 }
 

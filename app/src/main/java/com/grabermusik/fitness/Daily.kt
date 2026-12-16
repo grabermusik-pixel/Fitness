@@ -1,0 +1,149 @@
+package com.grabermusik.fitness
+
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Kennzahlen für Heute, Vitalwerte und Gesundheit – alle aus Uhr, Ring und Waage. */
+object Daily {
+    private fun dd(d: AppData, date: String, back: Long) = d.day(dateMinus(date, back))
+    private fun sd(xs: List<Double>): Double { if (xs.size < 2) return 0.0; val m = xs.average(); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }
+
+    // ---------------- Aktivität
+    /** Ziel für aktive Kalorien, angepasst an die Tagesform */
+    fun kcalTarget(d: AppData, date: String = today()): Double {
+        val base = d.settings.goals["Kalorien"] ?: 500.0
+        val f = d.day(date).form ?: return base
+        return (base * when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }).roundToInt().toDouble()
+    }
+    fun targetText(d: AppData, date: String = today()): Pair<String, String> {
+        val t = d.day(date); val target = kcalTarget(d, date); val k = t.activeKcal ?: 0.0
+        val head = when { k >= target -> "Ziel erreicht"; k >= target * 0.6 -> "Fast geschafft"; k >= target * 0.25 -> "Gut unterwegs"; else -> "Guter Anfang" }
+        val f = t.form
+        val why = when {
+            f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
+            f >= 85 -> "Dein Aktivitätsziel liegt über deinem Basiswert, weil deine Tagesform optimal ist."
+            f >= 70 -> "Das heutige Aktivitätsziel entspricht deinem Basiswert, da deine Tagesform gut ist."
+            else -> "Dein Aktivitätsziel ist heute niedriger, damit sich dein Körper erholen kann."
+        }
+        return head to why
+    }
+
+    data class Part(val name: String, val score: Int, val value: String)
+    /** Aktivitätsbewertung 0–100 aus sechs Bausteinen über die letzten 7 Tage */
+    fun activityScore(d: AppData, date: String = today()): Pair<Int, List<Part>>? {
+        val days = (0L..6L).map { dd(d, date, it) }
+        if (days.none { it.steps != null || it.activeKcal != null }) return null
+        val parts = mutableListOf<Part>()
+        // Tagesziele erreichen
+        val hit = (0L..6L).map { i -> val x = dd(d, date, i); ((x.activeKcal ?: 0.0) / kcalTarget(d, x.date)).coerceAtMost(1.0) }
+        parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "${hit.count { it >= 1.0 }} von 7 Tagen")
+        // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr
+        val hourly = days.mapNotNull { Activity.hourly(it) }.takeIf { it.isNotEmpty() }
+        hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), "${h.first().done} von ${h.first().of} Stunden heute") }
+        // Aktiv bleiben: lange Sitzphasen
+        val t = d.day(date)
+        if (t.hourSteps.size == 24) {
+            val wake = (t.wakeH ?: 7.0).toInt(); val now = if (date == today()) java.time.LocalTime.now().hour else 22
+            val idle = (wake + 1..minOf(now, 22)).count { t.hourSteps[it] < 100 }
+            parts += Part("Aktiv bleiben", (100 - idle * 10).coerceIn(0, 100), "$idle Std. ruhig")
+        }
+        // Trainingshäufigkeit und -umfang
+        val zm = days.mapNotNull { Activity.zoneMinutes(it) }
+        val trainDays = zm.count { it >= 20 }
+        parts += Part("Trainingshäufigkeit", (trainDays / 3.0 * 100).roundToInt().coerceAtMost(100), "$trainDays Tage")
+        parts += Part("Trainingsumfang", (zm.sum() / 150.0 * 100).roundToInt().coerceAtMost(100), "${zm.sum()} Min. in Zonen")
+        // Erholungszeit: mindestens ein ruhiger Tag
+        val rest = days.count { (Insights.strain(it.trimp) ?: 0.0) < 6 }
+        parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
+        val w = listOf(25, 15, 15, 15, 20, 10)
+        val score = parts.mapIndexed { i, p -> p.score * (w.getOrElse(i) { 10 }) }.sum() / parts.indices.sumOf { w.getOrElse(it) { 10 } }
+        return score to parts
+    }
+
+    /** Cardio-Anstrengung heute: Stufe 0–4 aus den Zonenminuten */
+    fun cardioEffort(d: AppData, date: String = today()): Pair<Int, Int> {
+        val m = Activity.zoneMinutes(d.day(date)) ?: 0
+        return m to when { m >= 60 -> 4; m >= 35 -> 3; m >= 15 -> 2; m >= 5 -> 1; else -> 0 }
+    }
+
+    // ---------------- Schlaf
+    /** Innere Uhr: liegt die Schlafmitte bei deiner üblichen Zeit? */
+    fun innerClock(d: AppData, date: String = today()): Pair<String, Double>? {
+        val mid = d.day(date).sleepMid ?: return null
+        val usual = (1L..21L).mapNotNull { dd(d, date, it).sleepMid }.sorted().takeIf { it.size >= 5 }?.let { it[it.size / 2] } ?: return null
+        val diff = mid - usual
+        return (if (abs(diff) <= 0.75) "Übereinstimmend" else if (diff > 0) "Später als üblich" else "Früher als üblich") to diff
+    }
+    /** Schlafzeitenkonstanz über 14 Tage */
+    fun regularity(d: AppData, date: String = today()): Triple<String, Int, List<Double>>? {
+        val beds = (13L downTo 0L).mapNotNull { dd(d, date, it).bedH }
+        if (beds.size < 5) return null
+        val s = sd(beds)
+        val score = (100 - s * 60).roundToInt().coerceIn(0, 100)
+        return Triple(when { s < 0.5 -> "Optimal"; s < 0.8 -> "Gut"; s < 1.2 -> "Mittelmäßig"; else -> "Pass auf" }, score, beds)
+    }
+    /** Schlafdefizit der letzten 14 Tage gegen dein Schlafziel; Nickerchen zählen mit */
+    fun sleepDebt(d: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
+        val e = Eff(d.settings, d); val goal = d.settings.goals["Schlaf"] ?: 480.0
+        val per = (13L downTo 0L).map { dd(d, date, it) }.mapNotNull { x -> e.sleep(x)?.let { it + (x.napMin ?: 0.0) } }
+        if (per.size < 5) return null
+        var debt = 0.0; val series = mutableListOf<Double>()
+        per.forEach { s -> debt = (debt + (goal * 0.9 - s)).coerceAtLeast(0.0); series += debt }
+        return Triple(when { debt < 30 -> "Keine"; debt < 120 -> "Gering"; debt < 300 -> "Mäßig"; else -> "Hoch" }, debt, series)
+    }
+    /** Atemfrequenz nachts: konstant oder schwankend */
+    fun breathing(d: AppData, date: String = today()): String? {
+        val e = Eff(d.settings, d)
+        val v = e.resp(d.day(date)) ?: return null
+        val base = (1L..14L).mapNotNull { e.resp(dd(d, date, it)) }.takeIf { it.size >= 4 } ?: return "Konstant"
+        return if (abs(v - base.average()) <= maxOf(0.8, 1.5 * sd(base))) "Konstant" else "Verändert"
+    }
+
+    // ---------------- Herz
+    fun cardioAge(d: AppData): Double? = Insights.bioAge(d)?.let { it.real - it.age }
+    fun endurance(vo2: Double): String = when { vo2 >= 48 -> "Sehr hoch"; vo2 >= 42 -> "Hoch"; vo2 >= 36 -> "Gut"; vo2 >= 30 -> "Mittel"; else -> "Niedrig" }
+    fun lastVo2(d: AppData): Double? = (0L..90L).firstNotNullOfOrNull { dd(d, today(), it).vo2 }
+    /** Letzter Puls des Tages von der Uhr, mit Stunde */
+    fun currentHr(d: AppData, date: String = today()): Pair<Int, Int>? {
+        val h = d.day(date).hourHr; val i = h.indexOfLast { it > 0 }; if (i < 0) return null
+        return h[i].roundToInt() to i
+    }
+
+    // ---------------- Langfristig (Gesundheit)
+    data class Area(val key: String, val title: String, val icon: String, val status: String, val rank: Int, val chip: String)
+    /** rank: 0 braucht Aufmerksamkeit … 3 in Bestform */
+    fun areas(d: AppData): List<Area> {
+        val out = mutableListOf<Area>()
+        val sleeps = (0L..29L).mapNotNull { dd(d, today(), it).sleepScore }
+        if (sleeps.size >= 5) { val m = sleeps.average().roundToInt()
+            val r = when { m >= 82 -> 3; m >= 74 -> 2; m >= 65 -> 1; else -> 0 }
+            out += Area("schlaf", "Schlafgesundheit", "☾", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r, "Üblicher Schlafwert: $m") }
+        StressLogic.cumulativeScore(d, LocalDate.now())?.let { c -> val l = StressLogic.cumulativeLevel(c); val res = StressLogic.resilience(d)?.level ?: 2
+            val r = when { l == 0 && res >= 2 -> 3; l == 0 -> 2; l == 1 -> 1; else -> 0 }
+            out += Area("stress", "Stressbewältigung", "≈", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r, "Kumulativer Stress: ${StressLogic.CUM[l]}") }
+        cardioAge(d)?.let { a ->
+            val r = when { a >= 3 -> 3; a >= 0 -> 2; a >= -3 -> 1; else -> 0 }
+            out += Area("herz", "Herzgesundheit", "♡", listOf("BRAUCHT AUFMERKSAMKEIT", "IM AUGE BEHALTEN", "SIEHT GUT AUS", "IN BESTFORM")[r], r,
+                "Biologisches Alter: " + (if (a >= 0) "${a.de(1)} Jahre jünger" else "${(-a).de(1)} Jahre älter")) }
+        return out
+    }
+    data class Habit(val title: String, val icon: String, val value: String, val unit: String, val text: String, val avg30: Double?, val avg60: Double?, val goal: Double?, val areas: List<String>)
+    fun habits(d: AppData): List<Habit> {
+        fun avg(n: Long, f: (Day) -> Double?) = (0L until n).mapNotNull { f(dd(d, today(), it)) }.filter { it > 0 }.takeIf { it.size >= 3 }?.average()
+        val out = mutableListOf<Habit>()
+        val kGoal = d.settings.goals["Kalorien"] ?: 500.0
+        avg(30) { it.activeKcal }?.let { a -> out += Habit("AKTIVER KALORIENVERBRAUCH", "♨", a.roundToInt().de(), "Kalorien/Tag",
+            if (a >= kGoal) "Du erreichst dein Basisziel im Schnitt. So unterstützt du Herz und Stoffwechsel." else "Messwerte wie diese schwanken. Für Herz und Stoffwechsel hilft ein Aktivitätsniveau, das sich am jeweiligen Tag richtig anfühlt.",
+            a, avg(60) { it.activeKcal }, kGoal, listOf("Herz", "Stoffwechsel")) }
+        val sGoal = d.settings.goals["Schritte"] ?: 10000.0
+        avg(30) { it.steps?.toDouble() }?.let { a -> out += Habit("DURCHSCHN. SCHRITTE", "👣", a.roundToInt().de(), "Schritte/Tag",
+            if (a >= sGoal) "Du hältst einen Schrittdurchschnitt über deinem Basisziel. Weiter so!" else "Bewegung ist ein wichtiger Faktor für langfristige Gesundheit. Jeder zusätzliche Spaziergang zählt.",
+            a, avg(60) { it.steps?.toDouble() }, sGoal, listOf("Herz", "Stoffwechsel")) }
+        regularity(d)?.let { (l, _, _) -> out += Habit("SCHLAFZEITENKONSTANZ", "☾", l, "",
+            if (l == "Optimal" || l == "Gut") "Dein Schlafrhythmus war in den letzten zwei Wochen ziemlich konstant. Bleib bei regelmäßigen Schlafens- und Aufstehzeiten." else "Deine Schlafenszeiten schwanken. Feste Zeiten, auch am Wochenende, verbessern die Schlafqualität.",
+            null, null, null, listOf("Schlaf")) }
+        return out
+    }
+}
