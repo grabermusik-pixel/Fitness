@@ -1,6 +1,10 @@
 package com.grabermusik.fitness
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,30 +24,32 @@ private fun de1(v: Double) = String.format(Locale.GERMANY, "%.1f", v)
 private fun de0(v: Double) = String.format(Locale.GERMANY, "%,d", v.roundToInt())
 private fun hm(min: Double) = "${(min / 60).toInt()}:${"%02d".format((min % 60).toInt())}"
 
-/** Eine Zeile: Bezeichnung links, Wert rechts. */
+/** Eine Kachel-Zeile im Stil der Vitalwerte: Titel klein, Wert groß. */
 @Composable private fun Line(label: String, value: String) {
     val p = LocalW.current
-    Row(Modifier.fillMaxWidth(0.8f).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        WText(label, 13, color = p.muted, modifier = Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1)
-        WText(value, 14, FontWeight.SemiBold, maxLines = 1)
+    Row(Modifier.fillMaxWidth(0.82f).padding(vertical = 2.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1C1C1E)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        WText(label, 12, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1)
+        WText(value, 16, FontWeight.Light, maxLines = 1)
     }
 }
 
-/** Großer Ring mit Zahl – Kopf jeder Detailseite. */
+/** Dünner Bogen mit Punkten wie auf dem Handy, Zahl groß und leicht. */
 @Composable private fun Hero(title: String, value: String, unit: String, frac: Float?, color: Color, sub: String? = null) {
-    val p = LocalW.current
     val a = animIn(frac ?: 0f, 100)
     Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
-        if (frac != null) Canvas(Modifier.size(140.dp)) {
-            val sw = 9.dp.toPx(); val o = sw / 2
-            drawArc(p.line, 135f, 270f, false, Offset(o, o), Size(size.width - sw, size.height - sw), style = Stroke(sw, cap = StrokeCap.Round))
-            if (a > 0.01f) drawArc(color, 135f, 270f * a.coerceAtMost(1f), false, Offset(o, o), Size(size.width - sw, size.height - sw), style = Stroke(sw, cap = StrokeCap.Round))
+        if (frac != null) Canvas(Modifier.size(142.dp)) {
+            val sw = 1.5.dp.toPx(); val o = 6.dp.toPx(); val r = size.width / 2 - o
+            drawArc(Color.White.copy(alpha = 0.55f), 135f, 270f, false, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), style = Stroke(sw))
+            listOf(0.25f, 0.5f, 0.75f).forEach { f -> val ang = Math.toRadians((135 + 270 * f).toDouble()); drawCircle(Color.White.copy(alpha = 0.8f), 2.dp.toPx(), Offset(center.x + ((r + 5.dp.toPx()) * kotlin.math.cos(ang)).toFloat(), center.y + ((r + 5.dp.toPx()) * kotlin.math.sin(ang)).toFloat())) }
+            val sweep = 270f * a.coerceIn(0.02f, 1f)
+            drawArc(Brush.sweepGradient(listOf(color.copy(alpha = 0.3f), color), center), 135f, sweep, false, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+            val end = Math.toRadians((135 + sweep).toDouble()); drawCircle(Color.White, 3.5.dp.toPx(), Offset(center.x + (r * kotlin.math.cos(end)).toFloat(), center.y + (r * kotlin.math.sin(end)).toFloat()))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            WText(title, 12, FontWeight.SemiBold, color, maxLines = 1)
-            WText(value, 34, FontWeight.Bold, maxLines = 1)
-            if (unit.isNotEmpty()) WText(unit, 11, color = p.muted, maxLines = 1)
-            if (sub != null) WText(sub, 11, FontWeight.SemiBold, p.muted, maxLines = 1)
+            WText(title.uppercase(), 10, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f), maxLines = 1)
+            WText(value, 36, FontWeight.Light, maxLines = 1)
+            if (unit.isNotEmpty()) WText(unit, 11, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+            if (sub != null) WText(sub, 12, color = color, maxLines = 1)
         }
     }
 }
