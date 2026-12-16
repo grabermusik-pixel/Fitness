@@ -103,6 +103,7 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                         StatTile("Gesamtschlaf", hm(total) + " Std.", if (total > (sl ?: 0.0) + 1) "inkl. Tagschlaf" else null, modifier = Modifier.weight(1f))
                         StatTile("Zeit im Bett", hm(e.inBed(t)) + " Std.", modifier = Modifier.weight(1f))
                     }
+                    t.sleepSrc?.let { src -> Lbl("Aufgezeichnet von $src" + if (src.contains("+")) " · überlappende Aufzeichnungen gemittelt" else "") }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile("Eingeschlafen", t.bedH?.let { clockOf(it) } ?: "–", modifier = Modifier.weight(1f))
                         StatTile("Aufgewacht", t.wakeH?.let { clockOf(it) } ?: "–", modifier = Modifier.weight(1f))

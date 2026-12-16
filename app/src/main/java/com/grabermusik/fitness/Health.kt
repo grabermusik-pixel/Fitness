@@ -240,24 +240,17 @@ class HealthRepo(private val ctx: Context) {
         val nights = mutableMapOf<String, Pair<Instant, Instant>>()
         safe(errors, "Schlaf") {
             val recs = read(SleepSessionRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Schlaf")); seen("Schlaf", recs)
-            // Schlaftag wie bei Oura: was nach 18 Uhr endet, zählt schon zum nächsten Tag (z. B. ein Abendschlaf vor der Nacht)
-            // Nacht vom Ring; Tagschlaf darf auch von der Uhr kommen (die Uhr erkennt Mittagsschlaf, Oura gibt ihn nicht weiter)
-            val base = pref("Schlaf", recs); val baseSet = base.toSet()
-            val auto = s.sources["Schlaf"].let { it == null || it == "auto" }
-            val extra = if (!auto) emptyList() else recs.filter { r -> r !in baseSet && r.startTime.atZone(zone).hour in 9..20 &&
-                Duration.between(r.startTime, r.endTime).toMinutes() in 15..300 && base.none { b -> r.startTime.isBefore(b.endTime) && b.startTime.isBefore(r.endTime) } }
-            // Überlappende Tagschlaf-Einträge der Uhr nur einmal zählen
-            val extraOnce = extra.sortedBy { it.startTime }.fold(mutableListOf<SleepSessionRecord>()) { acc, r -> if (acc.none { o -> r.startTime.isBefore(o.endTime) && o.startTime.isBefore(r.endTime) }) acc += r; acc }
-            (base + extraOnce).groupBy { it.endTime.atZone(zone).let { e -> if (e.hour >= 18) e.toLocalDate().plusDays(1) else e.toLocalDate() }.toString() }.forEach { (k, list) ->
+            // Alle Geräte zeichnen Schlaf auf. Überlappen sich Aufzeichnungen verschiedener Geräte, ist es derselbe Schlaf:
+            // dann zählt der Mittelwert, nicht die Summe. Schlaftag wie bei Oura: was nach 18 Uhr endet, zählt zum nächsten Tag.
+            val sleepingStages = setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING)
+            fun dayOf(i: Instant) = i.atZone(zone).let { e -> if (e.hour >= 18) e.toLocalDate().plusDays(1) else e.toLocalDate() }.toString()
+            fun asleep(ses: SleepSessionRecord): Double = if (ses.stages.isEmpty()) Duration.between(ses.startTime, ses.endTime).seconds / 60.0
+                else ses.stages.filter { it.stage in sleepingStages }.sumOf { Duration.between(it.startTime, it.endTime).seconds / 60.0 }
+
+            fun nightOf(src: String, main: SleepSessionRecord, parts: List<SleepSessionRecord>): SleepMerge.Ep {
                 var sleep = 0.0; var deep = 0.0; var rem = 0.0; var awake = 0.0; var inBed = 0.0; var ups = 0; var latency: Double? = null
-                val main = (list.filter { it in baseSet }.ifEmpty { list }).maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
-                // Nickerchen: weitere Schlafphasen, die tagsüber beginnen. Sie zählen wie bei Oura zum Gesamtschlaf, nicht zur Nacht.
-                fun asleep(ses: SleepSessionRecord): Double = if (ses.stages.isEmpty()) Duration.between(ses.startTime, ses.endTime).seconds / 60.0
-                    else ses.stages.filter { it.stage in setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING) }.sumOf { Duration.between(it.startTime, it.endTime).seconds / 60.0 }
-                val naps = list.filter { it !== main && it.startTime.atZone(zone).hour in 9..21 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
-                val napMin = naps.sumOf { asleep(it) }
-                val napText = naps.sortedBy { it.startTime }.joinToString(", ") { n -> val a = n.startTime.atZone(zone); val b = n.endTime.atZone(zone); "%d:%02d–%d:%02d".format(a.hour, a.minute, b.hour, b.minute) }
-                list.filter { it !in naps }.forEach { ses ->
+                val staged = parts.any { it.stages.isNotEmpty() }
+                parts.forEach { ses ->
                     val total = Duration.between(ses.startTime, ses.endTime).seconds / 60.0
                     inBed += total
                     if (ses.stages.isEmpty()) sleep += total
@@ -276,8 +269,8 @@ class HealthRepo(private val ctx: Context) {
                         }
                     }
                 }
-                // Hypnogramm der Hauptnacht: eine Stelle je 5 Minuten
-                val hyp = run {
+                // Hypnogramm der Hauptschlafphase: eine Stelle je 5 Minuten
+                val hyp = if (main.stages.isEmpty()) null else run {
                     val n = (Duration.between(main.startTime, main.endTime).toMinutes() / 5).toInt().coerceIn(0, 200)
                     val arr = CharArray(n) { 'W' }
                     main.stages.forEach { st ->
@@ -286,26 +279,52 @@ class HealthRepo(private val ctx: Context) {
                         val a0 = (Duration.between(main.startTime, st.startTime).toMinutes() / 5.0).toInt(); val b0 = (Duration.between(main.startTime, st.endTime).toMinutes() / 5.0).toInt()
                         for (i in a0.coerceAtLeast(0) until b0.coerceAtMost(n)) arr[i] = c
                     }
-                    if (main.stages.isEmpty()) null else String(arr)
+                    String(arr)
                 }
-                // Einschlafzeit wie üblich: bis zum ersten durchgehenden Schlaf von mindestens 10 Minuten
+                // Einschlafzeit: bis zum ersten durchgehenden Schlaf von mindestens 10 Minuten
                 run {
-                    val st = main.stages.sortedBy { it.startTime }
-                    val sleeping = setOf(SleepSessionRecord.STAGE_TYPE_DEEP, SleepSessionRecord.STAGE_TYPE_REM, SleepSessionRecord.STAGE_TYPE_LIGHT, SleepSessionRecord.STAGE_TYPE_SLEEPING)
                     var runStart: Instant? = null; var runMin = 0.0
-                    for (x in st) {
-                        if (x.stage in sleeping) { if (runStart == null) { runStart = x.startTime; runMin = 0.0 }; runMin += Duration.between(x.startTime, x.endTime).seconds / 60.0
+                    for (x in main.stages.sortedBy { it.startTime }) {
+                        if (x.stage in sleepingStages) { if (runStart == null) { runStart = x.startTime; runMin = 0.0 }; runMin += Duration.between(x.startTime, x.endTime).seconds / 60.0
                             if (runMin >= 10) { latency = Duration.between(main.startTime, runStart!!).seconds / 60.0; break } }
                         else runStart = null
                     }
                 }
-                val mid = main.startTime.plus(Duration.between(main.startTime, main.endTime).dividedBy(2))
+                val start = parts.minOf { it.startTime }; val end = parts.maxOf { it.endTime }
+                return SleepMerge.Ep(src, start, end, sleep, if (staged) deep else null, if (staged) rem else null, awake, inBed, ups, latency, hyp)
+            }
+
+            // Je Gerät und Schlaftag: Nacht (längste Aufzeichnung samt Teilstücken) und Tagschlaf
+            val nightEps = mutableMapOf<String, MutableList<SleepMerge.Ep>>()
+            val napEps = mutableMapOf<String, MutableList<SleepMerge.Nap>>()
+            recs.groupBy { it.metadata.dataOrigin.packageName }.forEach { (src, list) ->
+                list.groupBy { dayOf(it.endTime) }.forEach { (k, l) ->
+                    val main = l.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
+                    val mainIsNap = main.startTime.atZone(zone).hour in 9..20 && Duration.between(main.startTime, main.endTime).toHours() < 5
+                    val naps = l.filter { (it !== main || mainIsNap) && it.startTime.atZone(zone).hour in 9..21 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
+                    naps.forEach { napEps.getOrPut(k) { mutableListOf() } += SleepMerge.Nap(it.startTime, it.endTime, asleep(it)) }
+                    val nightParts = l.filter { it !in naps }
+                    if (nightParts.isNotEmpty()) nightEps.getOrPut(k) { mutableListOf() } += nightOf(src, nightParts.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!, nightParts)
+                }
+            }
+            (nightEps.keys + napEps.keys).forEach { k ->
+                val (night, napList) = SleepMerge.merge(nightEps[k].orEmpty(), napEps[k].orEmpty(), zone)
+                val napMin = napList.sumOf { it.min }
+                val napText = napList.joinToString(", ") { n -> val a = n.start.atZone(zone); val b = n.end.atZone(zone); "%d:%02d–%d:%02d".format(a.hour, a.minute, b.hour, b.minute) }
+                if (night == null) { upd(k) { it.copy(napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }) }; return@forEach }
+                val start = night.start; val end = night.end
+                val hyp = night.hyp; val sleep = night.sleep; val awake = night.awake; val inBed = night.inBed
+                val latency = night.latency; val ups = night.ups; val deep = night.deep; val rem = night.rem
+                // Für die Tageswerte (Puls, Stress) zählt die ganze Zeit, in der irgendein Gerät Schlaf gesehen hat
+                nights[k] = night.spanStart to night.spanEnd
+                val mid = start.plus(Duration.between(start, end).dividedBy(2))
                 val midH = Duration.between(LocalDate.parse(k).atStartOfDay(zone).toInstant(), mid).toMinutes() / 60.0
-                nights[k] = main.startTime to main.endTime
-                val eL = main.endTime.atZone(zone); val sL = main.startTime.atZone(zone)
+                val eL = end.atZone(zone); val sL = start.atZone(zone)
                 val wakeH = eL.hour + eL.minute / 60.0
                 val bedH = (sL.hour + sL.minute / 60.0).let { if (it < 12) it + 24 else it }
-                upd(k) { it.copy(hyp = hyp, napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep.takeIf { deep > 0 }, remMin = rem.takeIf { rem > 0 }, awakeMin = (awake - (latency ?: 0.0)).coerceAtLeast(0.0), inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency) }
+                val srcText = night.sources.joinToString(" + ") { sourceName(it) }
+                upd(k) { it.copy(hyp = hyp, napMin = napMin.takeIf { it > 0 }, napText = napText.takeIf { napMin > 0 }, wakeH = wakeH, bedH = bedH, sleepMin = sleep, deepMin = deep?.takeIf { it > 0 }, remMin = rem?.takeIf { it > 0 },
+                    awakeMin = (awake - (latency ?: 0.0)).coerceAtLeast(0.0), inBedMin = inBed, wakeUps = ups, sleepMid = midH, latencyMin = latency, sleepSrc = srcText) }
             }
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
