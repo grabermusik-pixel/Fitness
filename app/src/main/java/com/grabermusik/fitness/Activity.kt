@@ -76,3 +76,30 @@ object Activity {
         )
     }
 }
+
+/** Ein Training, auch wenn es mehrere Geräte aufgezeichnet haben. Vorrang: eigene Aufzeichnung, dann Uhr, dann Ring. */
+object WorkoutMerge {
+    private fun rank(w: Workout) = when { !w.id.startsWith("hc-") -> 0; w.source == "Oura" -> 2; else -> 1 }
+    private fun end(w: Workout) = w.start + (w.durationMin * 60_000).toLong()
+    fun dedupe(list: List<Workout>): List<Workout> {
+        val out = mutableListOf<Workout>()
+        list.sortedWith(compareBy<Workout>({ rank(it) }, { -it.durationMin })).forEach { w ->
+            val dup = out.any { o ->
+                val ov = minOf(end(w), end(o)) - maxOf(w.start, o.start)
+                ov > 0 && ov > 0.5 * minOf(end(w) - w.start, end(o) - o.start)
+            }
+            if (!dup) out += w
+        }
+        return out.sortedByDescending { it.start }
+    }
+    /** Aktive Minuten eines Tages: Trainingszeiten ohne Überschneidungen */
+    fun activeMin(list: List<Workout>, date: java.time.LocalDate): Double {
+        val zone = java.time.ZoneId.systemDefault()
+        val ds = date.atStartOfDay(zone).toInstant().toEpochMilli(); val de = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val iv = list.map { maxOf(it.start, ds) to minOf(end(it), de) }.filter { it.second > it.first }.sortedBy { it.first }
+        var total = 0L; var cs = -1L; var ce = -1L
+        iv.forEach { (s, e) -> if (s > ce) { if (ce > cs) total += ce - cs; cs = s; ce = e } else ce = maxOf(ce, e) }
+        if (ce > cs) total += ce - cs
+        return total / 60_000.0
+    }
+}

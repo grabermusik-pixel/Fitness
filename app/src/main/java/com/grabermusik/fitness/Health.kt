@@ -123,7 +123,7 @@ class HealthRepo(private val ctx: Context) {
         val zone = ZoneId.systemDefault(); val s = store.value.settings
         known = store.value.origins
         val start = LocalDate.now().atStartOfDay(zone).toInstant(); val now = Instant.now()
-        val r = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL, DistanceRecord.DISTANCE_TOTAL, ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+        val r = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL, DistanceRecord.DISTANCE_TOTAL),
             TimeRangeFilter.between(start, now), origin(s, "Schritte"))) } catch (e: Exception) { return null }
         val last = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(now.minus(Duration.ofMinutes(60)), now), origin(s, "Schritte")))[StepsRecord.COUNT_TOTAL] ?: 0L } catch (e: Exception) { 0L }
         val k = LocalDate.now().toString()
@@ -131,7 +131,7 @@ class HealthRepo(private val ctx: Context) {
         store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(hourSteps = hs ?: day.hourSteps,
             steps = r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
             floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
-            activeMin = r[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble() ?: day.activeMin))) }
+            activeMin = WorkoutMerge.activeMin(WorkoutMerge.dedupe(d.workouts), LocalDate.now())))) }
         return last
     }
 
@@ -162,8 +162,17 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "Kalorien") { agg("Kalorien", setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeKcal = r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories) } } }
         safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
         safe(errors, "Etagen") { agg("Etagen", setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(floors = r.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]) } } }
-        safe(errors, "Aktive Minuten") { agg("Training", setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeMin = r.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()?.toDouble()) } } }
-        safe(errors, "Gewicht") { agg("Gewicht", setOf(WeightRecord.WEIGHT_AVG)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(weight = r.result[WeightRecord.WEIGHT_AVG]?.inKilograms) } } }
+        // Gewicht und Körperzusammensetzung nur von der Waage – Uhr-App oder Ring tragen sonst Profilwerte und Grundumsatz bei
+        var scalePk: String? = null
+        safe(errors, "Gewicht") {
+            val recs = read(WeightRecord::class, startI, endI, origin(s, "Gewicht"))
+            val pk = recs.map { it.metadata.dataOrigin.packageName }
+            scalePk = pk.filterNot { it.contains("ouraring", true) || it.contains("fitbit", true) || it == "com.google.android.apps.fitness" || it == ctx.packageName }
+                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: pk.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            recs.filter { it.metadata.dataOrigin.packageName == scalePk }.groupBy { it.time.atZone(zone).toLocalDate().toString() }
+                .forEach { (k, v) -> upd(k) { it.copy(weight = v.map { r -> r.weight.inKilograms }.average()) } }
+        }
+        fun <T : Record> scale(recs: List<T>): List<T> = scalePk?.let { p -> recs.filter { it.metadata.dataOrigin.packageName == p } } ?: emptyList()
 
         // Nachtwerte gehören zum Morgen: alles ab 18 Uhr zählt zum nächsten Tag
         fun nightDate(t: Instant): String { val l = t.atZone(zone); return (if (l.hour >= 18) l.toLocalDate().plusDays(1) else l.toLocalDate()).toString() }
@@ -196,7 +205,7 @@ class HealthRepo(private val ctx: Context) {
         }
         safe(errors, "Körperfett") {
             val recs = read(BodyFatRecord::class, startI, endI, origin(s, "Körperfett")); seen("Körperfett", recs)
-            recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
+            (if (s.sources["Körperfett"].let { it == null || it == "auto" }) scale(recs).ifEmpty { recs } else recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
         }
         safe(errors, "Temperatur") {
             val recs = read(SkinTemperatureRecord::class, startI, endI, emptySet()); seen("Temperatur", recs)
@@ -318,10 +327,10 @@ class HealthRepo(private val ctx: Context) {
         }
         // Körperzusammensetzung der Waage (Fitdays schreibt je nach Einstellung diese Werte)
         fun comp(k: String, date: String, v: Double) = upd(date) { it.copy(comp = it.comp + (k to v)) }
-        safe(errors, "Fettfreie Masse") { pref("Gewicht", read(LeanBodyMassRecord::class, startI, endI, emptySet())).forEach { comp("Fettfreie Masse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
-        safe(errors, "Knochenmasse") { pref("Gewicht", read(BoneMassRecord::class, startI, endI, emptySet())).forEach { comp("Knochenmasse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
-        safe(errors, "Wasser") { pref("Gewicht", read(BodyWaterMassRecord::class, startI, endI, emptySet())).forEach { comp("Wassergehalt", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
-        safe(errors, "Grundumsatz") { pref("Gewicht", read(BasalMetabolicRateRecord::class, startI, endI, emptySet())).forEach { comp("Grundumsatz", it.time.atZone(zone).toLocalDate().toString(), it.basalMetabolicRate.inKilocaloriesPerDay) } }
+        safe(errors, "Fettfreie Masse") { scale(read(LeanBodyMassRecord::class, startI, endI, emptySet())).forEach { comp("Fettfreie Masse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Knochenmasse") { scale(read(BoneMassRecord::class, startI, endI, emptySet())).forEach { comp("Knochenmasse", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Wasser") { scale(read(BodyWaterMassRecord::class, startI, endI, emptySet())).forEach { comp("Wassergehalt", it.time.atZone(zone).toLocalDate().toString(), it.mass.inKilograms) } }
+        safe(errors, "Grundumsatz") { scale(read(BasalMetabolicRateRecord::class, startI, endI, emptySet())).forEach { comp("Grundumsatz", it.time.atZone(zone).toLocalDate().toString(), it.basalMetabolicRate.inKilocaloriesPerDay) } }
         safe(errors, "VO2max") {
             val recs = read(Vo2MaxRecord::class, startI, endI, emptySet()); seen("VO2max", recs)
             pref("VO2max", recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(vo2 = v.last().vo2MillilitersPerMinuteKilogram) } }
@@ -459,8 +468,9 @@ class HealthRepo(private val ctx: Context) {
         store.update { old ->
             val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() }
             val rpe = old.workouts.associate { it.id to it.rpe }
-            val merged = (keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) }).sortedByDescending { it.start }
-            old.copy(days = old.days + days, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
+            val merged = WorkoutMerge.dedupe(keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) })
+            val withMin = days.mapValues { (k, v) -> v.copy(activeMin = WorkoutMerge.activeMin(merged, LocalDate.parse(k))) }
+            old.copy(days = old.days + withMin, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
         }
         return errors
     }

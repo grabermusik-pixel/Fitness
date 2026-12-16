@@ -200,7 +200,7 @@ class PhoneListener : WearableListenerService() {
         val s = String(e.data)
         try {
             when (e.path) {
-                "/workout" -> { val w = J.decodeFromString(Workout.serializer(), s); store.update { d -> d.copy(workouts = (listOf(w) + d.workouts.filter { it.id != w.id }).sortedByDescending { it.start }) } }
+                "/workout" -> { val w = J.decodeFromString(Workout.serializer(), s); store.update { d -> d.copy(workouts = WorkoutMerge.dedupe(listOf(w) + d.workouts.filter { it.id != w.id })) } }
                 "/weight" -> { val m = J.decodeFromString(Measure.serializer(), s); store.update { d -> d.copy(measures = d.measures + m) } }
                 "/tag" -> { val t = J.decodeFromString(DayTag.serializer(), s); store.update { d -> d.copy(tags = d.tags.filter { it.date != t.date } + t) } }
                 "/ask" -> { WearSync.put(this, "/answer", mapOf("q" to s, "a" to Ask.answer(s, store.value))); return }

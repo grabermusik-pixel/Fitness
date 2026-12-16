@@ -247,7 +247,7 @@ fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
             if (mode == "Training") {
                 val m = parseDe(dur) ?: run { vm.toast = "Dauer fehlt"; return@BigButton }
                 val w = Workout("m-" + UUID.randomUUID(), sport, ld.atTime(lt).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), m, parseDe(dist), parseDe(kcal) ?: estimateKcal(sport, m, currentWeight(d)), parseDe(hr), null, "Eigene Eingabe", note = note)
-                vm.update { it.copy(workouts = (listOf(w) + it.workouts).sortedByDescending { x -> x.start }) }
+                vm.update { it.copy(workouts = WorkoutMerge.dedupe(listOf(w) + it.workouts)) }
             } else {
                 val ms = Measure(ld.toString(), lt.toString(), parseDe(weight), parseDe(fat), parseDe(rhr), note, comp = scale.mapNotNull { (k, v) -> parseDe(v)?.let { k to it } }.toMap())
                 if (ms.weight == null && ms.bodyFat == null && ms.restingHr == null) { vm.toast = "Bitte einen Wert eintragen"; return@BigButton }

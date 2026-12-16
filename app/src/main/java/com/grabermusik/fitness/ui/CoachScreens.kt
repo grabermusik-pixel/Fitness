@@ -2,6 +2,15 @@ package com.grabermusik.fitness.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,16 +24,14 @@ import kotlin.math.roundToInt
 fun RecRow(vm: MainVm, d: AppData, r: Coach.Rec, nav: Nav) {
     val p = LocalPal.current
     val fb = d.recFeedback[Coach.kind(r)] ?: 0
-    CardBox(pad = 14.dp, onClick = r.route?.let { { nav.go(it) } }) {
-        T(r.title, 15, FontWeight.SemiBold)
-        T(r.text, 13, color = p.text)
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(28.dp)).background(p.card).then(if (r.route != null) Modifier.clickable { nav.go(r.route) } else Modifier).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp)) {
+        T(r.title, 17); Spacer(Modifier.height(4.dp))
+        T(r.text, 14, color = p.text.copy(alpha = 0.8f), lh = 1.4f)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Lbl(r.why, modifier = Modifier.weight(1f))
-            listOf("👍" to 1, "👎" to -1).forEach { (e, v) ->
-                Box(Modifier.size(40.dp).clickable { vm.update { it.copy(recFeedback = it.recFeedback + (Coach.kind(r) to ((it.recFeedback[Coach.kind(r)] ?: 0) + v).coerceIn(-5, 5))) }; vm.toast = if (v > 0) "Gemerkt – davon mehr" else "Gemerkt – kommt seltener" },
-                    contentAlignment = Alignment.Center) { T(e, if ((v > 0 && fb > 0) || (v < 0 && fb < 0)) 20 else 16) }
-            }
+            T(r.why, 12, color = Color(0xFF6FB3E8), modifier = Modifier.weight(1f))
+            listOf("👍" to 1, "👎" to -1).forEach { (e, v) -> val on = (v > 0 && fb > 0) || (v < 0 && fb < 0)
+                Box(Modifier.size(44.dp).clip(CircleShape).background(if (on) p.line else Color.Transparent).clickable { vm.update { it.copy(recFeedback = it.recFeedback + (Coach.kind(r) to ((it.recFeedback[Coach.kind(r)] ?: 0) + v).coerceIn(-5, 5))) }; vm.toast = if (v > 0) "Gemerkt – mehr davon" else "Gemerkt – seltener" },
+                    contentAlignment = Alignment.Center) { T(e, if (on) 20 else 16) } }
         }
     }
 }
@@ -36,53 +43,69 @@ fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
     val form = remember(d) { Coach.train(d, "Tagesform", holdout = 7) }
     val sleep = remember(d) { Coach.train(d, "Schlafwert", holdout = 7) }
     val trend = remember(d) { Coach.weightTrend(d) }
-    Page {
-        BackRow("Gesundheit", nav.back)
-        H1("Coach")
-        Lbl("Die App lernt aus deinen eigenen Tagen, was dir guttut, und sortiert Empfehlungen nach deinem Feedback.")
-        OutlineButton("Wochenrückblick") { nav.go("woche") }
-        recs.forEach { RecRow(vm, d, it, nav) }
-        if (recs.isEmpty()) Lbl("Gerade gibt es nichts zu empfehlen – alles im grünen Bereich.")
-
-        form?.let { m ->
-            CardBox(pad = 16.dp) {
-                Lbl("Vorhersage für morgen")
-                val fc = remember(d) { Coach.forecast(d, m) }
-                Row { fc.forEach { (s, f) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T("$f", 22, FontWeight.Bold, if (f >= 70) p.accentText else p.warn); Lbl("bei ${s.roundToInt()}") } } }
-                Lbl("Erwartete Tagesform morgen je nach Belastung heute (0–21).")
-            }
-        }
-        listOfNotNull(form, sleep).forEach { m ->
-            CardBox(pad = 16.dp) {
-                Lbl("Was deinen ${m.target} beeinflusst")
-                Spacer(Modifier.height(4.dp))
-                if (m.effects.isEmpty()) Lbl("Noch kein klarer Zusammenhang.")
-                m.effects.take(8).forEach { e ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            T(e.name, 14, FontWeight.SemiBold)
-                            Lbl(if (e.unit == "ja") "an Tagen mit gegenüber ohne" else "je ${if (e.unit == "Punkte") "Punkt" else e.unit} mehr: ${if (e.perUnit >= 0) "+" else "−"}${abs(e.perUnit).de(1)}")
-                        }
-                        T((if (e.impact >= 0) "+" else "−") + abs(e.impact).de(0), 16, FontWeight.Bold, if (e.impact >= 0) p.accentText else p.warn)
-                    }
-                    Bar((abs(e.impact) / 15).toFloat().coerceAtMost(1f), if (e.impact >= 0) p.accent else p.warn, 4.dp)
+    val green = Color(0xFF6CCFAE); val coral = Color(0xFFE9967A)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x556FB3E8), p.bg)))) {
+            Column(Modifier.padding(horizontal = 22.dp, vertical = 14.dp)) {
+                Box(Modifier.fillMaxWidth()) {
+                    T("‹", 30, color = p.text, modifier = Modifier.clip(CircleShape).clickable { nav.back() }.padding(horizontal = 8.dp))
+                    T("Coach", 17, modifier = Modifier.align(Alignment.Center))
                 }
-                Spacer(Modifier.height(8.dp))
-                Lbl("Gelernt aus ${m.n} Tagen · erklärt ${(m.r2 * 100).roundToInt()} % der Schwankung" + (m.mae?.let { " · Vorhersage letzte Woche ±${it.de(1)} Punkte" } ?: ""))
+                Spacer(Modifier.height(30.dp))
+                Headline("Was ich über dich gelernt habe", 34); Spacer(Modifier.height(8.dp))
+                T("Die App lernt aus deinen eigenen Tagen, was dir guttut, und sortiert Empfehlungen nach deinem Feedback. Alles wird auf deinem Handy berechnet.", 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             }
         }
-        if (form == null) CardBox(pad = 16.dp) {
-            T("Das Modell lernt noch", 15, FontWeight.SemiBold)
-            Lbl("Ab etwa zwei Wochen mit Tagesform und Tagespuls erkennt die App, was deine Werte verändert. Das Tagebuch macht es deutlich genauer.")
-        }
-        trend?.let { tr ->
-            CardBox(pad = 16.dp, onClick = { nav.go("koerper") }) {
-                Lbl("Gewichtstrend · 6 Wochen")
-                T("${if (tr.perWeek >= 0) "+" else "−"}${abs(tr.perWeek).de(2)} kg pro Woche", 18, FontWeight.Bold)
-                Lbl(tr.text)
+        Column(Modifier.padding(horizontal = 14.dp)) {
+            form?.let { m ->
+                Section(Glyph.SPROUT, "Tagesform morgen")
+                val fc = remember(d) { Coach.forecast(d, m) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    fc.forEach { (s, f) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(p.card).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(64.dp).clip(CircleShape).border(1.dp, (if (f >= 70) green else coral).copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) { T("$f", 24, FontWeight.Light) }
+                            Spacer(Modifier.height(8.dp)); T("Belastung ${s.roundToInt()}", 12, color = p.text.copy(alpha = 0.6f))
+                        }
+                    }
+                }
+                T("So viel Tagesform ist morgen zu erwarten, je nachdem wie stark du dich heute belastest (0–21).", 13, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
+            listOfNotNull(form, sleep).forEach { m ->
+                Section(if (m.target == "Schlafwert") Glyph.MOON else Glyph.SPROUT, "Was deinen ${m.target} beeinflusst")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).padding(20.dp)) {
+                    if (m.effects.isEmpty()) T("Noch kein klarer Zusammenhang.", 15, color = p.muted)
+                    m.effects.take(8).forEach { e -> val c = if (e.impact >= 0) green else coral
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                T(e.name, 15)
+                                T(if (e.unit == "ja") "an Tagen mit gegenüber ohne" else "je ${if (e.unit == "Punkte") "Punkt" else e.unit} mehr: ${if (e.perUnit >= 0) "+" else "−"}${abs(e.perUnit).de(1)}", 12, color = p.text.copy(alpha = 0.6f))
+                            }
+                            T((if (e.impact >= 0) "+" else "−") + abs(e.impact).de(0), 22, FontWeight.Light, c)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.line2.copy(alpha = 0.5f))) {
+                            Box(Modifier.fillMaxWidth((abs(e.impact) / 15).toFloat().coerceIn(0.03f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c)) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    T("Gelernt aus ${m.n} Tagen · erklärt ${(m.r2 * 100).roundToInt()} % der Schwankung" + (m.mae?.let { " · Vorhersage letzte Woche ±${it.de(1)} Punkte" } ?: ""), 12, color = p.muted)
+                }
+            }
+            if (form == null) { Section(Glyph.SPROUT, "Das Modell lernt noch")
+                T("Ab etwa zwei Wochen mit Tagesform und Tagespuls erkennt die App, was deine Werte verändert. Das Tagebuch macht es deutlich genauer.", 15, color = p.text.copy(alpha = 0.8f), lh = 1.45f, modifier = Modifier.padding(horizontal = 4.dp)) }
+            trend?.let { tr ->
+                Section(Glyph.PULSE, "Gewichtstrend · 6 Wochen")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).clickable { nav.go("koerper") }.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) { T("${if (tr.perWeek >= 0) "+" else "−"}${abs(tr.perWeek).de(2)}", 40, FontWeight.Light); T(" kg pro Woche", 14, modifier = Modifier.padding(bottom = 8.dp)) }
+                    T(tr.text, 14, color = p.text.copy(alpha = 0.7f))
+                }
+            }
+            Section(Glyph.SUN, "Alle Empfehlungen")
+            recs.forEach { RecRow(vm, d, it, nav) }
+            if (recs.isEmpty()) T("Gerade gibt es nichts zu empfehlen – alles im grünen Bereich.", 15, color = p.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(p.card).clickable { nav.go("woche") }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) { T("Wochenrückblick", 16, FontWeight.SemiBold) }
+            Spacer(Modifier.height(40.dp))
         }
-        Lbl("Alle Berechnungen laufen auf deinem Handy. Es werden keine Daten verschickt.")
     }
 }
 
@@ -147,7 +170,7 @@ fun WeekScreen(d: AppData, nav: Nav) {
     val w = remember(d, off) { Review.week(d, off) }
     Page {
         BackRow("Zurück", nav.back)
-        H1("Wochenrückblick")
+        Headline("Wochenrückblick", 34)
         Segmented(listOf("Vorletzte Woche", "Letzte 7 Tage"), if (off == 0L) "Letzte 7 Tage" else "Vorletzte Woche") { off = if (it == "Letzte 7 Tage") 0L else 1L }
         T(w.headline, 17, FontWeight.SemiBold)
         if (w.lines.isNotEmpty()) CardBox(pad = 12.dp) {
