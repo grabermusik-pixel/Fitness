@@ -90,7 +90,18 @@ abstract class BaseComplication : SuspendingComplicationDataSourceService() {
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((v ?: 0f).coerceIn(0f, top.takeIf { it > 0f } ?: max), 0f, top.takeIf { it > 0f } ?: max, desc).setText(txt).setTitle(ttl).setTapAction(tap()).build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(txt, desc).setTitle(ttl).setTapAction(tap()).build()
-            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(PlainComplicationText.Builder("$title ${v?.let { text(it) } ?: "–"}").build(), desc).setTapAction(tap()).build()
+            ComplicationType.LONG_TEXT -> {
+                // Zifferblätter zeigen im langen Feld teils nur die Überschrift – darum steht der Wert schon dort
+                val goal = top.takeIf { it > 0f && it != max }
+                val head = "$title ${v?.let { text(it) } ?: "–"}" + (goal?.let { " von ${text(it)}" } ?: "")
+                val sub = when {
+                    v == null -> "Noch kein Wert"
+                    goal != null && v < goal -> "Noch ${text(goal - v)} bis zum Ziel"
+                    goal != null -> "Tagesziel erreicht"
+                    else -> "Stand " + java.time.LocalTime.now().let { "%d:%02d".format(it.hour, it.minute) }
+                }
+                LongTextComplicationData.Builder(PlainComplicationText.Builder(sub).build(), desc).setTitle(PlainComplicationText.Builder(head).build()).setTapAction(tap()).build()
+            }
             else -> null
         }
     }
