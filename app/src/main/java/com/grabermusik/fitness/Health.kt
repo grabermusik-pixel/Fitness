@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 7  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 8  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -251,7 +251,10 @@ class HealthRepo(private val ctx: Context) {
                     // Ouras eigener Wert aus dem Export ersetzt den Ring-Wert und wird mit den anderen Geräten gemittelt
                     val vals = perDevice.filterKeys { !(day.ouraReadiness != null && day.tempDevOura != null && it.contains("ouraring", true)) }.values.toMutableList()
                     day.tempDevOura?.let { if (day.ouraReadiness != null) vals += it }
-                    day.copy(tempDev = vals.average(), tempSrc = perDevice.keys.joinToString(" + ") { sourceName(it) })
+                    val dev = vals.average()
+                    // eigene Eingabe zählt wie ein weiteres Gerät
+                    day.copy(tempDevice = dev, tempDev = listOfNotNull(dev, day.tempManual).average(),
+                        tempSrc = perDevice.keys.joinToString(" + ") { sourceName(it) } + (if (day.tempManual != null) " + Eingabe" else ""))
                 }
             }
         }
@@ -478,6 +481,17 @@ class HealthRepo(private val ctx: Context) {
                 // Minuten mit Bewegung oder Training: der Puls danach zählt als „Stress nach Aktivität“
                 fun recentlyActive(t: Instant): Boolean { val m = t.epochSecond / 60; return (1L..20L).any { (m - it) in moving } || sessions.any { !t.isBefore(it.second) && Duration.between(it.second, t).toMinutes() < 30 } }
                 val hLoad = DoubleArray(24); val hStress = DoubleArray(24); val hRec = DoubleArray(24)
+                // Ruhe wie bei Oura: gemessen am eigenen tiefsten 30-Minuten-Schnitt des Tages (wach, still sitzend),
+                // nicht nur am nächtlichen Ruhepuls – tagsüber liegt der Puls im Sitzen naturgemäß höher.
+                val still30 = smp.filter { s0 -> val tt = s0.time; val m = tt.epochSecond / 60
+                    tt.atZone(zone).hour in 7..21 && !inSleep(tt) && m !in moving && m !in light && sessions.none { !tt.isBefore(it.first) && tt.isBefore(it.second) } }
+                var dayLow: Double? = null
+                run { var j = 0; var sum = 0.0
+                    for (i2 in still30.indices) { sum += still30[i2].beatsPerMinute
+                        while (Duration.between(still30[j].time, still30[i2].time).toMinutes() >= 30) { sum -= still30[j].beatsPerMinute; j++ }
+                        val n = i2 - j + 1
+                        if (n >= 10) { val avg = sum / n; if (dayLow == null || avg < dayLow!!) dayLow = avg } } }
+                val restLimit = maxOf(rhr + 8, (dayLow ?: 0.0) + 4)
                 for (i in smp.indices) {
                     val t = smp[i].time; val hr = smp[i].beatsPerMinute.toDouble(); val hh = t.atZone(zone).hour
                     val dt = if (i + 1 < smp.size) minOf(5.0, Duration.between(t, smp[i + 1].time).seconds / 60.0) else 1.0
@@ -498,7 +512,7 @@ class HealthRepo(private val ctx: Context) {
                     }
                     if (h in 7..21 && !asleep && !inEx && still) {
                         if (hr >= thr && pct < 0.6) { if (recentlyActive(t)) after += dt else { stress += dt; hStress[h] += dt } }
-                        else if (hr <= rhr + 8) { rec += dt; hRec[h] += dt }
+                        else if (hr <= restLimit) { rec += dt; hRec[h] += dt }
                     }
                 }
                 // Tagschlaf erkennen (Oura gibt ihn nicht an Health Connect weiter): ruhiger Puls nahe am Ruhepuls, kaum Schritte.
@@ -536,7 +550,7 @@ class HealthRepo(private val ctx: Context) {
                 val guesses = listOfNotNull(fromEvening, own)
                 upd(k) { it.copy(napGuess = guesses.joinToString(", ") { g -> g.first }.takeIf { guesses.isNotEmpty() }, napGuessMin = guesses.sumOf { g -> g.second }.takeIf { guesses.isNotEmpty() }) }
                 val curve = (0 until 96).map { q -> if (qCnt[q] == 0) -1 else { val v = qSum[q] / qCnt[q]
-                    when { v <= rhr + 8 -> 0; v <= rhr + (thr - rhr) * 0.45 -> 1; v < thr -> 2; else -> 3 } } }
+                    when { v <= restLimit -> 0; v <= maxOf(restLimit + 1, rhr + (thr - rhr) * 0.45) -> 1; v < thr -> 2; else -> 3 } } }
                 // Viertelstunden, deren erhöhter Puls überwiegend direkt nach Bewegung oder Training kam
                 val afterQ = (0 until 96).filter { q -> curve[q] >= 2 && qAfter[q] * 2 >= qCnt[q] }
                 upd(k) { it.copy(stressCurve = curve, stressAfterMin = after, stressAfterQ = afterQ) }

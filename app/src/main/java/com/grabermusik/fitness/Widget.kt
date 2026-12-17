@@ -12,6 +12,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -44,20 +45,24 @@ class FitnessWidget : GlanceAppWidget() {
         val sz = androidx.glance.LocalSize.current
         val tall = sz.height >= 90.dp && sz.width >= 170.dp
         val bg = GlanceModifier.fillMaxSize().cornerRadius(18.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg)).clickable(actionStartActivity<MainActivity>())
+        // Jeder Wert öffnet direkt seine Seite
+        val gctx = androidx.glance.LocalContext.current
+        fun open(r: String) = actionStartActivity(android.content.Intent(gctx, MainActivity::class.java).putExtra("route", r)
+            .setData(android.net.Uri.parse("fitness://widget/$r")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
         val strain = Insights.strain(t.trimp)
         if (!tall) {
             val stats = listOfNotNull(
-                (t.sleepScore?.toString() ?: "–") to "Schlaf",
-                (t.energy?.let { "$it %" } ?: "–") to "Energie",
-                (t.steps?.de() ?: "0") to "Schritte",
-                strain?.takeIf { sz.width >= 230.dp }?.let { it.de(1) to "Belastung" })
+                Triple(t.sleepScore?.toString() ?: "–", "Schlaf", "schlaf"),
+                Triple(t.energy?.let { "$it %" } ?: "–", "Energie", "heute"),
+                Triple(t.steps?.de() ?: "0", "Schritte", "aktivitaet"),
+                strain?.takeIf { sz.width >= 230.dp }?.let { Triple(it.de(1), "Belastung", "belastung") })
             Row(bg.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(GlanceModifier.clickable(open("form")), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = acc), maxLines = 1)
                     Text("Form", style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
                 }
-                stats.forEach { (v, l) ->
-                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                stats.forEach { (v, l, r) ->
+                    Column(GlanceModifier.defaultWeight().clickable(open(r)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(v, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
                         Text(l, style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
                     }

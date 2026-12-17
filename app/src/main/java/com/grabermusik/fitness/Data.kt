@@ -46,6 +46,8 @@ data class Day(
     val oInBedMin: Double? = null,
     val tempDev: Double? = null,
     val tempDevOura: Double? = null,    // Temperaturabweichung aus Ouras Export
+    val tempDevice: Double? = null,     // Mittel der Geräte (ohne eigene Eingabe)
+    val tempManual: Double? = null,     // von Hand eingetragen, z. B. Ouras Wert
     val tempSrc: String? = null,        // welche Geräte die Temperatur gemessen haben
     val ouraReadiness: Int? = null,
     val ouraSleep: Int? = null,
@@ -132,7 +134,7 @@ data class Goal(
 @Serializable
 data class Settings(
     val mode: Int = 0,               // 0 automatisch, 1 hell, 2 dunkel
-    val accent: Long = 0xFFC6F24E,
+    val accent: Long = 0xFF7FC8A9,
     val autoAccent: Boolean = false,  // Akzentfarbe folgt der Tagesform
     val goals: Map<String, Double> = DEFAULT_GOALS,
     val adaptGoals: Boolean = true,
@@ -299,17 +301,13 @@ fun parseDe(s: String): Double? {
 fun AppData.day(d: String): Day = days[d] ?: Day(d)
 
 /** Akzentfarbe: fest gewählt oder automatisch nach Tagesform (rot → orange → gelbgrün → grün). */
+/** Akzentfarbe im einheitlichen Design: gedeckte Statusfarben wie auf den Oura-artigen Seiten statt grellem Limettengrün. */
+const val SAGE = 0xFF7FC8A9
 fun accentFor(d: AppData): Long {
-    if (!d.settings.autoAccent) return d.settings.accent
-    val f = (d.days[today()]?.form ?: d.days[dateMinus(today(), 1)]?.form ?: return d.settings.accent).toFloat()
-    val pts = listOf(40f to 0f, 60f to 18f, 70f to 38f, 80f to 62f, 88f to 82f, 100f to 135f)
-    var hue = pts.last().second
-    for (i in 0 until pts.size - 1) {
-        val (x0, h0) = pts[i]; val (x1, h1) = pts[i + 1]
-        if (f <= x0) { hue = h0; break }
-        if (f <= x1) { hue = h0 + (h1 - h0) * (f - x0) / (x1 - x0); break }
-    }
-    return android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.68f, 0.96f)).toLong() and 0xFFFFFFFFL
+    val chosen = d.settings.accent.let { if (it == 0xFFC6F24E) SAGE else it }   // altes Limettengrün → Salbei
+    if (!d.settings.autoAccent) return chosen
+    val f = d.days[today()]?.form ?: d.days[dateMinus(today(), 1)]?.form ?: return chosen
+    return when { f >= 70 -> SAGE; f >= 60 -> 0xFFD9C98A; else -> 0xFFE59A85 }
 }
 
 /** Von Hand eingetragener Tagschlaf. Wie bei Oura gehört er zum Folgetag, wenn er nach 18 Uhr endet. */

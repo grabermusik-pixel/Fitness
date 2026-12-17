@@ -148,6 +148,14 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 }
             }
             // Hinweise des Coachs (auch als Meldung verschickt): annehmen oder wegklicken
+            // Datenlücken klein und unaufdringlich
+            Daily.gaps(d).forEach { g ->
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.28f))
+                    .then(if (g.route != null) Modifier.clickable { nav.go(g.route) } else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T("ⓘ", 13, color = Color.White.copy(alpha = 0.8f)); Spacer(Modifier.width(8.dp))
+                    T(g.text, 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+                }
+            }
             HomeHints(d, nav)
             // Aktiver Kalorienverbrauch
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,8 +213,10 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (h.route.startsWith("napfrage")) {
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { nav.go(h.route) }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Zeit prüfen", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type ?: ("nap:" + h.route.substringAfter(':')), "ja") }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Stimmt", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { nav.go(h.route) }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Zeit anpassen", 14, FontWeight.Medium, Color.White) }
                     } else if (h.type != null && h.type != "geschafft") {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja") }
                             .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }

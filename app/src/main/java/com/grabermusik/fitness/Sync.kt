@@ -108,7 +108,7 @@ object Engine {
         val k = today(); val t = store.value.day(k); val g = t.napGuess ?: return
         if ((t.napMin ?: 0.0) >= 10) return
         if (store.value.napOk[k] != null || "nap-$k-$g" in store.value.notified) return
-        try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Tipp hier, um die Zeit zu bestätigen oder anzupassen.", "napfrage:$k") } catch (_: Exception) { }
+        try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Stimmt das? Zum Anpassen der Zeit hier tippen.", "napfrage:$k", "nap:$k") } catch (_: Exception) { }
         store.update { it.copy(notified = (it.notified + "nap-$k-$g").takeLast(50)) }
     }
 
@@ -125,7 +125,8 @@ object Engine {
             // Antworten direkt in der Meldung (auch auf der Uhr): der Coach lernt daraus
             fun act(label: String, ans: String, rc: Int) = android.app.Notification.Action.Builder(null as android.graphics.drawable.Icon?, label,
                 PendingIntent.getBroadcast(ctx, id * 2 + rc, Intent(ctx, CoachReplyReceiver::class.java).putExtra("id", id).putExtra("type", type).putExtra("ans", ans), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
-            b.addAction(act("Mach ich", "ja", 0)).addAction(act("Später", "spaeter", 1))
+            if (type.startsWith("nap:")) b.addAction(act("Stimmt", "ja", 0)).addAction(act("Nicht geschlafen", "nein", 1))
+            else b.addAction(act("Mach ich", "ja", 0)).addAction(act("Später", "spaeter", 1))
             // Sitzen und Stress tippen die Uhr direkt an – dort mit Atemübung
             if (type == "sitzen" || type == "stress") { b.setLocalOnly(true); WearSync.nudge(ctx, type, title, text) }
         }
@@ -249,6 +250,12 @@ class CoachReplyReceiver : android.content.BroadcastReceiver() {
         val store = Store.get(ctx)
         store.update { it.copy(hints = it.hints.filter { h -> h.id != id }) }
         if (type == null) return
+        // Tagschlaf: „Stimmt“ zählt den Vorschlag, „Nicht geschlafen“ verwirft ihn, „Später“ blendet nur aus
+        if (type.startsWith("nap:")) {
+            val k = type.substringAfter(':')
+            when (ans) { "ja" -> store.update { it.copy(napOk = it.napOk + (k to true)) }; "nein" -> store.update { it.copy(napOk = it.napOk + (k to false)) } }
+            return
+        }
         store.update { d ->
             val idx = d.nudges.indexOfLast { it.type == type }
             val fb = d.recFeedback + ("antwort-$type" to ((d.recFeedback["antwort-$type"] ?: 0) + if (ans == "ja") 1 else 0))

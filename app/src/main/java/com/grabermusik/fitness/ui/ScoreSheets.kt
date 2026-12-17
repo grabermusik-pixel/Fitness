@@ -2,6 +2,9 @@ package com.grabermusik.fitness.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -197,5 +200,68 @@ private fun OuraCompare(key: String, d: AppData) {
         }
         info?.let { c -> T("Angeglichen aus ${c.n} Tagen · Abweichung ${c.before.roundToInt()} → ${c.after.roundToInt()} Punkte", 12, color = p.muted.copy(alpha = 0.7f)) }
             ?: T("Ab 14 Tagen mit Oura-Wert gleicht sich die App an.", 12, color = p.muted.copy(alpha = 0.7f))
+         if (form) {
+            OuraWhy(d)
+            TempEntry(vm, d)
+        }
+    }
+}
+
+/** Erklärt, warum die Tagesform dauerhaft von Oura abweicht – aus den Tagen, an denen Ouras Wert eingetragen ist. */
+@Composable
+private fun OuraWhy(d: AppData) {
+    val p = LocalPal.current
+    val pairs = (0L..13L).mapNotNull { n -> d.days[dateMinus(today(), n)]?.let { x -> x.ouraReadiness?.let { o -> x.form?.let { f -> Triple(f - o, x.tempDev == null, x) } } } }
+    if (pairs.isEmpty()) return
+    val diff = pairs.map { it.first }.average()
+    val noTemp = pairs.count { it.second }
+    val today = d.day(today())
+    val reasons = buildList {
+        if (today.tempDev == null && today.ouraReadiness != null && (today.form ?: 0) - today.ouraReadiness >= 6)
+            add("Heute fehlt die Körpertemperatur – Oura bewertet sie mit. Trag Ouras Wert unten ein.")
+        if (pairs.size >= 3 && kotlin.math.abs(diff) >= 6) {
+            add("Im Schnitt liegt die App ${if (diff > 0) "${diff.roundToInt()} Punkte über" else "${(-diff).roundToInt()} Punkte unter"} Oura (${pairs.size} Tage).")
+            if (noTemp * 2 >= pairs.size) add("In $noTemp von ${pairs.size} Nächten hatte die App keine Temperatur – das ist der häufigste Grund.")
+            if (pairs.size < 14) add("Ab 14 Tagen mit Oura-Wert gleicht die App den Unterschied selbst aus.")
+        }
+    }
+    if (reasons.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(p.text.copy(alpha = 0.06f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        T("Warum weicht die App von Oura ab?", 13, FontWeight.SemiBold)
+        reasons.forEach { T("• $it", 13, color = p.muted) }
+    }
+}
+
+/** Körpertemperatur von Hand eintragen (z. B. Ouras „+0,7 °C“) – zählt wie ein weiteres Gerät. */
+@Composable
+fun TempEntry(vm: MainVm, d: AppData) {
+    val p = LocalPal.current
+    val k = today(); val t = d.day(k)
+    var open by remember { mutableStateOf(false) }
+    var v by remember(t.tempManual) { mutableStateOf(t.tempManual ?: 0.0) }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp).clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(t.tempManual?.let { "Temperatur eingetragen: ${if (it >= 0) "+" else ""}${it.de(1)} °C" } ?: "Körpertemperatur eintragen", 13, color = p.muted, modifier = Modifier.weight(1f))
+        T(if (open) "×" else "✎", 14, color = p.muted)
+    }
+    if (open) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T("Abweichung von deinem Normalwert, z. B. aus Oura", 12, color = p.muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlineButton("−", Modifier.width(56.dp)) { v = ((v - 0.1) * 10).roundToInt() / 10.0 }
+            T("${if (v >= 0) "+" else ""}${v.de(1)} °C", 22, FontWeight.SemiBold, modifier = Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
+            OutlineButton("+", Modifier.width(56.dp)) { v = ((v + 0.1) * 10).roundToInt() / 10.0 }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigButton("Sichern", Modifier.weight(1f)) {
+                val nv = v.coerceIn(-3.0, 3.0)
+                vm.update { a -> val x = a.day(k)
+                    val upd = x.copy(tempManual = nv, tempDev = listOfNotNull(x.tempDevice, nv).average())
+                    Scores.recomputeRecent(a.copy(days = a.days + (k to upd)), 1) }
+                vm.toast = "Temperatur gesichert – Tagesform neu berechnet"; open = false
+            }
+            if (t.tempManual != null) OutlineButton("Löschen", Modifier.weight(1f)) {
+                vm.update { a -> val x = a.day(k); Scores.recomputeRecent(a.copy(days = a.days + (k to x.copy(tempManual = null, tempDev = x.tempDevice))), 1) }
+                open = false
+            }
+        }
     }
 }

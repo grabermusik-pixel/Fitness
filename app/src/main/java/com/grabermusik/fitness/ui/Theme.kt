@@ -53,8 +53,8 @@ fun palette(dark: Boolean, accent: Long): Pal {
     return p.copy(accentText = t, onAccent = if (a.luminance() > 0.35f) Color(0xFF0D100F) else Color.White)
 }
 
-val LocalPal = staticCompositionLocalOf { palette(true, 0xFFC6F24E) }
-val ACCENTS = listOf(0xFFC6F24E, 0xFFFFC83D, 0xFFFF7A59, 0xFFFF5C8A, 0xFFB58CFF, 0xFF4DA3FF, 0xFF19C2C2, 0xFF34D399, 0xFFFF4D4D, 0xFFFF9F1C, 0xFF8E9AAF, 0xFFE8D5B5)
+val LocalPal = staticCompositionLocalOf { palette(true, 0xFF7FC8A9) }
+val ACCENTS = listOf(0xFF7FC8A9, 0xFFC6F24E, 0xFFFFC83D, 0xFFFF7A59, 0xFFFF5C8A, 0xFFB58CFF, 0xFF4DA3FF, 0xFF19C2C2, 0xFF34D399, 0xFFFF4D4D, 0xFFFF9F1C, 0xFF8E9AAF, 0xFFE8D5B5)
 val Spring = spring<Float>(dampingRatio = 0.62f, stiffness = 300f)
 
 // ---------- Bausteine

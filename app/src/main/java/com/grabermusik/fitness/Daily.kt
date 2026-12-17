@@ -178,6 +178,18 @@ object Daily {
         return h[i].roundToInt() to i
     }
 
+    // ---------------- Datenlücken: kurz sagen, warum Werte fehlen oder ungewöhnlich sind
+    data class Gap(val text: String, val route: String?)
+    fun gaps(d: AppData, now: java.time.LocalTime = java.time.LocalTime.now()): List<Gap> {
+        val t = d.day(today()); val out = mutableListOf<Gap>()
+        val hourNow = now.hour
+        val watchSeen = t.hourHr.take(hourNow + 1).any { it > 0 } || (t.steps ?: 0L) > 50
+        if (hourNow >= 10 && !watchSeen) out += Gap("Uhr heute noch nicht getragen – Puls, Stress und Schritte fehlen", "quellen")
+        if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
+        if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
+        return out
+    }
+
     // ---------------- Langfristig (Gesundheit)
     /** pos: Lage auf der Skala 0 (braucht Aufmerksamkeit) … 1 (in Bestform), fein abgestuft für die Spur „woher“ */
     data class Area(val key: String, val title: String, val icon: String, val status: String, val rank: Int, val chip: String, val pos: Float = (rank + 0.5f) / 4f)

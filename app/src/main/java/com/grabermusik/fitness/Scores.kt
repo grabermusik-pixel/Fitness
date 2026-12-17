@@ -90,16 +90,15 @@ object Scores {
         }
         // Temperatur wie bei Oura: bis ±0,3 °C normal, darüber fällt der Wert schnell (0,5 → 60, 0,7 → 30)
         d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 10, clamp(100 - max(0.0, abs(v) - 0.3) * (if (v > 0) 175.0 else 100.0)).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C" + (d.tempSrc?.let { " · $it" } ?: "")) }
-        // Zeit im Erholungszustand: erreicht der Puls seinen Tiefpunkt früh in der Nacht, hat sich der Körper gut erholt
-        d.nightHr.takeIf { it.count { x -> x > 0 } >= 24 }?.let { bins ->
-            val win = 6
-            val avgs = (0..bins.size - win).map { i -> bins.subList(i, i + win).filter { it > 0 }.takeIf { it.size >= 4 }?.average() }
-            val low = avgs.withIndex().filter { it.value != null }.minByOrNull { it.value!! }
-            if (low != null) {
-                val frac = (low.index + win / 2.0) / bins.size
-                f += Contrib("Zeit im Erholungszustand", 7, clamp(if (frac <= 0.5) 100.0 else 100 - (frac - 0.5) * 160).roundToInt(),
-                    "Tiefpunkt nach ${hm((low.index + win / 2) * 5.0)} Std.")
-            }
+        // Zeit im Erholungszustand wie bei Oura: wie lange der Puls im Schlaf in seinem tiefen Erholungsbereich lag
+        // (bis knapp über dem Nachtdurchschnitt, höchstens 4 Schläge über dem Tiefstwert). Ab 3 Std. optimal.
+        d.nightHr.filter { it > 0 }.takeIf { it.size >= 24 }?.let { bins ->
+            val low = bins.sorted().let { l -> l[l.size / 20] }          // robuster Tiefstwert
+            val avg = bins.average()
+            val lim = minOf(avg, low + 4.0)
+            val min = bins.count { it <= lim } * 5.0                       // 5-Minuten-Abschnitte
+            f += Contrib("Zeit im Erholungszustand", 7, clamp(if (min >= 180) 100.0 else 40 + (min - 60).coerceAtLeast(0.0) / 120 * 60).roundToInt(),
+                "${hm(min)} Std.")
         }
         // Nächtliche Atmung: Sauerstoffsättigung vom Ring
         d.spo2?.takeIf { it in 70.0..100.0 }?.let { v -> f += Contrib("Nächtliche Atmung", 4, clamp(100 - max(0.0, 96 - v) * 12).roundToInt(), "SpO₂ ${v.roundToInt()} %") }

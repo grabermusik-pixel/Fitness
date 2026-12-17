@@ -97,13 +97,13 @@ class RulesTest {
         assertEquals(100, ss); assertTrue("4 Schläge über der Basis kosten Punkte: $sh", sh in 60..85)
     }
 
-    @Test fun erholungszustandTiefpunktFrueh() {
+    @Test fun erholungszustandAlsDauer() {
         val k = today.toString()
-        val early = List(96) { i -> if (i in 10..20) 48 else 58 }
-        val late = List(96) { i -> if (i in 80..90) 48 else 58 }
-        val e = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = early))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
-        val l = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = late))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
-        assertEquals(100, e); assertTrue("später Tiefpunkt gibt weniger Punkte: $l", l < 60)
+        val long = List(96) { i -> if (i in 10..60) 52 else 60 }   // gut 4 Std. tief
+        val short = List(96) { i -> if (i in 10..20) 52 else 60 }  // knapp 1 Std. tief
+        val l = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = long))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
+        val sh = Scores.compute(AppData(days = mapOf(k to Day(k, nightHr = short))), k).formParts.first { it.name == "Zeit im Erholungszustand" }.score
+        assertEquals(100, l); assertTrue("kurze Erholung gibt weniger Punkte: $sh", sh < 60)
     }
 
     @Test fun hrvUndRuhepulsTiefIstAnpassung() {
