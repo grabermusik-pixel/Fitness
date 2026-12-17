@@ -78,7 +78,8 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
         }
         Spacer(Modifier.width(10.dp))
         Box(Modifier.size(60.dp).clip(CircleShape).background(Color(0xF22A2A2C)).border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape).clickable(onClick = onCoach), contentAlignment = Alignment.Center) {
-            T("+", 30, FontWeight.Light, Color.White, modifier = Modifier.offset((-3).dp, 2.dp)); Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)) { GlyphIcon(Glyph.SPARK, Color.White, 14.dp) }
+            // nur ein Symbol, mittig: der Coach-Stern
+            GlyphIcon(Glyph.SPARK, Color.White, 24.dp)
         }
     }
 }
