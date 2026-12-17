@@ -15,7 +15,7 @@ object Oura {
 
     fun authUrl(clientId: String): String =
         "https://cloud.ouraring.com/oauth/authorize?response_type=code&client_id=${enc(clientId)}" +
-            "&redirect_uri=${enc(REDIRECT)}&scope=${enc("personal daily heartrate spo2 workout session")}&state=fitness"
+            "&redirect_uri=${enc(REDIRECT)}&scope=${enc("personal daily heartrate spo2 workout session stress heart_health")}&state=fitness"
 
     fun connected(s: Settings) = s.ouraAccess.isNotBlank()
 
@@ -107,6 +107,25 @@ object Oura {
                     ) }
                 }
             }
+            // Weitere Tageswerte – jeder Abruf einzeln, damit ein fehlender Bereich die anderen nicht blockiert
+            fun opt(path: String, each: (JSONObject) -> Unit) {
+                try { get("$base/$path?$q", t).optJSONArray("data")?.let { a -> for (i in 0 until a.length()) each(a.getJSONObject(i)) } } catch (_: Exception) { }
+            }
+            fun JSONObject.num(k: String) = if (isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
+            // Stress und Erholung tagsüber (Sekunden)
+            opt("daily_stress") { o -> val sh = o.num("stress_high"); val rh = o.num("recovery_high")
+                add(o.getString("day")) { it.copy(oStressMin = sh?.div(60), oRecMin = rh?.div(60),
+                    // Ouras Minuten (mit HRV gemessen) ersetzen die eigene Schätzung; die Tageskurve bleibt aus dem Puls
+                    stressMin = sh?.div(60) ?: it.stressMin, recoveryMin = rh?.div(60) ?: it.recoveryMin) } }
+            // Resilienz-Stufe
+            opt("daily_resilience") { o -> val lv = when (o.optString("level")) { "limited" -> 0; "adequate" -> 1; "solid" -> 2; "strong" -> 3; "exceptional" -> 4; else -> null }
+                add(o.getString("day")) { it.copy(oResilience = lv) } }
+            // Sauerstoff und Atemaussetzer
+            opt("daily_spo2") { o -> val sp = o.optJSONObject("spo2_percentage")?.num("average"); val b = o.num("breathing_disturbance_index")
+                add(o.getString("day")) { it.copy(oSpo2 = sp, bdi = b) } }
+            // Kardiovaskuläres Alter und VO2max
+            opt("daily_cardiovascular_age") { o -> val v = o.num("vascular_age"); add(o.getString("day")) { it.copy(oVascAge = v) } }
+            opt("vO2_max") { o -> val v = o.num("vo2_max"); add(o.getString("day")) { it.copy(oVo2 = v) } }
             store.update { d ->
                 val days = d.days.toMutableMap()
                 upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }

@@ -14,7 +14,8 @@ class Eff(private val s: Settings, private val data: AppData? = null) {
     private fun pos(v: Double?) = v?.takeIf { it.isFinite() && it > 0 }
     private fun nn(v: Double?) = v?.takeIf { it.isFinite() && it >= 0 }
     private fun pick(metric: String, hc: Double?, oura: Double?): Double? =
-        if (s.sources[metric] == OURA_API) oura ?: hc else hc ?: oura
+        // Mit Direktverbindung zählen Ouras eigene Nachtwerte (wie in der Oura-App); Schlaf bleibt über alle Geräte gemittelt
+        if (s.sources[metric] == OURA_API || (s.ouraAccess.isNotBlank() && metric in setOf("Ruhepuls", "HRV", "Atmung"))) oura ?: hc else hc ?: oura
     fun rhr(d: Day) = pick("Ruhepuls", pos(d.restingHr), pos(d.oRhr))?.takeIf { it in 25.0..140.0 }
     fun hrv(d: Day) = pick("HRV", pos(d.hrv), pos(d.oHrv))?.takeIf { it <= 400 }
     fun resp(d: Day) = pick("Atmung", pos(d.resp), pos(d.oResp))?.takeIf { it in 4.0..40.0 }
@@ -101,7 +102,10 @@ object Scores {
                 "${hm(min)} Std.")
         }
         // Nächtliche Atmung: Sauerstoffsättigung vom Ring
-        d.spo2?.takeIf { it in 70.0..100.0 }?.let { v -> f += Contrib("Nächtliche Atmung", 4, clamp(100 - max(0.0, 96 - v) * 12).roundToInt(), "SpO₂ ${v.roundToInt()} %") }
+        // Nächtliche Atmung: wie bei Oura über den Atemaussetzer-Index, sonst über die Sauerstoffsättigung
+        if (d.bdi != null) d.bdi.let { b -> f += Contrib("Nächtliche Atmung", 4, clamp(if (b < 5) 100.0 else 100 - (b - 5) * 6).roundToInt(),
+            when { b < 5 -> "Konstant"; b < 15 -> "Überwiegend konstant"; b < 30 -> "Schwankend"; else -> "Stark schwankend" }) }
+        else (d.spo2 ?: d.oSpo2)?.takeIf { it in 70.0..100.0 }?.let { v -> f += Contrib("Nächtliche Atmung", 4, clamp(100 - max(0.0, 96 - v) * 12).roundToInt(), "SpO₂ ${v.roundToInt()} %") }
         val sl = e.sleep(d)
         // Tagschlaf: aus Health Connect, oder aus dem Puls erkannt und von dir bestätigt
         val nap = Daily.napTotal(data, date)

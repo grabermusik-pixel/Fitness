@@ -169,9 +169,15 @@ object Daily {
     /** Herz-Kreislauf-Alter (wie Ouras kardiovaskuläres Alter): nur die Herzwerte aus dem biologischen Alter –
      *  Ruhepuls, VO₂max, HRV, Ausdauer, BMI, Blutdruck. Positiv = jünger. */
     private val CARDIO = setOf("Ruhepuls", "HRV", "VO₂max", "Ausdauer", "BMI", "Blutdruck")
-    fun cardioAge(d: AppData, back: Long = 0): Double? = Insights.bioAge(d, back)?.let { b -> -b.parts.filter { it.name in CARDIO }.sumOf { it.years } }
+    fun cardioAge(d: AppData, back: Long = 0): Double? {
+        // Ouras gemessenes kardiovaskuläres Alter (Pulswelle) hat Vorrang vor der Schätzung
+        val real = Insights.age(d.settings)
+        val oura = (back..back + 30).firstNotNullOfOrNull { dd(d, today(), it).oVascAge }
+        if (oura != null && real != null) return real - oura
+        return Insights.bioAge(d, back)?.let { b -> -b.parts.filter { it.name in CARDIO }.sumOf { it.years } }
+    }
     fun endurance(vo2: Double): String = when { vo2 >= 48 -> "Sehr hoch"; vo2 >= 42 -> "Hoch"; vo2 >= 36 -> "Gut"; vo2 >= 30 -> "Mittel"; else -> "Niedrig" }
-    fun lastVo2(d: AppData): Double? = (0L..90L).firstNotNullOfOrNull { dd(d, today(), it).vo2 }
+    fun lastVo2(d: AppData): Double? = (0L..90L).firstNotNullOfOrNull { dd(d, today(), it).vo2 } ?: (0L..180L).firstNotNullOfOrNull { dd(d, today(), it).oVo2 }
     /** Letzter Puls des Tages von der Uhr, mit Stunde */
     fun currentHr(d: AppData, date: String = today()): Pair<Int, Int>? {
         val h = d.day(date).hourHr; val i = h.indexOfLast { it > 0 }; if (i < 0) return null

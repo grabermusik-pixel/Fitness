@@ -48,6 +48,14 @@ data class Day(
     val tempDevOura: Double? = null,    // Temperaturabweichung aus Ouras Export
     val tempDevice: Double? = null,     // Mittel der Geräte (ohne eigene Eingabe)
     val tempManual: Double? = null,     // von Hand eingetragen, z. B. Ouras Wert
+    // Direkt von der Oura-Schnittstelle
+    val oStressMin: Double? = null,     // Ouras „Stress“ tagsüber (Minuten)
+    val oRecMin: Double? = null,        // Ouras „Erholt“ tagsüber (Minuten)
+    val oResilience: Int? = null,       // 0 begrenzt … 4 außergewöhnlich
+    val oVascAge: Double? = null,       // Ouras kardiovaskuläres Alter
+    val oVo2: Double? = null,
+    val oSpo2: Double? = null,
+    val bdi: Double? = null,            // Atemaussetzer-Index (Breathing Disturbance Index)
     val tempSrc: String? = null,        // welche Geräte die Temperatur gemessen haben
     val ouraReadiness: Int? = null,
     val ouraSleep: Int? = null,
@@ -147,6 +155,7 @@ data class Settings(
     val ouraAccess: String = "",
     val ouraRefresh: String = "",
     val ouraExpires: Long = 0,
+    val ouraFull: Boolean = false,      // einmal 120 Tage von Oura geholt und alles neu bewertet
     val onboarded: Boolean = false,
     val heightCm: Int = 0,
     val birthYear: Int = 0,

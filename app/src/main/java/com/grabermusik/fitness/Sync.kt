@@ -60,11 +60,15 @@ object Engine {
         val e1 = HealthRepo(ctx).sync(store, if (backfill) 120 else 30)
         errs += e1
         if (backfill && e1.none { it.startsWith("Tagespuls") }) HealthRepo.backfillDone(ctx)
-        // Direkte Oura-Verbindung (falls eingerichtet): Temperatur und Ouras eigene Werte
-        Oura.sync(store, if (backfill) 90 else 14)?.let { errs += it }
+        // Direkte Oura-Verbindung (falls eingerichtet): Temperatur, Stress, Resilienz, Herz-Alter und Ouras eigene Werte.
+        // Beim ersten Mal 120 Tage holen und danach alles neu bewerten.
+        val ouraFirst = Oura.connected(store.value.settings) && !store.value.settings.ouraFull
+        val oErr = Oura.sync(store, if (backfill || ouraFirst) 120 else 14)
+        oErr?.let { errs += it }
         if (Oura.connected(store.value.settings)) store.update { Calibrate.fit(it) }
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
-        store.update { (if (backfill || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
+        store.update { (if (backfill || (ouraFirst && oErr == null) || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
+        if (ouraFirst && oErr == null) store.update { it.copy(settings = it.settings.copy(ouraFull = true)) }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
         askNap(ctx, store)
