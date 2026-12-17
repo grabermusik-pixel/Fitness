@@ -57,7 +57,7 @@ class FitnessWidget : GlanceAppWidget() {
             Triple(t.sleepScore?.toString() ?: "–", "Schlaf", "schlaf"),
             Triple(act?.toString() ?: "–", "Aktivität", "aktivitaet"),
             Triple(hr?.toString() ?: "–", "Puls", "herz"),
-            Triple(t.energy?.let { "$it %" } ?: "–", "Energie", "heute"))
+            Triple(t.energy?.toString() ?: "–", "Energie", "heute"))
         val big = if (tall) 26.sp else 20.sp; val small = if (tall) 11.sp else 9.sp
         Row(bg.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             five.forEachIndexed { i, (v, l, r) ->
