@@ -441,9 +441,28 @@ private fun OuraApiCard(vm: MainVm, d: AppData, act: Actions) {
                 vm.update { x -> x.copy(settings = x.settings.copy(ouraClientId = id, ouraSecret = secret)) }
                 act.openUrl(Oura.authUrl(id))
             }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else {
+            // Was zuletzt von Oura ankam – zum schnellen Prüfen
+            val t = d.day(today())
+            val y = d.day(dateMinus(today(), 1))
+            fun n(v: Double?, unit: String, dec: Int = 0) = v?.let { (if (unit == "°C" && it >= 0) "+" else "") + it.de(dec) + " " + unit } ?: "–"
+            if (s.ouraError.isNotBlank()) Lbl("Fehler beim letzten Abruf: ${s.ouraError}", p.warn)
+            Lbl(if (s.ouraSyncedAt > 0) "Zuletzt abgerufen: " + java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY).format(java.util.Date(s.ouraSyncedAt)) else "Noch kein Abruf – tippe auf „Jetzt abgleichen“.")
+            Spacer(Modifier.height(6.dp))
+            listOf(
+                "Ouras Tagesform heute" to (t.ouraReadiness?.toString() ?: "–"),
+                "Ouras Schlafwert heute" to (t.ouraSleep?.toString() ?: "–"),
+                "Temperatur" to n(t.tempDevOura, "°C", 1),
+                "HRV (Nacht)" to n(t.oHrv, "ms"),
+                "Stress / Erholt" to ((y.oStressMin ?: t.oStressMin)?.let { "${it.roundToInt()} / ${((y.oRecMin ?: t.oRecMin) ?: 0.0).roundToInt()} min" } ?: "–"),
+                "Resilienz" to ((t.oResilience ?: y.oResilience)?.let { StressLogic.RES[it] } ?: "–"),
+                "Herz-Alter" to ((0L..30L).firstNotNullOfOrNull { d.day(dateMinus(today(), it)).oVascAge }?.let { "${it.roundToInt()} Jahre" } ?: "–"),
+            ).forEach { (k, v) -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) { T(k, 13, color = p.muted, modifier = Modifier.weight(1f)); T(v, 13, FontWeight.SemiBold) } }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlineButton("Jetzt abgleichen", Modifier.weight(1f)) { vm.sync() }
-            OutlineButton("Trennen", Modifier.weight(1f)) { vm.update { x -> x.copy(settings = x.settings.copy(ouraAccess = "", ouraRefresh = "", ouraExpires = 0)) } }
+            OutlineButton("Trennen", Modifier.weight(1f)) { vm.update { x -> x.copy(settings = x.settings.copy(ouraAccess = "", ouraRefresh = "", ouraExpires = 0, ouraFull = false)) } }
+            }
         }
     }
 }

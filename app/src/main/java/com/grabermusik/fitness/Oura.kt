@@ -129,10 +129,11 @@ object Oura {
             store.update { d ->
                 val days = d.days.toMutableMap()
                 upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
-                d.copy(days = days)
+                d.copy(days = days, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
             }
             null
         } catch (e: Exception) {
+            store.update { d -> d.copy(settings = d.settings.copy(ouraError = e.message ?: "unbekannter Fehler")) }
             "Oura: ${e.message}"
         }
     }

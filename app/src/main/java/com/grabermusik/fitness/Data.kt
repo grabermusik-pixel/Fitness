@@ -155,7 +155,9 @@ data class Settings(
     val ouraAccess: String = "",
     val ouraRefresh: String = "",
     val ouraExpires: Long = 0,
-    val ouraFull: Boolean = false,      // einmal 120 Tage von Oura geholt und alles neu bewertet
+    val ouraFull: Boolean = false,
+    val ouraSyncedAt: Long = 0,         // letzter erfolgreicher Abruf
+    val ouraError: String = "",         // letzter Fehler beim Abruf      // einmal 120 Tage von Oura geholt und alles neu bewertet
     val onboarded: Boolean = false,
     val heightCm: Int = 0,
     val birthYear: Int = 0,
