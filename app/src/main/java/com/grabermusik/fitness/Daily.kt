@@ -58,7 +58,14 @@ object Daily {
         val f = d.day(date).form ?: return 1.0
         return when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }
     }
-    fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() } ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
+    fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() } ?: personalKcal(d, key) ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
+    /** Ohne eigenes Kalorienziel: wie Oura aus dem eigenen 60-Tage-Schnitt (rund das 1,35-Fache), auf 25 gerundet */
+    private fun personalKcal(d: AppData, key: String): Double? {
+        if (key != "Aktive Kalorien") return null
+        val v = (1L..60L).mapNotNull { dd(d, today(), it).activeKcal?.takeIf { k -> k > 0 } }
+        if (v.size < 14) return null
+        return (Math.round(v.average() * 1.35 / 25.0) * 25.0).coerceIn(300.0, 900.0)
+    }
     /** Tagesziel nach Tagesform; Schlaf und Etagen bleiben fest */
     fun goal(d: AppData, key: String, date: String = today()) = (base(d, key) * (if (key == "Schlaf" || key == "Etagen") 1.0 else factor(d, date))).coerceAtLeast(1.0)
     fun kcalTarget(d: AppData, date: String = today()): Double = goal(d, "Aktive Kalorien", date).roundToInt().toDouble()
@@ -159,7 +166,10 @@ object Daily {
     }
 
     // ---------------- Herz
-    fun cardioAge(d: AppData): Double? = Insights.bioAge(d)?.let { it.real - it.age }
+    /** Herz-Kreislauf-Alter (wie Ouras kardiovaskuläres Alter): nur die Herzwerte aus dem biologischen Alter –
+     *  Ruhepuls, VO₂max, HRV, Ausdauer, BMI, Blutdruck. Positiv = jünger. */
+    private val CARDIO = setOf("Ruhepuls", "HRV", "VO₂max", "Ausdauer", "BMI", "Blutdruck")
+    fun cardioAge(d: AppData, back: Long = 0): Double? = Insights.bioAge(d, back)?.let { b -> -b.parts.filter { it.name in CARDIO }.sumOf { it.years } }
     fun endurance(vo2: Double): String = when { vo2 >= 48 -> "Sehr hoch"; vo2 >= 42 -> "Hoch"; vo2 >= 36 -> "Gut"; vo2 >= 30 -> "Mittel"; else -> "Niedrig" }
     fun lastVo2(d: AppData): Double? = (0L..90L).firstNotNullOfOrNull { dd(d, today(), it).vo2 }
     /** Letzter Puls des Tages von der Uhr, mit Stunde */
@@ -190,10 +200,10 @@ object Daily {
             val r = when { l == 0 && res >= 2 -> 3; l == 0 -> 2; l == 1 -> 1; else -> 0 }
             val within = ((50 - c) / 250f).coerceIn(-0.1f, 0.1f)
             out += Area("stress", "Stressbewältigung", "≈", LABELS[r], r, "Kumulativer Stress: ${StressLogic.CUM[l]}", ((r + 0.5f) / 4f + within).coerceIn(0f, 1f)) }
-        Insights.bioAge(d, back)?.let { b -> val a = b.real - b.age
-            val r = when { a >= 3 -> 3; a >= 0 -> 2; a >= -3 -> 1; else -> 0 }
+        cardioAge(d, back)?.let { a ->
+            val r = when { a >= 3 -> 3; a >= -1 -> 2; a >= -4 -> 1; else -> 0 }
             out += Area("herz", "Herzgesundheit", "♡", LABELS[r], r,
-                "Biologisches Alter: " + (if (a >= 0) "${a.de(1)} Jahre jünger" else "${(-a).de(1)} Jahre älter"), lerp(a, listOf(-8.0, -3.0, 0.0, 3.0, 8.0))) }
+                "Herz-Kreislauf-Alter: " + (if (a >= 0) "${a.de(1)} Jahre jünger" else "${(-a).de(1)} Jahre älter"), lerp(a, listOf(-8.0, -4.0, -1.0, 3.0, 8.0))) }
         return out
     }
     data class Habit(val title: String, val icon: String, val value: String, val unit: String, val text: String, val avg30: Double?, val avg60: Double?, val goal: Double?, val areas: List<String>)

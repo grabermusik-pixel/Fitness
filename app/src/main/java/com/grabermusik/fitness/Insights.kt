@@ -93,15 +93,15 @@ object Insights {
         fun span(f: (Day) -> Double?) = (offset..offset + 29).mapNotNull { f(d(data, it)) }.avg()
         val parts = mutableListOf<AgePart>()
         span { e.rhr(it) }?.let { parts += AgePart("Ruhepuls", "${it.roundToInt()} bpm", ((it - 60) * 0.25).coerceIn(-3.0, 4.0)) }
-        span { e.hrv(it) }?.let { val norm = (62 - 0.7 * (real - 20)).coerceAtLeast(18.0); parts += AgePart("HRV", "${it.roundToInt()} ms · üblich ${norm.roundToInt()}", (-(it - norm) / norm * 6).coerceIn(-3.0, 3.0)) }
+        span { e.hrv(it) }?.let { val norm = (62 - 0.7 * (real - 20)).coerceAtLeast(18.0); parts += AgePart("HRV", "${it.roundToInt()} ms · Altersnorm ${norm.roundToInt()}", (-(it - norm) / norm * 2).coerceIn(-1.5, 1.5)) }  // HRV ist sehr persönlich – Altersnorm nur schwach gewichtet
         val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: span { e.rhr(it) }?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
         vo2?.let { val norm = (if (data.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (real - 20); parts += AgePart("VO₂max", "${it.de(1)} · üblich ${norm.de(0)}", (-(it - norm) * 0.4).coerceIn(-5.0, 5.0)) }
         span { e.sleep(it) }?.let { h -> val hh = h / 60; parts += AgePart("Schlafdauer", hm(h) + " Std.", if (hh in 7.0..8.75) -0.7 else (abs(hh - 7.8) * 1.2).coerceAtMost(3.0)) }
         val mids = (offset..offset + 13).mapNotNull { d(data, it).sleepMid }
         if (mids.size >= 5) { val m = mids.average(); val sd = sqrt(mids.sumOf { (it - m) * (it - m) } / mids.size); parts += AgePart("Schlafrhythmus", "±${(sd * 60).roundToInt()} min", when { sd < 0.5 -> -0.6; sd < 0.9 -> 0.0; else -> (sd - 0.9) * 2.0 }.coerceAtMost(2.0)) }
         span { it.steps?.toDouble() }?.let { parts += AgePart("Schritte", it.roundToInt().de() + " am Tag", when { it >= 10000 -> -1.0; it >= 7000 -> -0.5; it >= 5000 -> 0.3; else -> 1.5 }) }
-        val zMin = (offset..offset + 27).sumOf { val z = d(data, it).zoneMin; if (z.size == 5) z[1] + z[2] + z[3] + z[4] else 0.0 } / 4
-        if ((offset..offset + 27).any { d(data, it).zoneMin.size == 5 }) parts += AgePart("Ausdauer", "${zMin.roundToInt()} min pro Woche ab Zone 2", when { zMin >= 150 -> -1.2; zMin >= 75 -> -0.3; else -> 1.0 })
+        val zMin = (offset..offset + 27).sumOf { (Activity.zoneMinutes(d(data, it)) ?: 0).toDouble() } / 4
+        if ((offset..offset + 27).any { d(data, it).zoneMin.size == 5 }) parts += AgePart("Ausdauer", "${zMin.roundToInt()} Aktivzonen-Min. pro Woche", when { zMin >= 150 -> -1.2; zMin >= 75 -> -0.3; else -> 1.0 })
         val since = System.currentTimeMillis() - (offset + 28) * 86_400_000L; val until = System.currentTimeMillis() - offset * 86_400_000L
         val strength = data.workouts.count { it.start in since..until && (it.sport.contains("Kraft") || it.sport.contains("HIIT") || it.sport.contains("Functional")) } / 4.0
         parts += AgePart("Krafttraining", "${strength.de(1)} pro Woche", when { strength >= 2 -> -0.8; strength >= 1 -> -0.3; else -> 0.5 })
