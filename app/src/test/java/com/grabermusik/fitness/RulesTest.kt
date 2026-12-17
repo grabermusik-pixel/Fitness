@@ -116,4 +116,15 @@ class RulesTest {
         val t = Scores.compute(tired, k).formParts.first { it.name == "HRV-Balance" }.score
         assertTrue("Anpassung wird milder gewertet: $a vs $t", a > t)
     }
+
+    @Test fun erhoehteTemperaturWieOura() {
+        val k = today.toString()
+        val base = (1L..20L).associate { i -> val x = today.minusDays(i).toString(); x to Day(x, restingHr = 52.0, hrv = 60.0, tempDev = 0.0) }
+        val hot = AppData(days = base + (k to Day(k, restingHr = 52.0, hrv = 60.0, tempDev = 0.7)))
+        assertEquals(2, Scores.monitor(hot, k).level)
+        val f = Scores.compute(hot, k).form!!
+        assertTrue("Tagesform bei +0,7 °C gedeckelt: $f", f <= 76)
+        val ok = AppData(days = base + (k to Day(k, restingHr = 52.0, hrv = 60.0, tempDev = 0.2)))
+        assertEquals(0, Scores.monitor(ok, k).level)
+    }
 }

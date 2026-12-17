@@ -88,7 +88,8 @@ object Scores {
             val sc = if (ratio == null) 80.0 else clamp(60 + ((if (adapt) 0.97 - (0.97 - ratio) / 2 else ratio) - 0.85) / 0.3 * 40)
             f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: "") + (if (adapt) " · Ruhepuls auch tief: eher Anpassung" else ""))
         }
-        d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 5, clamp(100 - abs(v) * 80).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
+        // Temperatur wie bei Oura: bis ±0,3 °C normal, darüber fällt der Wert schnell (0,5 → 60, 0,7 → 30)
+        d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 10, clamp(100 - max(0.0, abs(v) - 0.3) * (if (v > 0) 175.0 else 100.0)).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
         // Zeit im Erholungszustand: erreicht der Puls seinen Tiefpunkt früh in der Nacht, hat sich der Körper gut erholt
         d.nightHr.takeIf { it.count { x -> x > 0 } >= 24 }?.let { bins ->
             val win = 6
@@ -117,7 +118,9 @@ object Scores {
             val b = baseline(data, date) { e.resp(it) }.mean()
             f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
         }
-        val form = cal("form", weighted(f))
+        // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
+        val tempCap = d.tempDev?.takeIf { it > 0.3 }?.let { (100 - (it - 0.3) * 60).roundToInt() }
+        val form = cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
@@ -230,7 +233,10 @@ object Scores {
         d.tempDev?.let { sig += Signal("Körpertemperatur", (if (it >= 0) "+" else "−") + abs(it).de(1) + " °C", it / 0.2, it / 0.2) }
         z("Atemfrequenz", e.resp(d), { e.resp(it) }, 1, "pro min", 0.4)
         val bad = sig.count { it.bad > 1.5 }
-        val level = when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 }
+        // Erhöhte Temperatur ist das deutlichste Einzelsignal: ab +0,4 °C leichte, ab +0,6 °C (oder +0,3 °C mit einem weiteren Signal) starke Anzeichen
+        val t = d.tempDev ?: 0.0
+        val tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
+        val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 })
         val formBase = baseline(data, date) { it.form?.toDouble() }.mean()
         val formDrop = if (formBase != null && d.form != null) formBase - d.form else 0.0
         val unusual = sig.any { abs(it.z) > 2.0 } || formDrop > 15 || level > 0
