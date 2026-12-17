@@ -49,16 +49,15 @@ class FitnessWidget : GlanceAppWidget() {
         val gctx = androidx.glance.LocalContext.current
         fun open(r: String) = actionStartActivity(android.content.Intent(gctx, MainActivity::class.java).putExtra("route", r)
             .setData(android.net.Uri.parse("fitness://widget/$r")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        // Die fünf großen Werte der Startseite – gleich groß, jeder öffnet seine Seite
+        // Die fünf großen Werte: Form, Schlaf, Aktivität, Puls, Energie – gleich groß, jeder öffnet seine Seite
         val act = Daily.activityScore(d)?.first
         val hr = Daily.currentHr(d)?.first
-        val stressTxt = (t.stressMin ?: 0.0).roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }
         val five = listOf(
             Triple(t.form?.toString() ?: "–", "Form", "form"),
             Triple(t.sleepScore?.toString() ?: "–", "Schlaf", "schlaf"),
             Triple(act?.toString() ?: "–", "Aktivität", "aktivitaet"),
             Triple(hr?.toString() ?: "–", "Puls", "herz"),
-            Triple(stressTxt, "Stress", "stress"))
+            Triple(t.energy?.let { "$it %" } ?: "–", "Energie", "heute"))
         val big = if (tall) 26.sp else 20.sp; val small = if (tall) 11.sp else 9.sp
         Row(bg.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             five.forEachIndexed { i, (v, l, r) ->
