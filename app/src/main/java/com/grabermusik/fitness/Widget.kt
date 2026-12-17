@@ -49,37 +49,22 @@ class FitnessWidget : GlanceAppWidget() {
         val gctx = androidx.glance.LocalContext.current
         fun open(r: String) = actionStartActivity(android.content.Intent(gctx, MainActivity::class.java).putExtra("route", r)
             .setData(android.net.Uri.parse("fitness://widget/$r")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        val strain = Insights.strain(t.trimp)
-        if (!tall) {
-            val stats = listOfNotNull(
-                Triple(t.sleepScore?.toString() ?: "–", "Schlaf", "schlaf"),
-                Triple(t.energy?.let { "$it %" } ?: "–", "Energie", "heute"),
-                Triple(t.steps?.de() ?: "0", "Schritte", "aktivitaet"),
-                strain?.takeIf { sz.width >= 230.dp }?.let { Triple(it.de(1), "Belastung", "belastung") })
-            Row(bg.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(GlanceModifier.clickable(open("form")), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = acc), maxLines = 1)
-                    Text("Form", style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
-                }
-                stats.forEach { (v, l, r) ->
-                    Column(GlanceModifier.defaultWeight().clickable(open(r)), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(v, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
-                        Text(l, style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
-                    }
-                }
-            }
-        } else Column(bg.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = acc))
-                    Text("Tagesform", style = TextStyle(fontSize = 12.sp, color = muted))
-                }
-                Spacer(GlanceModifier.width(18.dp))
-                Column {
-                    Text("Schlaf ${t.sleepScore ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    Text("Energie ${t.energy?.let { "$it %" } ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    Text("${t.steps?.de() ?: "0"} Schritte", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    strain?.let { Text("Belastung ${it.de(1)}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white)) }
+        // Die fünf großen Werte der Startseite – gleich groß, jeder öffnet seine Seite
+        val act = Daily.activityScore(d)?.first
+        val hr = Daily.currentHr(d)?.first
+        val stressTxt = (t.stressMin ?: 0.0).roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }
+        val five = listOf(
+            Triple(t.form?.toString() ?: "–", "Form", "form"),
+            Triple(t.sleepScore?.toString() ?: "–", "Schlaf", "schlaf"),
+            Triple(act?.toString() ?: "–", "Aktivität", "aktivitaet"),
+            Triple(hr?.toString() ?: "–", "Puls", "herz"),
+            Triple(stressTxt, "Stress", "stress"))
+        val big = if (tall) 26.sp else 20.sp; val small = if (tall) 11.sp else 9.sp
+        Row(bg.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            five.forEachIndexed { i, (v, l, r) ->
+                Column(GlanceModifier.defaultWeight().clickable(open(r)), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(v, style = TextStyle(fontSize = big, fontWeight = FontWeight.Bold, color = if (i == 0) acc else white), maxLines = 1)
+                    Text(l, style = TextStyle(fontSize = small, color = muted), maxLines = 1)
                 }
             }
         }
