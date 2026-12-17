@@ -29,7 +29,8 @@ fun FaceGallery(open: (String) -> Unit) {
     val p = LocalW.current; val ctx = LocalContext.current
     val cat = remember { Faces.catalog(ctx) }
     val active = remember { Faces.active(ctx) }
-    ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt1 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt1), state = crownSt1, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("Zifferblätter", 13, FontWeight.SemiBold, p.accentText) }
         if (!Faces.supported()) item { WText("Diese Uhr braucht Wear OS 6, um Zifferblätter aus der App zu übernehmen.", 12, color = p.muted, modifier = Modifier.fillMaxWidth(0.8f), maxLines = 5) }
         cat.faces.forEach { f -> item {
@@ -67,7 +68,8 @@ fun FaceEditor(id: String) {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { install() }
     val bgIdx = if (cfg.bg >= 0) cfg.bg else f.bg
     val slot = picking?.let { n -> f.slots.firstOrNull { it.id == n } }
-    ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt2 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt2), state = crownSt2, horizontalAlignment = Alignment.CenterHorizontally) {
         if (slot != null) {
             item { WText(slot.label, 13, FontWeight.SemiBold, p.accentText) }
             val cur = cfg.slots[slot.id.toString()] ?: slot.prov

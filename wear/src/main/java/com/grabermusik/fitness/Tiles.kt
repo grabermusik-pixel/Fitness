@@ -267,3 +267,65 @@ fun openPage(c: android.content.Context, target: String): PendingIntent {
         .putExtra("screen", target.removePrefix("bildschirm:")).setData(android.net.Uri.parse("fitness://open/$target"))
     return PendingIntent.getActivity(c, 900 + (target.hashCode() and 0x3ff), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
+
+
+/** Startet die Uhr-App auf einem Bildschirm (z. B. "info:form", "atem") – für antippbare Bereiche in Tiles. */
+private fun tileLaunch(c: android.content.Context, id: String, screen: String, page: Boolean = false): ModifiersBuilders.Clickable =
+    ModifiersBuilders.Clickable.Builder().setId(id).setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(
+        ActionBuilders.AndroidActivity.Builder().setPackageName(c.packageName).setClassName(WearActivity::class.java.name)
+            .addKeyToExtraMapping(if (page) "page" else "screen", ActionBuilders.AndroidStringExtra.Builder().setValue(screen).build()).build()).build()).build()
+
+private fun tileCell(c: android.content.Context, id: String, screen: String, value: String, label: String, acc: Int): LayoutElementBuilders.LayoutElement =
+    LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER).setWidth(dp(56f))
+        .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(tileLaunch(c, id, screen)).build())
+        .addContent(Text.Builder(c, value).setTypography(Typography.TYPOGRAPHY_TITLE2).setColor(argb(0xFFFFFFFF.toInt())).build())
+        .addContent(Text.Builder(c, label).setTypography(Typography.TYPOGRAPHY_CAPTION3).setColor(argb(acc)).build()).build()
+
+private fun simpleTile(root: LayoutElementBuilders.LayoutElement): ListenableFuture<TileBuilders.Tile> =
+    Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion("1").setFreshnessIntervalMillis(15 * 60 * 1000L)
+        .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root)).build())
+
+/** Tile „Heute“: Tagesform, Energie und Schritte auf einen Blick – jeder Wert öffnet seine Seite. */
+class TodayTile : TileService() {
+    override fun onTileRequest(req: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val s = Link.load(this); val acc = s.accent.toInt()
+        val steps = java.text.NumberFormat.getIntegerInstance(java.util.Locale.GERMANY).format(s.steps)
+        val row = LayoutElementBuilders.Row.Builder()
+            .addContent(tileCell(this, "form", "info:form", s.form?.toString() ?: "–", "Form", acc))
+            .addContent(tileCell(this, "energie", "info:energie", s.energy?.let { "$it %" } ?: "–", "Energie", acc))
+            .addContent(tileCell(this, "schritte", "info:schritte", steps, "Schritte", acc)).build()
+        val age = if (s.updated > 0) "Stand " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(s.updated)) else ""
+        val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .addContent(Text.Builder(this, "Heute").setTypography(Typography.TYPOGRAPHY_CAPTION1).setColor(argb(acc)).build())
+            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(8f)).build())
+            .addContent(row)
+            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(8f)).build())
+            .addContent(Text.Builder(this, age).setTypography(Typography.TYPOGRAPHY_CAPTION3).setColor(argb(GREY)).build()).build()
+        return simpleTile(LayoutElementBuilders.Box.Builder().setWidth(expand()).setHeight(expand()).addContent(col).build())
+    }
+    override fun onTileResourcesRequest(req: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
+}
+
+/** Tile „Schnell“: Atmen, Tagebuch/Tags, Gewicht und Coach fragen – je ein Tipp. */
+class QuickTile : TileService() {
+    override fun onTileRequest(req: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val s = Link.load(this); val acc = s.accent.toInt()
+        fun btn(id: String, screen: String, label: String, page: Boolean = false) =
+            LayoutElementBuilders.Box.Builder().setWidth(dp(64f)).setHeight(dp(40f))
+                .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(tileLaunch(this, id, screen, page))
+                    .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(0xFF262B28.toInt()))
+                        .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(20f)).build()).build()).build())
+                .addContent(Text.Builder(this, label).setTypography(Typography.TYPOGRAPHY_CAPTION2).setColor(argb(0xFFFFFFFF.toInt())).build()).build()
+        fun gap() = LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).setHeight(dp(6f)).build()
+        val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .addContent(Text.Builder(this, "Schnell").setTypography(Typography.TYPOGRAPHY_CAPTION1).setColor(argb(acc)).build())
+            .addContent(gap())
+            .addContent(LayoutElementBuilders.Row.Builder().addContent(btn("atem", "atem", "Atmen")).addContent(gap()).addContent(btn("tag", "tagebuch", "Tags")).build())
+            .addContent(gap())
+            .addContent(LayoutElementBuilders.Row.Builder().addContent(btn("gewicht", "gewicht", "Gewicht", page = true)).addContent(gap()).addContent(btn("frag", "stimme", "Fragen")).build()).build()
+        return simpleTile(LayoutElementBuilders.Box.Builder().setWidth(expand()).setHeight(expand()).addContent(col).build())
+    }
+    override fun onTileResourcesRequest(req: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
+}

@@ -53,6 +53,9 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -231,8 +234,18 @@ fun Pages(s: WatchState, go: (String) -> Unit) {
     val st = rememberPagerState(initialPage = jumpTo.value?.let { pages.indexOf(it) }?.takeIf { it >= 0 } ?: if (s.question != null) 1 else 0) { pages.size }
     val jump by jumpTo
     LaunchedEffect(jump) { jump?.let { pages.indexOf(it) }?.takeIf { it >= 0 }?.let { st.scrollToPage(it) }; jumpTo.value = null }
+    val crownScope = androidx.compose.runtime.rememberCoroutineScope()
+    val crownFr = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { try { crownFr.requestFocus() } catch (_: Exception) { } }
+    var crownAcc by androidx.compose.runtime.remember { mutableStateOf(0f) }
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(st, Modifier.fillMaxSize()) { i ->
+        HorizontalPager(st, Modifier.fillMaxSize()
+            // Drehkrone blättert durch die Seiten
+            .onRotaryScrollEvent { e -> crownAcc += e.verticalScrollPixels
+                if (kotlin.math.abs(crownAcc) > 60f) { val dir = if (crownAcc > 0) 1 else -1; crownAcc = 0f
+                    crownScope.launch { st.animateScrollToPage((st.currentPage + dir).coerceIn(0, pages.size - 1)) } }
+                true }
+            .focusRequester(crownFr).focusable()) { i ->
             when (pages[i]) {
                 "frage" -> Question(s)
                 "ziele" -> GoalsFace(s)
@@ -247,6 +260,10 @@ fun Pages(s: WatchState, go: (String) -> Unit) {
                 else -> WeightFace(s)
             }
         }
+        // Alter der Daten: sind sie älter als 30 Minuten (Handy nicht erreichbar), steht klein „Stand 14:20“ oben
+        if (s.updated > 0 && System.currentTimeMillis() - s.updated > 30 * 60_000L)
+            WText("Stand " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(s.updated)), 11, color = LocalW.current.muted,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             pages.indices.forEach { i -> Box(Modifier.size(if (i == st.currentPage) 6.dp else 4.dp).clip(CircleShape).background(if (i == st.currentPage) LocalW.current.text else LocalW.current.muted.copy(alpha = 0.5f))) }
         }
@@ -452,7 +469,7 @@ fun SportList(s: WatchState, pick: (String) -> Unit) {
     }
     var chosen by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { chosen?.let(pick) }
-    ScalingLazyColumn(Modifier.fillMaxSize(), state = ls, horizontalAlignment = Alignment.CenterHorizontally) {
+    ScalingLazyColumn(Modifier.fillMaxSize().crown(ls), state = ls, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("Training starten", 13, FontWeight.SemiBold, p.muted) }
         s.runToday?.let { rs -> item {
             Box(Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(26.dp)).background(p.accent).clickable { chosen = "coach:Laufen"; launcher.launch(perms.toTypedArray()) }.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {

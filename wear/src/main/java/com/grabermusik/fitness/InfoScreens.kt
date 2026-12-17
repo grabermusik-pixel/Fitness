@@ -58,7 +58,8 @@ private fun hm(min: Double) = "${(min / 60).toInt()}:${"%02d".format((min % 60).
 @Composable
 fun InfoScreen(s: WatchState, key: String, go: (String) -> Unit) {
     val p = LocalW.current
-    ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt3 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt3), state = crownSt3, horizontalAlignment = Alignment.CenterHorizontally) {
         when (key) {
             "schritte" -> {
                 val left = s.stepsGoal - s.steps

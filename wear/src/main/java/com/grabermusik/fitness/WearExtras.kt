@@ -13,6 +13,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -34,7 +38,7 @@ object Surfaces {
     fun refresh(c: Context) {
         try { TileService.getUpdater(c).requestUpdate(FormTile::class.java) } catch (_: Exception) { }
         try { TileService.getUpdater(c).requestUpdate(GoalsTile::class.java) } catch (_: Exception) { }
-        listOf(CoachTile::class.java, EnergyTile::class.java, PlanTile::class.java).forEach { try { TileService.getUpdater(c).requestUpdate(it) } catch (_: Exception) { } }
+        listOf(CoachTile::class.java, EnergyTile::class.java, PlanTile::class.java, TodayTile::class.java).forEach { try { TileService.getUpdater(c).requestUpdate(it) } catch (_: Exception) { } }
         listOf(FormComplication::class.java, EnergyComplication::class.java, StrainComplication::class.java, StepsComplication::class.java, CoachComplication::class.java, NowComplication::class.java, SleepComplication::class.java, SleepTimeComplication::class.java, StressComplication::class.java, RestHrComplication::class.java, HrvComplication::class.java, KcalComplication::class.java, ActivityComplication::class.java, PulseComplication::class.java, ActiveComplication::class.java, DistComplication::class.java, WeightComplication::class.java).forEach {
             try { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, it)).requestUpdateAll() } catch (_: Exception) { }
         }
@@ -150,7 +154,8 @@ fun SummaryScreen(s: WatchState, go: (String) -> Unit) {
             }
         }
     }
-    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt4 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt4), state = crownSt4, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("✦ Dein Tag", 13, FontWeight.SemiBold, p.accentText) }
         if (question != null) {
             item { WText("„$question“", 12, color = p.muted, modifier = Modifier.fillMaxWidth(0.8f), maxLines = 3) }
@@ -171,7 +176,8 @@ fun JournalWatch(s: WatchState, done: () -> Unit) {
     val p = LocalW.current; val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var sel by remember { mutableStateOf(s.journalToday.orEmpty().toSet()) }
-    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt5 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt5), state = crownSt5, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("Was war heute?", 13, FontWeight.SemiBold, p.accentText) }
         s.habits.forEach { h -> item {
             val on = h in sel
@@ -198,7 +204,8 @@ fun VoiceScreen() {
         tts[0] = android.speech.tts.TextToSpeech(ctx) { ok -> if (ok == android.speech.tts.TextToSpeech.SUCCESS) tts[0]?.let { Speech.setup(ctx, it); list = Speech.voices(ctx, it); if (name == null) name = it.voice?.name } }
         onDispose { try { tts[0]?.stop(); tts[0]?.shutdown() } catch (_: Exception) { } }
     }
-    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val crownSt6 = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState()  // Drehkrone scrollt
+    androidx.wear.compose.foundation.lazy.ScalingLazyColumn(Modifier.fillMaxSize().crown(crownSt6), state = crownSt6, horizontalAlignment = Alignment.CenterHorizontally) {
         item { WText("Stimme des Coachs", 13, FontWeight.SemiBold, p.accentText) }
         if (list.isEmpty()) item { WText("Keine deutsche Stimme gefunden. Installiere auf der Uhr „Sprachausgabe von Google“ mit Deutsch.", 12, color = p.muted, modifier = Modifier.fillMaxWidth(0.8f), maxLines = 5) }
         list.forEachIndexed { i, v -> item {
@@ -214,4 +221,13 @@ fun VoiceScreen() {
             listOf("Tief" to 0.9f, "Normal" to 1.0f, "Hoch" to 1.1f).forEach { (l, r) -> CapButton(l, if (pitch == r) p.accent else p.card, if (pitch == r) p.onAccent else p.text, Modifier.weight(1f)) { pitch = r; Speech.save(ctx, pitch = r); sample() } }
         } }
     }
+}
+
+/** Drehkrone scrollt die Liste (Wear OS: Krone und Lünette). */
+@androidx.compose.runtime.Composable
+fun Modifier.crown(state: androidx.compose.foundation.gestures.ScrollableState): Modifier {
+    val fr = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val sc = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) { } }
+    return this.onRotaryScrollEvent { e -> sc.launch { state.scrollBy(e.verticalScrollPixels) }; true }.focusRequester(fr).focusable()
 }
