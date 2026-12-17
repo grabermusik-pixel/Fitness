@@ -25,6 +25,7 @@ import kotlin.math.roundToInt
 
 /** Startbildschirm-Widget: Tagesform, Schlaf, Energie und Schritte. */
 class FitnessWidget : GlanceAppWidget() {
+    override val sizeMode = androidx.glance.appwidget.SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = Store.get(context).value
         // Farben folgen dem Farbschema des Handys (Material You / One-UI-Farbpalette)
@@ -38,19 +39,24 @@ class FitnessWidget : GlanceAppWidget() {
         val acc = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xFFE8A65A))
         val muted = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xCCFFFFFF))
         val white = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color.White)
-        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg)).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+        // Klein genug für die Ecke oben links; wird das Widget größer gezogen, kommen mehr Werte dazu
+        val sz = androidx.glance.LocalSize.current
+        val compact = sz.width < 170.dp || sz.height < 90.dp
+        Column(GlanceModifier.fillMaxSize().cornerRadius(18.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg))
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 6.dp else 14.dp).clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = acc))
-                    Text("Tagesform", style = TextStyle(fontSize = 12.sp, color = muted))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = if (compact) 26.sp else 40.sp, fontWeight = FontWeight.Bold, color = acc))
+                    Text("Form", style = TextStyle(fontSize = if (compact) 9.sp else 12.sp, color = muted))
                 }
-                Spacer(GlanceModifier.width(18.dp))
+                Spacer(GlanceModifier.width(if (compact) 8.dp else 18.dp))
+                val fs = if (compact) 11.sp else 14.sp
                 Column {
-                    Text("Schlaf ${t.sleepScore ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    Text("Energie ${t.energy?.let { "$it %" } ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    Text("${t.steps?.de() ?: "0"} Schritte", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
-                    Insights.strain(t.trimp)?.let { Text("Belastung ${it.de(1)}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white)) }
+                    Text("Schlaf ${t.sleepScore ?: "–"}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
+                    Text("Energie ${t.energy?.let { "$it %" } ?: "–"}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
+                    Text("${t.steps?.de() ?: "0"} Schritte", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
+                    if (!compact) Insights.strain(t.trimp)?.let { Text("Belastung ${it.de(1)}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white)) }
                 }
             }
         }
