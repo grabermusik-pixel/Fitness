@@ -203,7 +203,9 @@ data class AppData(
     val labs: List<Lab> = emptyList(),
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
     val nudges: List<NudgeLog> = emptyList(),
-    val hints: List<HomeHint> = emptyList(),              // Hinweise, die auch auf der Startseite stehen, bis sie angenommen oder weggeklickt werden          // gesendete Hinweise und ob sie gewirkt haben
+    val hints: List<HomeHint> = emptyList(),
+    val detected: List<Detected> = emptyList(),           // von Oura erkannte Aktivitäten, noch nicht bestätigt
+    val detectedDone: List<String> = emptyList(),         // bestätigte oder verworfene Erkennungen              // Hinweise, die auch auf der Startseite stehen, bis sie angenommen oder weggeklickt werden          // gesendete Hinweise und ob sie gewirkt haben
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
@@ -341,3 +343,7 @@ object NapEntry {
 /** Ein Hinweis des Coachs für die Startseite (gleicher Inhalt wie die Meldung). */
 @Serializable
 data class HomeHint(val id: Int, val type: String? = null, val title: String, val text: String, val route: String, val at: Long)
+
+/** Automatisch erkannte Aktivität (z. B. „Gehen, 12 Min.“), die bestätigt oder bearbeitet werden kann. */
+@Serializable
+data class Detected(val id: String, val sport: String, val start: Long, val durationMin: Double, val kcal: Double? = null, val source: String = "Oura")

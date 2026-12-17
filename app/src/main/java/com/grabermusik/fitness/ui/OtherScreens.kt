@@ -226,6 +226,8 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
     Page {
         BackRow("Zurück", nav.back)
         H1("Einstellungen")
+        // Wichtigstes zuerst: läuft alles?
+        CardBox(pad = 12.dp) { Row2("Einrichtungs-Check", "›", true, "Health Connect, Oura, Hinweise, Hintergrund-Abgleich, Uhr") { nav.go("check") } }
         CardBox(pad = 14.dp) {
             T("Profil", 15, FontWeight.SemiBold); Lbl("Für Kalorien, Pulszonen und BMI")
             Spacer(Modifier.height(8.dp))
@@ -236,13 +238,14 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
             Spacer(Modifier.height(8.dp))
             Pills(listOf("Männlich", "Weiblich", "Keine Angabe"), { it == s.sex }) { x -> vm.update { it.copy(settings = it.settings.copy(sex = x)) } }
         }
-        CardBox(pad = 12.dp) {
-            listOf("tagesziele" to ("Tagesziele" to "Werte, Ruhetag, Anpassung an Tagesform"), "sportarten" to ("Sportarten" to "Favoriten, eigene Aktivitäten, Auto-Pause"),
-                "hinweise" to ("Benachrichtigungen" to "Monitor und Nachfragen"), "analyse" to ("Analyse" to "Tag, Woche, Monat und Jahr vergleichen"),
-                "quellen" to ("Datenquellen" to "Uhr, Ring, Waage und Vorrang"), "oura" to ("Oura Ring" to "Health Connect und Datenexport"), "darstellung" to ("Darstellung" to "Hell, dunkel, Akzentfarbe"),
-                "labor" to ("Laborwerte" to "Blutdruck und Blutwerte"), "export" to ("Sicherung und Export" to "CSV, JSON, auf die NAS")).let { rows ->
-                rows.forEachIndexed { i, (r, t) -> Row2(t.first, "›", i == rows.size - 1, t.second) { nav.go(r) } }
-            }
+        // Übersichtlich in drei Gruppen statt einer langen Liste
+        listOf(
+            "Ziele und Training" to listOf("tagesziele" to ("Tagesziele" to "Werte, Ruhetag, Anpassung an Tagesform"), "sportarten" to ("Sportarten" to "Favoriten und eigene Aktivitäten"), "analyse" to ("Analyse" to "Tag, Woche, Monat und Jahr vergleichen")),
+            "Daten und Geräte" to listOf("quellen" to ("Datenquellen und Oura" to "Uhr, Ring, Waage, Oura-Verbindung"), "labor" to ("Laborwerte" to "Blutdruck und Blutwerte"), "export" to ("Sicherung und Export" to "CSV, JSON, auf die NAS")),
+            "App" to listOf("hinweise" to ("Benachrichtigungen" to "Coach, Monitor und Nachfragen"), "darstellung" to ("Darstellung" to "Farben, Hell/Dunkel, Startseite")),
+        ).forEach { (head, rows) ->
+            T(head, 13, FontWeight.SemiBold, LocalPal.current.muted, Modifier.padding(start = 4.dp, top = 6.dp))
+            CardBox(pad = 12.dp) { rows.forEachIndexed { i, (r, t) -> Row2(t.first, "›", i == rows.size - 1, t.second) { nav.go(r) } } }
         }
         OutlineButton("Einrichtung wiederholen") { vm.update { it.copy(settings = it.settings.copy(onboarded = false)) } }
         Lbl("Fitness · Version ${vm.getApplication<android.app.Application>().packageManager.getPackageInfo(vm.getApplication<android.app.Application>().packageName, 0).versionName}")

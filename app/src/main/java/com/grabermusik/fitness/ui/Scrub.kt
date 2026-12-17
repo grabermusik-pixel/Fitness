@@ -1,5 +1,8 @@
 package com.grabermusik.fitness.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -42,7 +45,9 @@ fun ScrubBox(xs: List<Float?>, label: (Int) -> String, modifier: Modifier = Modi
     val idx = remember(xs) { xs.withIndex().filter { it.value != null }.map { it.index to it.value!! } }
     fun nearest(px: Float): Int? { val f = px / w.coerceAtLeast(1); return idx.minByOrNull { abs(it.second - f) }?.first }
     fun select(i: Int?) { if (i != null && i != sel) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); sel = i }
-    Box(modifier.onSizeChanged { w = it.width }
+    // TalkBack liest das Diagramm als Zusammenfassung vor
+    val desc = remember(idx) { if (idx.isEmpty()) "Diagramm ohne Werte" else "Diagramm mit ${idx.size} Werten, zuletzt ${label(idx.last().first)}" }
+    Box(modifier.semantics { contentDescription = desc }.onSizeChanged { w = it.width }
         .pointerInput(idx) { detectTapGestures(onTap = { o -> val n = nearest(o.x); if (n == sel) sel = null else select(n) }) }
         .pointerInput(idx) { detectHorizontalDragGestures(onDragStart = { o -> select(nearest(o.x)) }) { ch, _ -> ch.consume(); select(nearest(ch.position.x)) } }) {
         content()

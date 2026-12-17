@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.grabermusik.fitness.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -88,7 +90,8 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
 @Composable private fun ScoreBubble(g: Glyph, value: String, label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     // Größe passt sich an, damit alle Kreise nebeneinander auf den Bildschirm passen
     val big = (size.value * 0.30f).toInt().coerceIn(15, 24); val small = (size.value * 0.19f).toInt().coerceIn(10, 15)
-    Column(Modifier.width(size + 4.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(size + 4.dp).clickable(onClick = onClick)
+        .androidx_semantics("$label $value"), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.25f))))
             .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { GlyphIcon(g, Color.White, (size.value * 0.18f).dp); Spacer(Modifier.height(3.dp)); T(value, if (value.length > 4) small else big, color = Color.White, maxLines = 1) }
@@ -156,7 +159,17 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     T(g.text, 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
                 }
             }
+            // Einrichtung unvollständig? Kurz darauf hinweisen
+            val ctxS = androidx.compose.ui.platform.LocalContext.current
+            val open = remember(d.settings, vm.granted) { checks(ctxS, vm, d, nav).count { !it.ok } }
+            if (open > 0) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.28f))
+                .clickable { nav.go("check") }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("⚙", 13, color = Color.White.copy(alpha = 0.8f)); Spacer(Modifier.width(8.dp))
+                T("Einrichtung: $open ${if (open == 1) "Punkt" else "Punkte"} offen", 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f)); T("›", 14, color = Color.White)
+            }
             HomeHints(d, nav)
+            DetectedCards(vm, d)
+            QuickTags(vm, d)
             // Aktiver Kalorienverbrauch
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(30.dp))
@@ -619,3 +632,7 @@ fun VitalsCustomize(vm: MainVm, d: AppData, nav: Nav) {
         }
     }
 }
+
+
+/** Beschreibung für TalkBack */
+fun Modifier.androidx_semantics(desc: String): Modifier = this.semantics(mergeDescendants = true) { contentDescription = desc }

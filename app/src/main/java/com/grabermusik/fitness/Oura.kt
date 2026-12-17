@@ -15,7 +15,7 @@ object Oura {
 
     fun authUrl(clientId: String): String =
         "https://cloud.ouraring.com/oauth/authorize?response_type=code&client_id=${enc(clientId)}" +
-            "&redirect_uri=${enc(REDIRECT)}&scope=${enc("personal daily heartrate spo2 workout session stress heart_health")}&state=fitness"
+            "&redirect_uri=${enc(REDIRECT)}&scope=${enc("personal daily heartrate spo2 workout session stress heart_health tag")}&state=fitness"
 
     fun connected(s: Settings) = s.ouraAccess.isNotBlank()
 
@@ -126,6 +126,25 @@ object Oura {
             // Kardiovaskuläres Alter und VO2max
             opt("daily_cardiovascular_age") { o -> val v = o.num("vascular_age"); add(o.getString("day")) { it.copy(oVascAge = v) } }
             opt("vO2_max") { o -> val v = o.num("vo2_max"); add(o.getString("day")) { it.copy(oVo2 = v) } }
+            // Von Oura automatisch erkannte Aktivitäten → zum Bestätigen auf der Startseite
+            val found = mutableListOf<Detected>()
+            opt("workout") { o ->
+                if (o.optString("source") != "autodetected") return@opt
+                val st = try { java.time.OffsetDateTime.parse(o.getString("start_datetime")).toInstant().toEpochMilli() } catch (_: Exception) { return@opt }
+                val en = try { java.time.OffsetDateTime.parse(o.getString("end_datetime")).toInstant().toEpochMilli() } catch (_: Exception) { return@opt }
+                val sport = when (o.optString("activity").lowercase()) { "walking" -> "Gehen"; "running" -> "Laufen"; "cycling" -> "Radfahren"; "hiking" -> "Wandern"
+                    "strength_training", "weight_lifting" -> "Krafttraining"; "swimming" -> "Schwimmen"; "dancing" -> "Tanzen"; "yoga" -> "Yoga"; else -> o.optString("activity").replace('_', ' ').replaceFirstChar { it.uppercase() } }
+                found += Detected("oura-" + o.optString("id"), sport, st, (en - st) / 60000.0, o.num("calories"))
+            }
+            // In Oura gesetzte Tags ins Tagebuch übernehmen (Alkohol, Koffein, spätes Essen …)
+            val ouraTags = mutableMapOf<String, MutableSet<String>>()
+            opt("enhanced_tag") { o ->
+                val code = (o.optString("tag_type_code") + " " + o.optString("custom_name")).lowercase()
+                val h = when { "alcohol" in code || "alkohol" in code -> "Alkohol"; "caffeine" in code || "coffee" in code || "kaffee" in code -> "Koffein nach 14 Uhr"
+                    "late_meal" in code || "meal" in code -> "Spät gegessen"; "sauna" in code -> "Sauna"; "meditation" in code -> "Meditation"
+                    "travel" in code -> "Reise"; "sick" in code || "ill" in code -> "Krank"; "screen" in code -> "Bildschirm im Bett"; "stress" in code -> "Stress bei der Arbeit"; else -> null }
+                if (h != null) ouraTags.getOrPut(o.optString("start_day")) { mutableSetOf() } += h
+            }
             // Ouras Aktivitätswert
             opt("daily_activity") { o -> val sc = o.optInt("score", -1).takeIf { it >= 0 }; add(o.getString("day")) { it.copy(oActivity = sc) } }
             // Ideale Schlafenszeit (Sekunden relativ zu Mitternacht, vor Mitternacht negativ)
@@ -136,7 +155,12 @@ object Oura {
             store.update { d ->
                 val days = d.days.toMutableMap()
                 upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
-                d.copy(days = days, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
+                // erkannte Aktivitäten: nur neue, nicht schon erledigte und nicht schon als Training vorhandene
+                val det = (d.detected + found).distinctBy { it.id }.filter { x -> x.id !in d.detectedDone &&
+                    d.workouts.none { w -> kotlin.math.abs(w.start - x.start) < 15 * 60_000L } && System.currentTimeMillis() - x.start < 3 * 86_400_000L }
+                val journal = d.journal.toMutableMap()
+                ouraTags.forEach { (k, hs) -> journal[k] = (journal[k].orEmpty() + hs).distinct() }
+                d.copy(days = days, detected = det, journal = journal, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
             }
             null
         } catch (e: Exception) {

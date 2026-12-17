@@ -166,6 +166,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "abzeichen" -> BadgesScreen(d, nav)
         "anpassen" -> CustomizeScreen(vm, d, nav)
         "vitalanpassen" -> VitalsCustomize(vm, d, nav)
+        "check" -> SetupCheckScreen(vm, d, nav)
         else -> TodayTab(vm, d, nav)
     }
 }
