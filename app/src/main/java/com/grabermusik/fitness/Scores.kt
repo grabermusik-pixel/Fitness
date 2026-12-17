@@ -119,7 +119,7 @@ object Scores {
             f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
         }
         // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
-        val tempCap = d.tempDev?.takeIf { it > 0.3 }?.let { (100 - (it - 0.3) * 60).roundToInt() }
+        val tempCap = d.tempDev?.takeIf { it > 0.3 && it < 5.0 }?.let { (100 - (it - 0.3) * 60).roundToInt().coerceIn(0, 100) }
         val form = cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
 
         val s = mutableListOf<Contrib>()
