@@ -1,0 +1,120 @@
+package com.grabermusik.fitness
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.LocalDate
+
+/** Direkter Zugang zum Oura-Konto (OAuth2). Liefert Puls, HRV, Atmung, Temperatur und Ouras eigene Werte. */
+object Oura {
+    const val REDIRECT = "com.grabermusik.fitness://oura"
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    fun authUrl(clientId: String): String =
+        "https://cloud.ouraring.com/oauth/authorize?response_type=code&client_id=${enc(clientId)}" +
+            "&redirect_uri=${enc(REDIRECT)}&scope=${enc("personal daily heartrate spo2 workout session")}&state=fitness"
+
+    fun connected(s: Settings) = s.ouraAccess.isNotBlank()
+
+    private fun post(url: String, form: Map<String, String>): JSONObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 20000
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        c.outputStream.use { it.write(form.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }.toByteArray()) }
+        val code = c.responseCode
+        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+        if (code !in 200..299) throw Exception("Oura antwortet $code: ${body.take(160)}")
+        return JSONObject(body)
+    }
+
+    private fun get(url: String, token: String): JSONObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 20000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        val code = c.responseCode
+        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+        if (code == 401) throw Exception("Oura-Anmeldung abgelaufen")
+        if (code == 403) throw Exception("Oura verweigert den Zugriff (aktive Mitgliedschaft nötig)")
+        if (code !in 200..299) throw Exception("Oura antwortet $code")
+        return JSONObject(body)
+    }
+
+    private fun saveTokens(store: Store, j: JSONObject) {
+        store.update { d ->
+            d.copy(settings = d.settings.copy(
+                ouraAccess = j.optString("access_token"),
+                ouraRefresh = j.optString("refresh_token", d.settings.ouraRefresh),
+                ouraExpires = System.currentTimeMillis() + j.optLong("expires_in", 86400) * 1000,
+            ))
+        }
+    }
+
+    suspend fun exchange(store: Store, code: String) = withContext(Dispatchers.IO) {
+        val s = store.value.settings
+        saveTokens(store, post("https://api.ouraring.com/oauth/token", mapOf(
+            "grant_type" to "authorization_code", "code" to code.trim(), "redirect_uri" to REDIRECT,
+            "client_id" to s.ouraClientId, "client_secret" to s.ouraSecret)))
+    }
+
+    private fun refreshIfNeeded(store: Store) {
+        val s = store.value.settings
+        if (s.ouraRefresh.isBlank() || System.currentTimeMillis() < s.ouraExpires - 3_600_000) return
+        saveTokens(store, post("https://api.ouraring.com/oauth/token", mapOf(
+            "grant_type" to "refresh_token", "refresh_token" to s.ouraRefresh,
+            "client_id" to s.ouraClientId, "client_secret" to s.ouraSecret)))
+    }
+
+    suspend fun sync(store: Store, daysBack: Int = 30): String? = withContext(Dispatchers.IO) {
+        if (!connected(store.value.settings)) return@withContext null
+        try {
+            refreshIfNeeded(store)
+            val t = store.value.settings.ouraAccess
+            val end = LocalDate.now().plusDays(1)
+            val start = end.minusDays(daysBack.toLong())
+            val q = "start_date=$start&end_date=$end"
+            val base = "https://api.ouraring.com/v2/usercollection"
+            val upd = mutableMapOf<String, (Day) -> Day>()
+            fun add(day: String, f: (Day) -> Day) { val prev = upd[day]; upd[day] = if (prev == null) f else { d -> f(prev(d)) } }
+
+            get("$base/daily_readiness?$q", t).optJSONArray("data")?.let { a ->
+                for (i in 0 until a.length()) { val o = a.getJSONObject(i)
+                    val score = o.optInt("score", -1).takeIf { it >= 0 }
+                    val temp = if (o.isNull("temperature_deviation")) null else o.optDouble("temperature_deviation")
+                    // Ouras Temperatur zählt wie ein Gerät: gemittelt mit Uhr/Ring aus Health Connect und eigener Eingabe
+                    add(o.getString("day")) { it.copy(ouraReadiness = score, tempDevOura = temp,
+                        tempDev = listOfNotNull(it.tempDevice, temp, it.tempManual).takeIf { l -> l.isNotEmpty() }?.average() ?: it.tempDev,
+                        tempSrc = if (temp != null) listOfNotNull(it.tempSrc?.takeIf { s -> !s.contains("Oura") }, "Oura").joinToString(" + ") else it.tempSrc) } }
+            }
+            get("$base/daily_sleep?$q", t).optJSONArray("data")?.let { a ->
+                for (i in 0 until a.length()) { val o = a.getJSONObject(i)
+                    add(o.getString("day")) { it.copy(ouraSleep = o.optInt("score", -1).takeIf { s -> s >= 0 }) } }
+            }
+            get("$base/sleep?$q", t).optJSONArray("data")?.let { a ->
+                val best = mutableMapOf<String, JSONObject>()
+                for (i in 0 until a.length()) { val o = a.getJSONObject(i); val d = o.getString("day")
+                    val cur = best[d]
+                    if (cur == null || o.optInt("total_sleep_duration") > cur.optInt("total_sleep_duration")) best[d] = o }
+                best.forEach { (d, o) ->
+                    fun n(k: String) = if (o.isNull(k)) null else o.optDouble(k).takeIf { !it.isNaN() }
+                    add(d) { it.copy(
+                        oHrv = n("average_hrv"), oRhr = n("lowest_heart_rate"), oResp = n("average_breath"),
+                        oSleepMin = n("total_sleep_duration")?.div(60), oDeepMin = n("deep_sleep_duration")?.div(60),
+                        oRemMin = n("rem_sleep_duration")?.div(60), oAwakeMin = n("awake_time")?.div(60),
+                        oLatencyMin = n("latency")?.div(60), oInBedMin = n("time_in_bed")?.div(60),
+                    ) }
+                }
+            }
+            store.update { d ->
+                val days = d.days.toMutableMap()
+                upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
+                d.copy(days = days)
+            }
+            null
+        } catch (e: Exception) {
+            "Oura: ${e.message}"
+        }
+    }
+}

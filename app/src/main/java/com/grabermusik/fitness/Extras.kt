@@ -20,7 +20,7 @@ object BedtimeReminder {
         val pi = PendingIntent.getBroadcast(ctx, 7, Intent(ctx, BedtimeReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (d.settings.notif["Schlafenszeit"] == false) { am.cancel(pi); return }
         val b = Insights.bedtime(d) ?: return
-        val at = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + ((b.from - 0.75) * 3_600_000).toLong()
+        val at = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + ((b.from - 0.5) * 3_600_000).toLong()   // 30 Minuten vorher
         if (at > System.currentTimeMillis()) am.set(AlarmManager.RTC_WAKEUP, at, pi)
     }
 }
@@ -29,7 +29,8 @@ class BedtimeReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val d = Store.get(ctx).value
         val b = Insights.bedtime(d) ?: return
-        Engine.notify(ctx, 4711, "Bald Schlafenszeit", "Ideal ins Bett zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} – für ${hm(b.need)} Std. Schlaf.")
+        // erscheint auch auf der Uhr; Antippen startet die 4-7-8-Atemübung
+        Engine.notify(ctx, 4711, "Bald Schlafenszeit (${Insights.clock(b.from)})", "Ideal ins Bett zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} – für ${hm(b.need)} Std. Schlaf. Licht dimmen, Bildschirm weg – tippe für eine kurze Atemübung zum Abschalten.", "atem:Einschlafen")
     }
 }
 

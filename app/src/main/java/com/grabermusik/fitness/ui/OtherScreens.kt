@@ -186,7 +186,8 @@ fun OuraScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
             OutlineButton("Anzeigen") { rawScope.launch { raw = vm.health.rawSleep() } }
             raw?.forEach { Spacer(Modifier.height(6.dp)); T(it, 13) }
         }
-        Lbl("Ohne Entwicklerkonto: Die laufenden Werte kommen über Health Connect, Temperatur, Atmung und Ouras eigene Scores über den Datenexport.")
+        OuraApiCard(vm, d, act)
+        Lbl("Die laufenden Werte kommen über Health Connect. Temperatur und Ouras eigene Werte kommen über die direkte Verbindung oder den Datenexport.")
         CardBox(pad = 14.dp, border = if (hc) p.accent else null) {
             T("1 · Health Connect", 16, FontWeight.SemiBold)
             Lbl(if (hc) "Aktiv – Oura liefert Puls, HRV, Schlaf und Ruhepuls automatisch." else "Noch keine Oura-Daten gefunden.", if (hc) p.accentText else p.warn)
@@ -411,6 +412,38 @@ fun Onboarding(vm: MainVm, d: AppData, act: Actions) {
                 }
                 if (step == 4) { vm.update { it.copy(settings = it.settings.copy(onboarded = true)) }; vm.sync() } else step++
             }
+        }
+    }
+}
+
+
+/** Direkte Verbindung zur Oura-Schnittstelle mit eigener API-Anwendung (Client-ID und -Secret aus cloud.ouraring.com). */
+@Composable
+private fun OuraApiCard(vm: MainVm, d: AppData, act: Actions) {
+    val p = LocalPal.current
+    val s = d.settings
+    val on = Oura.connected(s)
+    var id by remember { mutableStateOf(s.ouraClientId) }
+    var secret by remember { mutableStateOf(s.ouraSecret) }
+    CardBox(pad = 14.dp, border = if (on) p.accent else null) {
+        T("Direkte Verbindung (automatisch)", 16, FontWeight.SemiBold)
+        Lbl(if (on) "Verbunden – bei jedem Abgleich kommen Temperatur, Ouras Tagesform und Schlafwert dazu." else "Holt Temperatur und Ouras eigene Werte automatisch. Braucht eine eigene API-Anwendung bei Oura und eine aktive Mitgliedschaft.",
+            if (on) p.accentText else p.muted)
+        Spacer(Modifier.height(8.dp))
+        if (!on) {
+            Lbl("1. cloud.ouraring.com › API Applications › New Application\n2. Redirect URI: ${Oura.REDIRECT}\n3. Client ID und Client Secret hier einfügen, dann verbinden.")
+            Spacer(Modifier.height(8.dp))
+            Field("Client ID", id, { id = it.trim() })
+            Spacer(Modifier.height(6.dp))
+            Field("Client Secret", secret, { secret = it.trim() })
+            Spacer(Modifier.height(10.dp))
+            BigButton("Mit Oura verbinden", enabled = id.isNotBlank() && secret.isNotBlank()) {
+                vm.update { x -> x.copy(settings = x.settings.copy(ouraClientId = id, ouraSecret = secret)) }
+                act.openUrl(Oura.authUrl(id))
+            }
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineButton("Jetzt abgleichen", Modifier.weight(1f)) { vm.sync() }
+            OutlineButton("Trennen", Modifier.weight(1f)) { vm.update { x -> x.copy(settings = x.settings.copy(ouraAccess = "", ouraRefresh = "", ouraExpires = 0)) } }
         }
     }
 }

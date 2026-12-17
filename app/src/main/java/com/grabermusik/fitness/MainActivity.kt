@@ -47,6 +47,12 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
     var foreground = false
 
+    fun ouraCode(code: String) {
+        viewModelScope.launch {
+            try { Oura.exchange(store, code); toast = "Oura ist verbunden"; sync() } catch (e: Exception) { toast = e.message }
+        }
+    }
+
     fun sync() {
         if (syncing) return
         viewModelScope.launch {
@@ -173,6 +179,12 @@ class MainActivity : ComponentActivity() {
     private fun handle(i: Intent?) {
         val d = i?.data
         i?.getStringExtra("route")?.let { vm.route = it }
+        // Rückkehr aus der Oura-Anmeldung
+        if (d != null && d.scheme == "com.grabermusik.fitness" && d.host == "oura") {
+            val code = d.getQueryParameter("code")
+            if (code != null) vm.ouraCode(code) else vm.toast = "Oura: " + (d.getQueryParameter("error") ?: "Anmeldung abgebrochen")
+            vm.route = "oura"
+        }
     }
 
     override fun onResume() { super.onResume(); vm.foreground = true; vm.sync() }

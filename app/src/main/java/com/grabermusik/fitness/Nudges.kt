@@ -125,13 +125,6 @@ object Nudges {
             val verdict = when { s > tg.high + 1 -> "Viel geleistet – heute zählt die Erholung."; s >= tg.low -> "Belastungsziel erreicht."; else -> "Ruhiger Tag bei der Belastung." }
             once("ci-abend", "Abend-Check-in", "$verdict Ideal schlafen: ${Insights.clock(bed.from)}–${Insights.clock(bed.to)}." + if (d.journal[today()] == null) " Tippe, um kurz dein Tagebuch auszufüllen – so lerne ich dazu." else "", if (d.journal[today()] == null) "tagebuch" else "schlaf")
         }
-        // 30 Minuten vor der idealen Schlafenszeit: sanfter Hinweis (erscheint auch auf der Uhr), mit Atemübung zum Antippen
-        if (bed != null) {
-            val nowT = java.time.LocalTime.now(); var now = nowT.hour + nowT.minute / 60.0; if (now < 12) now += 24
-            val bf = if (bed.from < 12) bed.from + 24 else bed.from
-            if (now in (bf - 0.6)..(bf - 0.1)) once("bett", "Bald Schlafenszeit (${Insights.clock(bed.from)})",
-                "Licht dimmen, Bildschirm weglegen. Eine kurze 4-7-8-Atemübung hilft beim Abschalten – tippe, um sie zu starten.", "atem:Einschlafen")
-        }
     }
 
     /** Sonntagabend Wochenrückblick, Montagmorgen wachsen die Ziele mit. */
