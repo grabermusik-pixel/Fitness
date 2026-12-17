@@ -28,7 +28,7 @@ object Heart {
         avg(30) { e.rhr(it) }?.let { r -> parts += Part("Ruhepuls", "${r.roundToInt()} bpm", lin(r, listOf(50.0 to 100.0, 60.0 to 85.0, 70.0 to 60.0, 80.0 to 30.0, 90.0 to 10.0)).roundToInt(), 20,
             if (r > 65) "Regelmäßige lockere Ausdauer senkt den Ruhepuls über Wochen." else null) }
         val age = Insights.age(d.settings) ?: 35
-        avg(30) { e.hrv(it) }?.let { h -> val norm = (62 - 0.7 * (age - 20)).coerceAtLeast(18.0); parts += Part("HRV", "${h.roundToInt()} ms · üblich ${norm.roundToInt()}", (70 + (h / norm - 1) * 60).coerceIn(10.0, 100.0).roundToInt(), 15,
+        avg(30) { e.hrv(it) }?.let { h -> val norm = (62 - 0.7 * (age - 20)).coerceAtLeast(18.0); parts += Part("HRV", "${h.roundToInt()} ms (30 Tage) · Altersnorm ${norm.roundToInt()}", (70 + (h / norm - 1) * 60).coerceIn(10.0, 100.0).roundToInt(), 15,
             if (h < norm * 0.85) "Schlaf, weniger Alkohol und Stressabbau heben die HRV." else null) }
         Insights.status(d).vo2?.let { v -> val norm = (if (d.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (age - 20); parts += Part("VO₂max", "${v.de(1)} · üblich ${norm.de(0)}", (70 + (v - norm) * 4).coerceIn(10.0, 100.0).roundToInt(), 20,
             if (v < norm) "Zwei Einheiten pro Woche mit Intervallen verbessern die VO₂max am schnellsten." else null) }
@@ -39,8 +39,8 @@ object Heart {
         val vf = body["Viszerales Fett"]?.second; val bf = body["Körperfett"]?.second
         if (vf != null) parts += Part("Viszerales Fett", vf.de(1), lin(vf, listOf(5.0 to 100.0, 9.9 to 85.0, 12.0 to 55.0, 15.0 to 30.0)).roundToInt(), 10, if (vf >= 10) "Bauchfett belastet Herz und Gefäße – Ausdauer in Zone 2 hilft gezielt." else null)
         else if (bf != null) parts += Part("Körperfett", "${bf.de(1)} %", lin(bf, if (d.settings.sex == "Weiblich") listOf(24.0 to 100.0, 31.0 to 75.0, 38.0 to 35.0) else listOf(15.0 to 100.0, 21.0 to 75.0, 28.0 to 35.0)).roundToInt(), 10, null)
-        val zMin = (0L..27L).sumOf { val z = d.day(dateMinus(today(), it)).zoneMin; if (z.size == 5) z[1] + z[2] + z[3] + z[4] else 0.0 } / 4
-        if ((0L..27L).any { d.day(dateMinus(today(), it)).zoneMin.size == 5 }) parts += Part("Ausdauer pro Woche", "${zMin.roundToInt()} min ab Zone 2", lin(zMin, listOf(0.0 to 20.0, 75.0 to 60.0, 150.0 to 100.0)).roundToInt(), 10,
+        val zMin = (0L..27L).sumOf { (Activity.zoneMinutes(d.day(dateMinus(today(), it))) ?: 0).toDouble() } / 4
+        if ((0L..27L).any { d.day(dateMinus(today(), it)).zoneMin.size == 5 }) parts += Part("Ausdauer pro Woche", "${zMin.roundToInt()} Aktivzonen-Min.", lin(zMin, listOf(0.0 to 20.0, 75.0 to 60.0, 150.0 to 100.0)).roundToInt(), 10,
             if (zMin < 150) "Ziel der WHO: 150 Minuten moderate Bewegung pro Woche." else null)
         if (parts.size < 3) return null
         val score = (parts.sumOf { it.score * it.weight }.toDouble() / parts.sumOf { it.weight }).roundToInt()

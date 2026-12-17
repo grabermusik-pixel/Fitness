@@ -64,7 +64,8 @@ data class Day(
     val spo2: Double? = null,
     val stressCurve: List<Int> = emptyList(), // je Viertelstunde: -1 keine Daten, 0 Ruhe, 1 entspannt, 2 angespannt, 3 Stress
     val stressAfterMin: Double? = null,
-    val stressAfterQ: List<Int> = emptyList(),  // Viertelstunden mit erhöhtem Puls nach Aktivität (in der Kurve eigens markiert)        // erhöhter Puls kurz nach Bewegung oder Training            // Sauerstoffsättigung der Nacht (Ring), %
+    val stressAfterQ: List<Int> = emptyList(),
+    val azm: Double? = null,               // Aktivzonenminuten (ab 40 % Herzfrequenzreserve, ab 60 % doppelt)  // Viertelstunden mit erhöhtem Puls nach Aktivität (in der Kurve eigens markiert)        // erhöhter Puls kurz nach Bewegung oder Training            // Sauerstoffsättigung der Nacht (Ring), %
     val hrMin: Double? = null, val hrMax: Double? = null,   // Puls tagsüber (Uhr)
     val hourHr: List<Double> = emptyList(),                 // Puls je Stunde (Uhr)
     val hyp: String? = null,             // Schlafphasen der Nacht in 5-Minuten-Schritten ab Bettzeit: W wach, R REM, L leicht, D tief

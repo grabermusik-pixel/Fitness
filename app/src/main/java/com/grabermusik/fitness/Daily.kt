@@ -89,7 +89,7 @@ object Daily {
         parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "${hit.count { it >= 1.0 }} von 7 Tagen")
         // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr
         val hourly = days.mapNotNull { Activity.hourly(it) }.takeIf { it.isNotEmpty() }
-        hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), "${h.first().done} von ${h.first().of} Stunden heute") }
+        hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), "${h.first().done} von ${h.first().of} Stunden bisher") }
         // Aktiv bleiben: lange Sitzphasen
         val t = d.day(date)
         if (t.hourSteps.size == 24) {
@@ -103,7 +103,7 @@ object Daily {
         val wDays = d.workouts.map { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() }.toSet()
         val trainDays = days.count { it.date in wDays || (Activity.zoneMinutes(it) ?: 0) >= 20 }
         val tdGoal = base(d, "Trainingstage").coerceAtLeast(1.0); val zGoal = base(d, "Aktivzonen").coerceAtLeast(1.0)
-        parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays von ${tdGoal.roundToInt()} Tagen")
+        parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays Tage in 7 Tagen · Ziel ${tdGoal.roundToInt()}")
         parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")
         // Erholungszeit: mindestens ein ruhiger Tag
         val rest = days.count { (Insights.strain(it.trimp) ?: 0.0) < 6 }

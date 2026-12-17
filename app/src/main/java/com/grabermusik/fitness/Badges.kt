@@ -52,7 +52,7 @@ object Badges {
             b("schlafmeister", "Schlafmeister", "7 Nächte in einer Woche mit Schlafwert ab 85", goodNights / 7.0),
             b("regelmaessig", "Uhrwerk", "14 Nächte hintereinander zur gewohnten Zeit ins Bett", (st["Regelmäßig ins Bett"]?.best ?: 0) / 14.0),
             b("frueh", "Frühaufsteher", "5 Mal in einer Woche vor 6:30 aufgestanden", early / 5.0),
-            b("ausdauer", "Ausdauerwoche", "150 Minuten ab Zone 2 in einer Woche", maxZ / 150.0),
+            b("ausdauer", "Ausdauerwoche", "150 Aktivzonen-Minuten in einer Woche", maxZ / 150.0),
             b("kraft", "Kraftpaket", "20 Krafttrainings", strength / 20.0),
             b("tagebuch", "Selbstkenner", "30 Tage Tagebuch", d.journal.size / 30.0),
             b("ruhepol", "Ruhepol", "Ein Tag mit unter 15 Minuten Stress und über 2 Stunden Erholung", if (calm) 1.0 else 0.0),

@@ -13,8 +13,11 @@ object Activity {
     // ---------------- Aktivzonenminuten: mittlere Zone zählt einfach, hohe Zone doppelt (Woche ab Montag)
     data class Cardio(val minutes: Int, val goal: Int, val perDay: List<Int?>)
     fun zoneMinutes(d: Day): Int? {
+        // Wie Fitbits Aktivzonenminuten / WHO-Empfehlung: ab 40 % der Herzfrequenzreserve (zügiges Gehen) zählt eine Minute,
+        // ab 60 % (Ausdauertraining) doppelt
+        d.azm?.let { return it.toInt() }
         val z = d.zoneMin; if (z.size != 5) return null
-        return (z[1] + z[2] + 2 * (z[3] + z[4])).toInt()
+        return (z[0] + z[1] + 2 * (z[2] + z[3] + z[4])).toInt()
     }
     fun cardioWeek(data: AppData): Cardio {
         val per = (0L..6L).map { monday().plusDays(it) }.map { day -> if (day.isAfter(LocalDate.now())) null else zoneMinutes(data.day(day.toString())) ?: 0 }
@@ -26,8 +29,9 @@ object Activity {
     fun hourly(d: Day): Hourly? {
         if (d.hourSteps.size != 24) return null
         val now = if (d.date == today()) java.time.LocalTime.now().hour else 24
+        // Nur Stunden, die schon vorbei sind oder gerade laufen, zählen mit
         val hs = (9..17).map { h -> if (h > now) null else d.hourSteps[h] >= 250 }
-        return Hourly(hs.count { it == true }, 9, hs)
+        return Hourly(hs.count { it == true }, hs.count { it != null }.coerceAtLeast(1), hs)
     }
 
     // ---------------- Trainingstage der Woche

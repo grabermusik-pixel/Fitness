@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 6  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 7  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -470,7 +470,7 @@ class HealthRepo(private val ctx: Context) {
                     if (r.count / mins >= 10 && mins <= 30) { var t = r.startTime; while (t.isBefore(r.endTime)) { val m = t.epochSecond / 60; light.add(m); light.add(m + 1); light.add(m + 2); t = t.plusSeconds(60) } }
                 }
                 val night = nights[k]
-                var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0
+                var trimp = 0.0; val z = DoubleArray(5); var stress = 0.0; var rec = 0.0; var azm = 0.0
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
                 var hMin = Double.MAX_VALUE; var hMax = 0.0; val hSum = DoubleArray(24); val hCnt = IntArray(24)
                 val qSum = DoubleArray(96); val qCnt = IntArray(96); val qAfter = IntArray(96); var after = 0.0
@@ -484,6 +484,7 @@ class HealthRepo(private val ctx: Context) {
                     val pct = ((hr - rhr) / (hrMax - rhr)).coerceIn(0.0, 1.2)
                     if (pct > 0.3) { val x = dt * pct * 0.64 * kotlin.math.exp(1.92 * pct); trimp += x; hLoad[t.atZone(zone).hour] += x }
                     when { pct >= 0.9 -> z[4] += dt; pct >= 0.8 -> z[3] += dt; pct >= 0.7 -> z[2] += dt; pct >= 0.6 -> z[1] += dt; pct >= 0.5 -> z[0] += dt }
+                    if (!inSleep(t)) { if (pct >= 0.6) azm += 2 * dt else if (pct >= 0.4) azm += dt }
                     val h = t.atZone(zone).hour
                     // Schlaf am Morgen (Nacht davor) und am Abend (beginnende Nacht) zählt nicht als Tag
                     val asleep = inSleep(t)
@@ -540,7 +541,7 @@ class HealthRepo(private val ctx: Context) {
                 val afterQ = (0 until 96).filter { q -> curve[q] >= 2 && qAfter[q] * 2 >= qCnt[q] }
                 upd(k) { it.copy(stressCurve = curve, stressAfterMin = after, stressAfterQ = afterQ) }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
-                upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), stressMin = stress, recoveryMin = rec,
+                upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), azm = azm, stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
             }
         }
