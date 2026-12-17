@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 5  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress
+        const val TP_VERSION = 6  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -228,19 +228,6 @@ class HealthRepo(private val ctx: Context) {
             return recs.filter { it.metadata.dataOrigin.packageName == p }
         }
 
-        safe(errors, "HRV") {
-            val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
-            pref("HRV", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
-        }
-        // Sauerstoffsättigung: nachts vom Ring
-        safe(errors, "SpO2") {
-            val recs = read(OxygenSaturationRecord::class, startI, endI, origin(s, "SpO2")); seen("SpO2", recs)
-            pref("SpO2", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } }
-        }
-        safe(errors, "Atmung") {
-            val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
-            pref("Atmung", recs).groupBy { nightDate(it.time) }.forEach { (k, v) -> upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
-        }
         safe(errors, "Körperfett") {
             val recs = read(BodyFatRecord::class, startI, endI, origin(s, "Körperfett")); seen("Körperfett", recs)
             (if (s.sources["Körperfett"].let { it == null || it == "auto" }) scale(recs).ifEmpty { recs } else recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
@@ -361,6 +348,25 @@ class HealthRepo(private val ctx: Context) {
         }
         // Ruhepuls wie Oura: niedrigster 5-Minuten-Schnitt im Hauptschlaf (nur wenn kein Ruhepuls geliefert wird)
         // Ruhepuls-Einträge gehören zur Nacht, nicht zum Kalendertag des Eintrags
+        // Nachtwerte (HRV, Sauerstoff, Atmung) nur aus dem Schlaf: Der Ring misst auch tagsüber, und Werte im Wachzustand
+        // (z. B. HRV um 30 ms statt nachts über 50) würden den Nachtschnitt verfälschen.
+        fun inNight(k: String, t: Instant): Boolean {
+            nights[k]?.let { (a, b) -> return !t.isBefore(a.minusSeconds(1800)) && t.isBefore(b.plusSeconds(1800)) }
+            val h = t.atZone(zone).hour; return h >= 21 || h < 10
+        }
+        safe(errors, "HRV") {
+            val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
+            pref("HRV", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
+        }
+        // Sauerstoffsättigung: nachts vom Ring
+        safe(errors, "SpO2") {
+            val recs = read(OxygenSaturationRecord::class, startI, endI, origin(s, "SpO2")); seen("SpO2", recs)
+            pref("SpO2", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } }
+        }
+        safe(errors, "Atmung") {
+            val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
+            pref("Atmung", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
+        }
         safe(errors, "Ruhepuls") {
             val recs = read(RestingHeartRateRecord::class, startI.minus(Duration.ofHours(12)), endI, origin(s, "Ruhepuls")); seen("Ruhepuls", recs)
             // Ruhepuls gehört zur Nacht, die nur der Ring misst. Der Ruhepuls der Uhr (tagsüber gemessen, deutlich höher) zählt nicht –

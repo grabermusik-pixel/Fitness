@@ -478,9 +478,12 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
                 val status = a.status.lowercase().replaceFirstChar { it.uppercase() } + trend
                 val ang = Math.toRadians((a0 + sweep * a.pos.coerceIn(0f, 1f)).toDouble())
                 val lx = x - 54.dp * kotlin.math.cos(ang).toFloat(); val ly = y - 54.dp * kotlin.math.sin(ang).toFloat()
-                Column(Modifier.offset(lx - 75.dp, ly - 14.dp).width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // dunkle Unterlage, damit kein Bogen durch die Schrift läuft
+                Box(Modifier.offset(lx - 75.dp, ly - 16.dp).width(150.dp), contentAlignment = Alignment.Center) {
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xF01F211E)).padding(horizontal = 10.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     T(name, 13, color = Color.White, maxLines = 1)
                     T(status, 12, FontWeight.SemiBold, col, maxLines = 1, align = TextAlign.Center)
+                }
                 }
             }
             // Skala einmal oben erklärt statt an den Bogenenden
