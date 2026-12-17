@@ -56,6 +56,9 @@ data class Day(
     val oVo2: Double? = null,
     val oSpo2: Double? = null,
     val bdi: Double? = null,            // Atemaussetzer-Index (Breathing Disturbance Index)
+    val oActivity: Int? = null,         // Ouras Aktivitätswert
+    val oBedFrom: Double? = null,       // Ouras ideale Schlafenszeit (Stunde, z. B. 22.0)
+    val oBedTo: Double? = null,
     val tempSrc: String? = null,        // welche Geräte die Temperatur gemessen haben
     val ouraReadiness: Int? = null,
     val ouraSleep: Int? = null,

@@ -67,7 +67,8 @@ object SleepLearn {
         val goal = Daily.base(d, "Schlaf")
         val dc = durCurve(d)
         val learnedDur = if (ns.count { quality(it) != null } >= 10) dc.best?.times(60) else null
-        val baseNeed = learnedDur ?: goal
+        // Gelernter Bedarf nur in vernünftigen Grenzen (6,5–8,5 Std.) – lange Erholungsnächte treiben ihn sonst zu hoch
+        val baseNeed = (learnedDur ?: goal).coerceIn(390.0, 510.0)
         val e = Eff(d.settings, d)
         val debt = (0L..6L).mapNotNull { e.sleep(d.day(dateMinus(today(), it))) }.sumOf { (baseNeed - it).coerceAtLeast(0.0) } / 7
         val need = baseNeed + debt.coerceAtMost(45.0)
@@ -91,6 +92,9 @@ object SleepLearn {
             if (debt >= 10) append("Dazu kommen ${debt.roundToInt()} min Schlafschuld. ")
             if (learnedBed != null) append("Deine besten Nächte beginnen um ${Insights.clock(learnedBed)}.")
         }
+        // Mit Oura-Verbindung: Ouras ideale Schlafenszeit übernehmen
+        val ob = listOf(d.day(today()), d.day(dateMinus(today(), 1))).firstOrNull { it.oBedFrom != null && it.oBedTo != null }
+        if (ob != null) return Plan(ob.oBedFrom!!, ob.oBedTo!!, wake, need, debt, learnedBed, learnedDur, ns.size, "Ideale Schlafenszeit laut Oura.")
         return Plan(target - 0.25, target + 0.25, wake, need, debt, learnedBed, learnedDur, ns.size, reason.trim())
     }
 

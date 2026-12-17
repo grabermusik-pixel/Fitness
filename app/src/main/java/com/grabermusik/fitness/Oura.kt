@@ -126,6 +126,13 @@ object Oura {
             // Kardiovaskuläres Alter und VO2max
             opt("daily_cardiovascular_age") { o -> val v = o.num("vascular_age"); add(o.getString("day")) { it.copy(oVascAge = v) } }
             opt("vO2_max") { o -> val v = o.num("vo2_max"); add(o.getString("day")) { it.copy(oVo2 = v) } }
+            // Ouras Aktivitätswert
+            opt("daily_activity") { o -> val sc = o.optInt("score", -1).takeIf { it >= 0 }; add(o.getString("day")) { it.copy(oActivity = sc) } }
+            // Ideale Schlafenszeit (Sekunden relativ zu Mitternacht, vor Mitternacht negativ)
+            opt("sleep_time") { o -> o.optJSONObject("optimal_bedtime")?.let { b ->
+                fun h(k: String) = if (b.isNull(k)) null else (b.optDouble(k) / 3600).let { x -> if (x < 0) x + 24 else x }
+                val f = h("start_offset"); val e = h("end_offset")
+                add(o.getString("day")) { it.copy(oBedFrom = f, oBedTo = e) } } }
             store.update { d ->
                 val days = d.days.toMutableMap()
                 upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
