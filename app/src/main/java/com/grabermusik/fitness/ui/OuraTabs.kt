@@ -391,44 +391,53 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
         // Ein Bogen als Skala: links „Braucht Aufmerksamkeit“ (rot) bis rechts „In Bestform“ (blau).
         // Jeder Bereich sitzt als Kreis genau an seiner Stelle auf dem Bogen.
         val scale = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))
-        BoxWithConstraints(Modifier.fillMaxWidth().height(400.dp)) {
-            val w = maxWidth; val r = w * 0.62f; val top = 96.dp; val cy = top + r
-            val a0 = 205f; val sweep = 130f
+        // Höhe passend zur Breite: auf dem aufgeklappten Fold ist der Bogen tiefer
+        val scrW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+        BoxWithConstraints(Modifier.fillMaxWidth().height(104.dp + (scrW / 2 - 52.dp) / 0.9063f * 0.58f + 130.dp)) {
+            // Bogen so groß, dass auch die äußeren Kreise samt Beschriftung ganz zu sehen sind
+            val a0 = 205f; val sweep = 130f; val edge = 52.dp
+            val w = maxWidth; val r = (w / 2 - edge) / 0.9063f; val top = 104.dp; val cy = top + r
             fun pos(f: Float): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
                 val ang = Math.toRadians((a0 + sweep * f).toDouble())
                 return (w / 2 + r * kotlin.math.cos(ang).toFloat()) to (cy + r * kotlin.math.sin(ang).toFloat())
+            }
+            // Jeder Bereich bekommt einen eigenen Platz: Mindestabstand auf dem Bogen, damit sich keine Kreise überdecken
+            val minGap = (78.dp / (r * Math.toRadians(sweep.toDouble()).toFloat())).coerceAtMost(1f / maxOf(1, areas.size - 1))
+            val place: Map<String, Float> = remember(areas, minGap) {
+                val sorted = areas.sortedBy { it.pos }; val fs = sorted.map { it.pos.coerceIn(0f, 1f) }.toMutableList()
+                repeat(30) {
+                    for (i in 1 until fs.size) if (fs[i] - fs[i - 1] < minGap) { val mid = (fs[i] + fs[i - 1]) / 2; fs[i - 1] = mid - minGap / 2; fs[i] = mid + minGap / 2 }
+                    val lo = fs.minOrNull() ?: 0f; if (lo < 0f) for (i in fs.indices) fs[i] -= lo
+                    val hi = fs.maxOrNull() ?: 1f; if (hi > 1f) for (i in fs.indices) fs[i] -= hi - 1f
+                }
+                sorted.mapIndexed { i, a -> a.key to fs[i] }.toMap()
             }
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2, cy.toPx()); val rr = r.toPx()
                 drawRect(Brush.verticalGradient(listOf(Color(0x33CFC88A), Color.Transparent), endY = size.height))
                 val stops = arrayOf(0f to scale[0], (a0 / 360f) to scale[0], ((a0 + sweep * 0.35f) / 360f) to scale[1], ((a0 + sweep * 0.65f) / 360f) to scale[2], ((a0 + sweep) / 360f) to scale[3], 1f to scale[3])
                 drawArc(Brush.sweepGradient(*stops, center = c), a0, sweep, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                // Spur von früher zu heute: weicher, breiter Streifen auf dem Bogen, der zum heutigen Kreis hin kräftiger wird
-                areas.forEach { a -> before[a.key]?.let { b ->
-                    val f0 = 0.04f + b.pos * 0.92f; val f1 = 0.04f + a.pos * 0.92f
-                    if (kotlin.math.abs(f1 - f0) > 0.015f) {
-                        val s0 = a0 + sweep * minOf(f0, f1); val sw = sweep * kotlin.math.abs(f1 - f0)
-                        val from = (a0 + sweep * f0) / 360f; val to = (a0 + sweep * f1) / 360f
-                        val trail = if (f1 > f0) arrayOf(0f to Color.Transparent, from to Color.White.copy(alpha = 0.02f), to to Color.White.copy(alpha = 0.35f), 1f to Color.Transparent)
-                                    else arrayOf(0f to Color.Transparent, to to Color.White.copy(alpha = 0.35f), from to Color.White.copy(alpha = 0.02f), 1f to Color.Transparent)
-                        listOf(26.dp to 0.5f, 14.dp to 1f).forEach { (wdt, al) ->
-                            drawArc(Brush.sweepGradient(*trail, center = c), s0, sw, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), alpha = al, style = Stroke(wdt.toPx(), cap = StrokeCap.Round)) }
+                // Verschwommener Kreis, der von „vor 30 Tagen“ zum heutigen Platz gleitet: je näher an heute, desto kräftiger.
+                // So sieht man, in welche Richtung sich der Bereich gerade bewegt.
+                areas.forEach { a -> before[a.key]?.takeIf { kotlin.math.abs(it.pos - a.pos) > 0.015f }?.let { b ->
+                    val fNow = place[a.key] ?: a.pos; val fThen = (fNow + (b.pos - a.pos)).coerceIn(-0.03f, 1.03f)
+                    val steps = 6
+                    for (i in 0 until steps) {
+                        val t = i / steps.toFloat()
+                        val ff = fThen + (fNow - fThen) * t
+                        val ang = Math.toRadians((a0 + sweep * ff).toDouble())
+                        val ctr = Offset(c.x + rr * kotlin.math.cos(ang).toFloat(), c.y + rr * kotlin.math.sin(ang).toFloat())
+                        val rad = 38.dp.toPx()
+                        val col = scale[b.rank].copy(alpha = 0.10f + 0.30f * t)
+                        drawCircle(Brush.radialGradient(listOf(col, col.copy(alpha = col.alpha * 0.5f), Color.Transparent), center = ctr, radius = rad), rad, ctr)
                     }
                 } }
             }
-            // verschwommener Kreis an der Stelle von vor 30 Tagen
-            areas.forEach { a -> before[a.key]?.takeIf { kotlin.math.abs(it.pos - a.pos) > 0.015f }?.let { b ->
-                val (bx, by) = pos(0.04f + b.pos * 0.92f)
-                Box(Modifier.offset(bx - 30.dp, by - 30.dp).size(60.dp).blur(10.dp).clip(CircleShape).background(scale[b.rank].copy(alpha = 0.35f)))
-            } }
             areas.forEach { a ->
-                // nahe beieinander liegende Kreise etwas auseinanderziehen
-                val near = areas.filter { kotlin.math.abs(it.pos - a.pos) < 0.12f }.sortedBy { it.pos }; val k = near.indexOf(a)
-                val f = (0.04f + a.pos * 0.92f + (k - (near.size - 1) / 2f) * 0.12f).coerceIn(0.04f, 0.96f)
-                val (x, y) = pos(f)
+                val (x, y) = pos(place[a.key] ?: a.pos)
                 val col = scale[a.rank]
-                Column(Modifier.offset(x - 45.dp, y - 34.dp).width(90.dp).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.08f))))
+                Column(Modifier.offset(x - 45.dp, y - 31.dp).width(90.dp).clickable { nav.go(if (a.key == "herz") "herz" else if (a.key == "stress") "stressbew" else "schlaf") }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(62.dp).clip(CircleShape).background(Color(0xFF2A2C28)).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.08f))))
                         .border(2.dp, col, CircleShape), contentAlignment = Alignment.Center) {
                         GlyphIcon(when (a.key) { "schlaf" -> Glyph.MOON; "stress" -> Glyph.WAVES; else -> Glyph.HEART }, Color.White, 26.dp)
                     }
