@@ -34,10 +34,11 @@ class FitnessWidget : GlanceAppWidget() {
     @Composable
     private fun Content(d: AppData) {
         val t = d.day(today())
-        val acc = GlanceTheme.colors.primary
-        val muted = GlanceTheme.colors.onSurfaceVariant
-        val white = GlanceTheme.colors.onSurface
-        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(GlanceTheme.colors.widgetBackground).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+        // Durchsichtig mit dem Orange der Startseite, damit das Widget nicht wie ein Fremdkörper wirkt
+        val acc = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xFFE8A65A))
+        val muted = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xCCFFFFFF))
+        val white = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color.White)
+        Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg)).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column {
