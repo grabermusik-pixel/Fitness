@@ -180,7 +180,8 @@ data class AppData(
     val journal: Map<String, List<String>> = emptyMap(),  // Tagebuch: Datum → Gewohnheiten des Tages
     val labs: List<Lab> = emptyList(),
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
-    val nudges: List<NudgeLog> = emptyList(),          // gesendete Hinweise und ob sie gewirkt haben
+    val nudges: List<NudgeLog> = emptyList(),
+    val hints: List<HomeHint> = emptyList(),              // Hinweise, die auch auf der Startseite stehen, bis sie angenommen oder weggeklickt werden          // gesendete Hinweise und ob sie gewirkt haben
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
@@ -318,3 +319,7 @@ object NapEntry {
     } catch (_: Exception) { 0.0 }
     fun targetDay(day: java.time.LocalDate, endMin: Int): String = (if (endMin >= 18 * 60) day.plusDays(1) else day).toString()
 }
+
+/** Ein Hinweis des Coachs für die Startseite (gleicher Inhalt wie die Meldung). */
+@Serializable
+data class HomeHint(val id: Int, val type: String? = null, val title: String, val text: String, val route: String, val at: Long)

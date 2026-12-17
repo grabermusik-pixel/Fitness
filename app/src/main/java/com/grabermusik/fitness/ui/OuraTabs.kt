@@ -146,6 +146,8 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     ScoreBubble(Glyph.PULSE, t.energy?.let { "$it" } ?: "–", "Energie", sz) { open("Energie") }
                 }
             }
+            // Hinweise des Coachs (auch als Meldung verschickt): annehmen oder wegklicken
+            HomeHints(d, nav)
             // Aktiver Kalorienverbrauch
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(30.dp))
@@ -173,6 +175,43 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 }
                 OutlineButton("Startseite anpassen") { nav.go("anpassen") }
                 Spacer(Modifier.height(90.dp))
+            }
+        }
+    }
+}
+
+/** Offene Hinweise des Coachs auf der Startseite. Ältere als 4 Stunden (Check-ins: vom Vortag) verschwinden von selbst. */
+@Composable private fun HomeHints(d: AppData, nav: Nav) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val now = System.currentTimeMillis()
+    val open = d.hints.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
+        .sortedByDescending { it.at }.take(2)
+    if (open.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        open.forEach { h ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.38f))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp)).clickable { nav.go(h.route) }.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        T(h.title, 16, FontWeight.SemiBold, Color.White)
+                        Spacer(Modifier.height(4.dp)); T(h.text, 14, color = Color.White.copy(alpha = 0.85f), lh = 1.35f)
+                    }
+                    // Wegklicken
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))
+                        .clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, if (h.type != null) "spaeter" else null) }, contentAlignment = Alignment.Center) { T("✕", 13, color = Color.White) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (h.type != null && h.type != "geschafft") {
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja") }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "spaeter") }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Später", 14, FontWeight.Medium, Color.White) }
+                    } else {
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, null, null); nav.go(h.route) }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Ansehen", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                    }
+                }
             }
         }
     }

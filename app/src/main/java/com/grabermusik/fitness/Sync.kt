@@ -113,6 +113,8 @@ object Engine {
     }
 
     fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor", type: String? = null) {
+        // Jeder Hinweis erscheint auch auf der Startseite – dort annehmen oder wegklicken
+        try { Store.get(ctx).update { d -> d.copy(hints = (d.hints.filter { it.id != id } + HomeHint(id, type, title, text, route, System.currentTimeMillis())).takeLast(6)) } } catch (_: Exception) { }
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("hinweise", "Hinweise", NotificationManager.IMPORTANCE_DEFAULT))
@@ -238,8 +240,15 @@ class PhoneListener : WearableListenerService() {
 class CoachReplyReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val type = i.getStringExtra("type") ?: return; val ans = i.getStringExtra("ans")
-        ctx.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("id", 0))
+        answer(ctx, i.getIntExtra("id", 0), type, ans)
+    }
+    companion object {
+    /** Gleiche Wirkung, egal ob in der Meldung, auf der Uhr oder auf der Startseite geantwortet wurde. */
+    fun answer(ctx: Context, id: Int, type: String?, ans: String?) {
+        ctx.getSystemService(NotificationManager::class.java).cancel(id)
         val store = Store.get(ctx)
+        store.update { it.copy(hints = it.hints.filter { h -> h.id != id }) }
+        if (type == null) return
         store.update { d ->
             val idx = d.nudges.indexOfLast { it.type == type }
             val fb = d.recFeedback + ("antwort-$type" to ((d.recFeedback["antwort-$type"] ?: 0) + if (ans == "ja") 1 else 0))
@@ -247,5 +256,6 @@ class CoachReplyReceiver : android.content.BroadcastReceiver() {
             else if (ans == "ja") d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it[idx] = it[idx].copy(hit = true) })
             else d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it.removeAt(idx) })
         }
+    }
     }
 }
