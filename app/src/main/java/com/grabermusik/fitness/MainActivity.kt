@@ -29,6 +29,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
     var granted by mutableStateOf<Set<String>>(emptySet())
     var route by mutableStateOf<String?>(null)
+    /** Datum, für das der Dialog „Hast du geschlafen?“ offen ist */
+    var napAsk by mutableStateOf<String?>(null)
     var detail by mutableStateOf<String?>(null)
     var coachOpen by mutableStateOf(false)
 

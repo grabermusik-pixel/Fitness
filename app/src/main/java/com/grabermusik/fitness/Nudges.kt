@@ -114,7 +114,7 @@ object Nudges {
         val tg = Insights.strainTarget(t.form)
         if (t.form != null && h >= wake.toInt() + 1 && h < 12) {
             val b = Coach.briefing(d)
-            once("ci-morgen", b.title, b.text, b.route ?: "health")
+            once("ci-morgen", b.title, b.text, b.route ?: "form")
         } else if (h in 13..14 && t.form != null) {
             val steps = t.steps ?: 0; val exp = Rhythm.expectedNow(d)
             val s = Insights.strain(t.trimp) ?: 0.0

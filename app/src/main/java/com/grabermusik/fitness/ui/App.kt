@@ -68,8 +68,11 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     val p = LocalPal.current
     var tab by rememberSaveable { mutableStateOf("heute") }
     val stack = remember { mutableStateListOf<String>() }
-    LaunchedEffect(vm.route) { vm.route?.let { stack.clear(); stack.add(it); vm.route = null } }
-    val nav = remember { Nav(go = { stack.add(it) }, back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }, tab = { tab = it; stack.clear() }) }
+    // „napfrage:Datum“ öffnet das Eingabefenster für den Tagschlaf statt einer Seite
+    fun openRoute(r: String): Boolean { if (r.startsWith("napfrage")) { vm.napAsk = r.substringAfter(':', "").ifBlank { today() }; return true }; return false }
+    LaunchedEffect(vm.route) { vm.route?.let { if (!openRoute(it)) { stack.clear(); stack.add(it) }; vm.route = null } }
+    vm.napAsk?.let { k -> NapConfirmDialog(vm, d, k) { vm.napAsk = null } }
+    val nav = remember { Nav(go = { if (!openRoute(it)) stack.add(it) }, back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }, tab = { tab = it; stack.clear() }) }
     BackHandler(enabled = stack.isNotEmpty()) { nav.back() }
     val route = stack.lastOrNull() ?: tab
     val wide = LocalConfiguration.current.screenWidthDp >= 600

@@ -247,6 +247,7 @@ fun NapAskCard(vm: MainVm, d: AppData) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton("Ja, zählen", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to true)) } }
+                OutlineButton("Anpassen", Modifier.weight(1f)) { vm.napAsk = k }
                 OutlineButton("Nein", Modifier.weight(1f)) { vm.update { x -> x.copy(napOk = x.napOk + (k to false)) } }
             }
         }
@@ -296,4 +297,53 @@ fun NapManualCard(vm: MainVm, d: AppData, compact: Boolean = false) {
         }
         if (compact) { Spacer(Modifier.height(4.dp)); Lbl("Schließen", p.muted, modifier = Modifier.clickable { open = false }) }
     }
+}
+
+
+/** Eingabefenster zum erkannten Tagschlaf: vorgeschlagene Zeit übernehmen, anpassen, ablehnen oder abbrechen. */
+@Composable
+fun NapConfirmDialog(vm: MainVm, d: AppData, k: String, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val t = d.day(k)
+    // letzte noch nicht bestätigte Phase, z. B. „13:05–14:00“
+    val guess = t.napGuess?.split(",")?.map { it.trim() }?.lastOrNull { it.contains('–') }
+    fun parse(s: String?): Int? = s?.trim()?.split(":")?.let { p -> if (p.size == 2) (p[0].toIntOrNull() ?: return null) * 60 + (p[1].toIntOrNull() ?: return null) else null }
+    val g0 = parse(guess?.substringBefore('–')); val g1 = parse(guess?.substringAfter('–'))
+    var from by remember(k) { mutableStateOf(g0 ?: 14 * 60) }
+    var to by remember(k) { mutableStateOf(g1 ?: 15 * 60) }
+    fun fmt(m: Int) = "%d:%02d".format(m / 60, m % 60)
+    fun pick(start: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(ctx, { _, h, mi -> set(h * 60 + mi) }, start / 60, start % 60, true).show()
+    fun done() { CoachReplyReceiver.answer(ctx, 4902, null, null); close() }
+    val dur = ((to - from + 1440) % 1440).toDouble()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = close,
+        title = { androidx.compose.material3.Text(if (guess != null) "Hast du geschlafen?" else "Mittagsschlaf eintragen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.Text(if (guess != null) "Dein Puls war von $guess so ruhig wie im Schlaf. Stimmt die Zeit? Tippe auf eine Uhrzeit, um sie zu ändern." else "Trage ein, wann du geschlafen hast.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlineButton("Von ${fmt(from)}", Modifier.weight(1f)) { pick(from) { from = it } }
+                    OutlineButton("Bis ${fmt(to)}", Modifier.weight(1f)) { pick(to) { to = it } }
+                }
+                androidx.compose.material3.Text("Dauer: ${hm(dur)} Std.")
+                if (guess != null) androidx.compose.material3.TextButton(onClick = { vm.update { x -> x.copy(napOk = x.napOk + (k to false)) }; done() }) {
+                    androidx.compose.material3.Text("Ich habe nicht geschlafen")
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = dur in 5.0..720.0, onClick = {
+                if (guess != null && from == g0 && to == g1) vm.update { x -> x.copy(napOk = x.napOk + (k to true)) }
+                else {
+                    // angepasste Zeit: als eigener Eintrag, der Vorschlag zählt dann nicht zusätzlich
+                    val target = NapEntry.targetDay(java.time.LocalDate.parse(k), to)
+                    vm.update { x -> x.copy(manualNaps = x.manualNaps + (target to (x.manualNaps[target].orEmpty() + "${fmt(from)}–${fmt(to)}")),
+                        napOk = if (guess != null) x.napOk + (k to false) else x.napOk) }
+                }
+                vm.toast = "Tagschlaf ${fmt(from)}–${fmt(to)} gespeichert"
+                done()
+            }) { androidx.compose.material3.Text("Bestätigen") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("Abbrechen") } }
+    )
 }
