@@ -39,24 +39,42 @@ class FitnessWidget : GlanceAppWidget() {
         val acc = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xFFE8A65A))
         val muted = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color(0xCCFFFFFF))
         val white = androidx.glance.unit.ColorProvider(androidx.compose.ui.graphics.Color.White)
-        // Klein genug für die Ecke oben links; wird das Widget größer gezogen, kommen mehr Werte dazu
+        // Flach und breit: alle Werte nebeneinander über die ganze Fläche verteilt.
+        // Wird das Widget höher gezogen, erscheint die große Ansicht.
         val sz = androidx.glance.LocalSize.current
-        val compact = sz.width < 170.dp || sz.height < 90.dp
-        Column(GlanceModifier.fillMaxSize().cornerRadius(18.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg))
-            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 6.dp else 14.dp).clickable(actionStartActivity<MainActivity>()),
-            verticalAlignment = Alignment.CenterVertically) {
+        val tall = sz.height >= 90.dp && sz.width >= 170.dp
+        val bg = GlanceModifier.fillMaxSize().cornerRadius(18.dp).background(androidx.glance.ImageProvider(R.drawable.widget_bg)).clickable(actionStartActivity<MainActivity>())
+        val strain = Insights.strain(t.trimp)
+        if (!tall) {
+            val stats = listOfNotNull(
+                (t.sleepScore?.toString() ?: "–") to "Schlaf",
+                (t.energy?.let { "$it %" } ?: "–") to "Energie",
+                (t.steps?.de() ?: "0") to "Schritte",
+                strain?.takeIf { sz.width >= 230.dp }?.let { it.de(1) to "Belastung" })
+            Row(bg.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = acc), maxLines = 1)
+                    Text("Form", style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
+                }
+                stats.forEach { (v, l) ->
+                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(v, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
+                        Text(l, style = TextStyle(fontSize = 9.sp, color = muted), maxLines = 1)
+                    }
+                }
+            }
+        } else Column(bg.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = if (compact) 26.sp else 40.sp, fontWeight = FontWeight.Bold, color = acc))
-                    Text("Form", style = TextStyle(fontSize = if (compact) 9.sp else 12.sp, color = muted))
+                    Text(t.form?.toString() ?: "–", style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, color = acc))
+                    Text("Tagesform", style = TextStyle(fontSize = 12.sp, color = muted))
                 }
-                Spacer(GlanceModifier.width(if (compact) 8.dp else 18.dp))
-                val fs = if (compact) 11.sp else 14.sp
+                Spacer(GlanceModifier.width(18.dp))
                 Column {
-                    Text("Schlaf ${t.sleepScore ?: "–"}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
-                    Text("Energie ${t.energy?.let { "$it %" } ?: "–"}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
-                    Text("${t.steps?.de() ?: "0"} Schritte", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white), maxLines = 1)
-                    if (!compact) Insights.strain(t.trimp)?.let { Text("Belastung ${it.de(1)}", style = TextStyle(fontSize = fs, fontWeight = FontWeight.Medium, color = white)) }
+                    Text("Schlaf ${t.sleepScore ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
+                    Text("Energie ${t.energy?.let { "$it %" } ?: "–"}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
+                    Text("${t.steps?.de() ?: "0"} Schritte", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white))
+                    strain?.let { Text("Belastung ${it.de(1)}", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = white)) }
                 }
             }
         }
