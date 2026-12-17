@@ -246,11 +246,26 @@ class HealthRepo(private val ctx: Context) {
             (if (s.sources["Körperfett"].let { it == null || it == "auto" }) scale(recs).ifEmpty { recs } else recs).groupBy { it.time.atZone(zone).toLocalDate().toString() }.forEach { (k, v) -> upd(k) { it.copy(bodyFat = v.last().percentage.value) } }
         }
         safe(errors, "Temperatur") {
+            // Alle Geräte, die Temperatur messen (Ring nachts, Uhr wenn getragen): je Gerät und Nacht ein Mittel,
+            // dann der Mittelwert über die Geräte. Misst nur eines, zählt dieses eine.
             val recs = read(SkinTemperatureRecord::class, startI, endI, emptySet()); seen("Temperatur", recs)
-            pref("Temperatur", recs).groupBy { nightDate(it.startTime) }.forEach { (k, v) ->
-                val ds = v.flatMap { r -> r.deltas }.map { x -> x.delta.inCelsius }
-                // Ouras eigener Wert aus dem Export hat Vorrang
-                if (ds.isNotEmpty()) upd(k) { if (it.ouraReadiness != null && it.tempDev != null) it else it.copy(tempDev = ds.average()) }
+            val src = { r: SkinTemperatureRecord -> r.metadata.dataOrigin.packageName }
+            // Geräte ohne Abweichungswerte: Abweichung zur eigenen Basis des Geräts im Zeitraum
+            val absBase = recs.filter { it.deltas.isEmpty() && it.baseline != null }.groupBy(src)
+                .mapValues { (_, l) -> l.mapNotNull { it.baseline?.inCelsius }.average() }
+            recs.groupBy { nightDate(it.startTime) }.forEach { (k, v) ->
+                val perDevice = v.groupBy(src).mapNotNull { (pk, l) ->
+                    val ds = l.flatMap { r -> r.deltas }.map { x -> x.delta.inCelsius }.filter { it in -5.0..5.0 }
+                    val dev = if (ds.isNotEmpty()) ds.average()
+                        else absBase[pk]?.let { b -> l.mapNotNull { it.baseline?.inCelsius }.takeIf { it.isNotEmpty() }?.average()?.minus(b) }
+                    dev?.let { pk to it }
+                }.toMap()
+                if (perDevice.isNotEmpty()) upd(k) { day ->
+                    // Ouras eigener Wert aus dem Export ersetzt den Ring-Wert und wird mit den anderen Geräten gemittelt
+                    val vals = perDevice.filterKeys { !(day.ouraReadiness != null && day.tempDevOura != null && it.contains("ouraring", true)) }.values.toMutableList()
+                    day.tempDevOura?.let { if (day.ouraReadiness != null) vals += it }
+                    day.copy(tempDev = vals.average(), tempSrc = perDevice.keys.joinToString(" + ") { sourceName(it) })
+                }
             }
         }
         val nights = mutableMapOf<String, Pair<Instant, Instant>>()

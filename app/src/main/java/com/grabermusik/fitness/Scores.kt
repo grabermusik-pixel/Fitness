@@ -89,7 +89,7 @@ object Scores {
             f += Contrib("HRV-Balance", 15, sc.roundToInt(), "${v.roundToInt()} ms" + (b?.let { " · Basis ${it.roundToInt()}" } ?: "") + (if (adapt) " · Ruhepuls auch tief: eher Anpassung" else ""))
         }
         // Temperatur wie bei Oura: bis ±0,3 °C normal, darüber fällt der Wert schnell (0,5 → 60, 0,7 → 30)
-        d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 10, clamp(100 - max(0.0, abs(v) - 0.3) * (if (v > 0) 175.0 else 100.0)).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C") }
+        d.tempDev?.let { v -> f += Contrib("Körpertemperatur", 10, clamp(100 - max(0.0, abs(v) - 0.3) * (if (v > 0) 175.0 else 100.0)).roundToInt(), (if (v >= 0) "+" else "") + v.de(1) + " °C" + (d.tempSrc?.let { " · $it" } ?: "")) }
         // Zeit im Erholungszustand: erreicht der Puls seinen Tiefpunkt früh in der Nacht, hat sich der Körper gut erholt
         d.nightHr.takeIf { it.count { x -> x > 0 } >= 24 }?.let { bins ->
             val win = 6

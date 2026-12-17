@@ -51,9 +51,9 @@ object OuraImport {
                             if (cur == null || (n("total_sleep_duration") ?: 0.0) > (cur["total_sleep_duration"]?.toDoubleOrNull() ?: 0.0)) longest[day] = r
                         }
                     }
-                    key.contains("readiness") && r.containsKey("score") -> add(day) { it.copy(ouraReadiness = n("score")?.toInt(), tempDev = n("temperature_deviation") ?: it.tempDev) }
+                    key.contains("readiness") && r.containsKey("score") -> add(day) { it.copy(ouraReadiness = n("score")?.toInt(), tempDev = n("temperature_deviation") ?: it.tempDev, tempDevOura = n("temperature_deviation") ?: it.tempDevOura) }
                     key.contains("sleep") && r.containsKey("score") -> add(day) { it.copy(ouraSleep = n("score")?.toInt()) }
-                    r.containsKey("temperature_deviation") -> add(day) { it.copy(tempDev = n("temperature_deviation")) }
+                    r.containsKey("temperature_deviation") -> add(day) { it.copy(tempDev = n("temperature_deviation"), tempDevOura = n("temperature_deviation")) }
                 }
             }
         }

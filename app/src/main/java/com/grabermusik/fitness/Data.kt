@@ -45,6 +45,8 @@ data class Day(
     val oLatencyMin: Double? = null,
     val oInBedMin: Double? = null,
     val tempDev: Double? = null,
+    val tempDevOura: Double? = null,    // Temperaturabweichung aus Ouras Export
+    val tempSrc: String? = null,        // welche Geräte die Temperatur gemessen haben
     val ouraReadiness: Int? = null,
     val ouraSleep: Int? = null,
     // aus dem Tagespuls (Health Connect)
