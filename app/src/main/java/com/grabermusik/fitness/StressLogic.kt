@@ -23,13 +23,13 @@ object StressLogic {
     data class Resilience(val score: Int, val level: Int, val factors: List<Factor>)
     fun resilience(d: AppData, end: LocalDate = LocalDate.now()): Resilience? {
         val days = (0L..13L).map { day(d, end.minusDays(it)) }
-        val withDay = days.filter { it.stressMin != null }
+        val withDay = days.filter { it.stressNet != null }
         if (withDay.size < 4) return null
         val night = days.mapNotNull { x -> listOfNotNull(x.form?.toDouble(), x.sleepScore?.toDouble()).takeIf { it.isNotEmpty() }?.average() }.takeIf { it.isNotEmpty() }?.average() ?: 70.0
         // Erholung tagsüber wie bei Oura: zählt in Minuten echter Ruhe (rund 2 Stunden am Tag = sehr gut)
         // Erholung tagsüber: schon wenig echte Ruhe zählt (Oura wertet ~15 Min. noch durchschnittlich), 90 Min. = sehr gut
         val recDay = withDay.map { (40.0 + (it.recoveryMin ?: 0.0) / 90.0 * 60).coerceAtMost(100.0) }.average()
-        val load = withDay.map { it.stressMin!! }.average()
+        val load = withDay.map { it.stressNet!! }.average()
         val loadScore = (100 - load / 1.5).coerceIn(0.0, 100.0)
         val score = (night * 0.4 + recDay * 0.35 + loadScore * 0.25).roundToInt().coerceIn(0, 100)
         val own = when { score >= 82 -> 4; score >= 70 -> 3; score >= 58 -> 2; score >= 45 -> 1; else -> 0 }  // Grenzen auch in der Kurve
@@ -48,7 +48,7 @@ object StressLogic {
     fun cumulativeScore(d: AppData, weekEnd: LocalDate): Int? {
         val e = Eff(d.settings, d)
         val wk = (0L..6L).map { day(d, weekEnd.minusDays(it)) }
-        val stress = wk.mapNotNull { it.stressMin }
+        val stress = wk.mapNotNull { it.stressNet }
         if (stress.size < 3) return null
         val base = (7L..41L).map { day(d, weekEnd.minusDays(it)) }
         val rhrW = wk.mapNotNull { e.rhr(it) }.takeIf { it.isNotEmpty() }?.average()

@@ -18,8 +18,8 @@ object Coach {
     data class Feature(val name: String, val unit: String, val f: (AppData, Day, Day) -> Double?)
 
     private val BASE = listOf(
-        Feature("Belastung", "Punkte", { _, d, _ -> Insights.strain(d.trimp) }),
-        Feature("Stress tagsüber", "Std.", { _, d, _ -> d.stressMin?.div(60) }),
+        Feature("Belastung", "Punkte", { _, d, _ -> Insights.strain(d.trimpAll) }),
+        Feature("Stress tagsüber", "Std.", { _, d, _ -> d.stressNet?.div(60) }),
         Feature("Schritte", "1.000", { _, d, _ -> d.steps?.div(1000.0) }),
         Feature("Späte Bettzeit", "Std.", { _, _, n -> n.bedH?.minus(23.0) }),
         Feature("Schlafdauer", "Std.", { a, _, n -> Eff(a.settings, a).sleep(n)?.div(60) }),
@@ -142,7 +142,7 @@ object Coach {
         }
         if (Scores.adaptation(data, today()))
             out += Rec("anpassung", "Dein Körper passt sich an", "HRV und Ruhepuls liegen beide unter deinem Schnitt. Sinkt der Ruhepuls mit, ist das meist Anpassung an das Training und keine Erschöpfung. Fühlst du dich gut, kannst du normal trainieren.", "HRV und Ruhepuls der letzten 3 Nächte", 0.7, "belastung")
-        val s = Insights.strain(t.trimp) ?: 0.0
+        val s = Insights.strain(t.trimpAll) ?: 0.0
         if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus deiner Tagesform", 0.55, "belastung")
         if (st.focus.isNotEmpty() && st.focus[0] < 0.55) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
         // Schlaf
@@ -162,7 +162,7 @@ object Coach {
         }
         // Stress
         val sx = Insights.stress(data)
-        if ((sx.stressMin ?: 0.0) > 60 && (sx.stressMin ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressMin!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
+        if ((sx.stressNet ?: 0.0) > 60 && (sx.stressNet ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressNet!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
         if (sx.cumulative == "Hoch") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
         // Körper
         val body = Body.latest(data, 60)
@@ -206,7 +206,7 @@ object Coach {
         val goal = Daily.goal(d, "Schritte")
         val steps = (t.steps ?: 0).toDouble()
         val tg = Insights.strainTarget(d, t.form)
-        val strain = Insights.strain(t.trimp) ?: 0.0
+        val strain = Insights.strain(t.trimpAll) ?: 0.0
         val bed = Insights.bedtime(d)
         val run = RunCoach.today(d)
         val trained = (t.activeMin ?: 0.0) >= 15 || strain >= tg.low
@@ -230,8 +230,8 @@ object Coach {
             return Brief("Guten Morgen", head, listOf(sleepTxt, plan).filter { it.isNotBlank() }.joinToString(" "), if (run != null && t.form >= 55) "Zum Lauf-Coach" else "Warum?", if (run != null && t.form >= 55) "laufcoach" else "form", if (t.form < 55) 1 else 0)
         }
         // 4. Tagsüber: Stress, Bewegung, Training
-        if ((t.stressMin ?: 0.0) > 90 && (t.stressMin ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5)
-            return Brief("Jetzt", "Kurz durchatmen", "Schon ${t.stressMin!!.roundToInt()} Minuten Stress heute, kaum Erholung. Drei Minuten ruhiges Atmen senken den Puls.", "Atemübung", "atem:Entspannen", 1)
+        if ((t.stressNet ?: 0.0) > 90 && (t.stressNet ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5)
+            return Brief("Jetzt", "Kurz durchatmen", "Schon ${t.stressNet!!.roundToInt()} Minuten Stress heute, kaum Erholung. Drei Minuten ruhiges Atmen senken den Puls.", "Atemübung", "atem:Entspannen", 1)
         val exp = Rhythm.expectedNow(d)
         val prof = Rhythm.profileFor(d)
         if (exp != null && prof != null && steps < exp * 0.7 && steps < goal && h in 11.0..20.0) {
@@ -305,9 +305,9 @@ object Coach {
         t.energy?.let { out += "Energie $it Prozent." }
         val g = Daily.goal(d, "Schritte")
         t.steps?.let { s -> out += if (s >= g) "Schrittziel erreicht: ${s.toInt().de()}." else "${s.toInt().de()} Schritte, es fehlen ${(g - s).roundToInt().de()}." }
-        Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(d, t.form)
+        Insights.strain(t.trimpAll)?.let { s -> val tg = Insights.strainTarget(d, t.form)
             out += "Belastung ${s.de(1)}, Ziel ${tg.low.roundToInt()} bis ${tg.high.roundToInt()}" + (if (s > tg.high + 1) " – genug für heute." else if (s < tg.low) " – da geht noch etwas." else " – im Ziel.") }
-        t.stressMin?.let { if (it > 60) out += "${it.roundToInt()} Minuten Stress, ${(t.recoveryMin ?: 0.0).roundToInt()} Minuten Erholung." }
+        t.stressNet?.let { if (it > 60) out += "${it.roundToInt()} Minuten Stress, ${(t.recoveryMin ?: 0.0).roundToInt()} Minuten Erholung." }
         try { dayPlan(d).firstOrNull { it.hour >= h }?.let { out += "Als Nächstes um ${Insights.clock(it.hour)}: ${it.title}." } } catch (e: Exception) { }
         if (out.isEmpty()) out += "Noch keine Werte für heute."
         return out

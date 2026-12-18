@@ -81,7 +81,7 @@ object Ask {
             has("überlast", "ueberlast", "zu viel training", "trainingszustand", "erholt genug") -> Insights.status(d).let { s -> "${s.name}. ${s.text}" + (if (s.recoveryH > 0) "\n\nErholungszeit: noch ${s.recoveryH} Std." else "\n\nDu bist erholt.") }
             has("gewicht", "abnehm", "zunehm", "fett", "muskel") -> listOfNotNull(Coach.weightTrend(d)?.text, Body.recomp(d)?.text).joinToString("\n\n").ifBlank { "Noch zu wenige Messungen der Waage." }
             has("alt", "alter") && has("bio", "biolog", "wie alt") -> Insights.bioAge(d)?.let { b -> "Biologisch etwa ${b.age.de(1)} Jahre (${if (b.age <= b.real) "jünger" else "älter"} als dein Alter ${b.real}).\n\n" + b.parts.take(4).joinToString("\n") { "• ${it.name}: ${if (it.years <= 0) "−" else "+"}${abs(it.years).de(1)} J. (${it.value})" } } ?: "Trag dein Geburtsjahr in den Einstellungen ein."
-            has("stress") -> Insights.stress(d).let { s -> "${s.dayText}. Stress ${s.stressMin?.roundToInt() ?: 0} min, Erholung ${s.recoveryMin?.roundToInt() ?: 0} min." + (s.resilience?.let { "\nResilienz: $it" } ?: "") + (s.cumulative?.let { "\nKumulativer Stress: $it – ${s.cumulativeText}" } ?: "") }
+            has("stress") -> Insights.stress(d).let { s -> "${s.dayText}. Stress ${s.stressNet?.roundToInt() ?: 0} min, Erholung ${s.recoveryMin?.roundToInt() ?: 0} min." + (s.resilience?.let { "\nResilienz: $it" } ?: "") + (s.cumulative?.let { "\nKumulativer Stress: $it – ${s.cumulativeText}" } ?: "") }
             has("krank", "erkält", "symptom") -> Symptoms.warning(d)?.text ?: Symptoms.patterns(d).takeIf { it.isNotEmpty() }?.joinToString("\n") { "• ${it.symptom}: ${it.text}" }?.let { "Gerade kein auffälliges Muster.\n\nGelernt:\n$it" } ?: "Gerade nichts Auffälliges. Trag Beschwerden ein, dann lerne ich, was ihnen vorausgeht."
             has("schlaf", "geschlafen", "nacht") -> explain(d, date ?: LocalDate.now(), "Schlafwert")
             has("energie") -> explain(d, date ?: LocalDate.now(), "Energie")
@@ -115,10 +115,10 @@ object Ask {
         Scores.monitor(d, k).signals.filter { abs(it.z) >= 1.5 }.forEach { reasons += "${it.name} auffällig: ${it.value}" }
         val (_, usualBed) = Rhythm.wakeBed(d)
         day.bedH?.let { if (it - usualBed >= 0.75) reasons += "spät ins Bett (${Insights.clock(it)} statt sonst ${Insights.clock(usualBed)})" }
-        Insights.strain(prev.trimp)?.let { s -> val avg = (2L..15L).mapNotNull { Insights.strain(d.day(dateMinus(k, it)).trimp) }.takeIf { it.size >= 4 }?.average(); if (avg != null && s > avg + 4) reasons += "hohe Belastung am Vortag (${s.de(1)} statt Ø ${avg.de(1)})" }
+        Insights.strain(prev.trimpAll)?.let { s -> val avg = (2L..15L).mapNotNull { Insights.strain(d.day(dateMinus(k, it)).trimpAll) }.takeIf { it.size >= 4 }?.average(); if (avg != null && s > avg + 4) reasons += "hohe Belastung am Vortag (${s.de(1)} statt Ø ${avg.de(1)})" }
         d.journal[dateMinus(k, 1)]?.takeIf { it.isNotEmpty() }?.let { reasons += "Tagebuch am Vortag: ${it.joinToString(", ")}" }
         d.symptoms[k]?.takeIf { it.isNotEmpty() }?.let { reasons += "Beschwerden: ${it.joinToString(", ")}" }
-        prev.stressMin?.let { if (it > 90) reasons += "viel Stress am Vortag (${it.roundToInt()} min)" }
+        prev.stressNet?.let { if (it > 90) reasons += "viel Stress am Vortag (${it.roundToInt()} min)" }
         val lateW = d.workouts.filter { val t = java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()); t.toLocalDate() == x.minusDays(1) && t.hour >= 19 }
         if (lateW.isNotEmpty()) reasons += "spätes Training am Vortag (${lateW.joinToString { it.sport }})"
         if (reasons.isNotEmpty()) sb.append("\nWas anders war:\n" + reasons.joinToString("\n") { "• $it" }) else if (base != null && v < base - 5) sb.append("\nIch finde keinen klaren Auslöser in deinen Daten. Trag im Tagebuch ein, was los war – dann lerne ich es.")

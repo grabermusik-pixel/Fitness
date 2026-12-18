@@ -49,17 +49,17 @@ val RestBlue = Color(0xFF6FB3E8)
     val p = LocalPal.current
     val days = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
     val xs = days.map { d.day(it.toString()) }
-    val mx = xs.maxOfOrNull { maxOf((it.stressMin ?: 0.0) + (it.stressAfterMin ?: 0.0), it.recoveryMin ?: 0.0) }?.coerceAtLeast(60.0) ?: 60.0
+    val mx = xs.maxOfOrNull { maxOf((it.stressNet ?: 0.0) + (it.stressAfterMin ?: 0.0), it.recoveryMin ?: 0.0) }?.coerceAtLeast(60.0) ?: 60.0
     val a by animateFloatAsStateCompat()
     Column {
         ScrubBox(days.indices.map { (it + 0.5f) / 7f }, { i -> val x = xs[i]; (if (days[i] == LocalDate.now()) "Heute" else days[i].dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2) + " %d.%d.".format(days[i].dayOfMonth, days[i].monthValue)) +
-            " · Stress ${(x.stressMin ?: 0.0).roundToInt()} · Ruhe ${(x.recoveryMin ?: 0.0).roundToInt()}" + ((x.stressAfterMin ?: 0.0).takeIf { it >= 1 }?.let { " · nach Aktivität ${it.roundToInt()}" } ?: "") + " Min." }, Modifier.fillMaxWidth().height(150.dp)) {
+            " · Stress ${(x.stressNet ?: 0.0).roundToInt()} · Ruhe ${(x.recoveryMin ?: 0.0).roundToInt()}" + ((x.stressAfterMin ?: 0.0).takeIf { it >= 1 }?.let { " · nach Aktivität ${it.roundToInt()}" } ?: "") + " Min." }, Modifier.fillMaxWidth().height(150.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val slot = size.width / 7f; val bw = slot * 0.16f
             listOf(0.33f, 0.66f, 1f).forEach { f -> drawLine(p.line, Offset(0f, size.height * (1 - f)), Offset(size.width, size.height * (1 - f)), 1.dp.toPx()) }
             xs.forEachIndexed { i, x ->
                 val cx = slot * i + slot / 2
-                val s = ((x.stressMin ?: 0.0) / mx).toFloat() * size.height * a; val af = ((x.stressAfterMin ?: 0.0) / mx).toFloat() * size.height * a; val r = ((x.recoveryMin ?: 0.0) / mx).toFloat() * size.height * a
+                val s = ((x.stressNet ?: 0.0) / mx).toFloat() * size.height * a; val af = ((x.stressAfterMin ?: 0.0) / mx).toFloat() * size.height * a; val r = ((x.recoveryMin ?: 0.0) / mx).toFloat() * size.height * a
                 if (af > 1) {
                     val top = size.height - af
                     drawRoundRect(StressPink.copy(alpha = 0.35f), Offset(cx - bw * 1.1f, top), Size(bw, af), CornerRadius(bw / 2))
@@ -232,7 +232,7 @@ private val Cream = Color(0xFFF3EEEA)
     val t = d.day(today())
     val now = remember(d) { StressLogic.now(d) }
     val v = remember(d) { StressLogic.verdict(d) }
-    if (now == null && t.stressMin == null && v == null) return
+    if (now == null && t.stressNet == null && v == null) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).clickable { nav.go("stress") }.padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.WAVES, p.text, 20.dp); Spacer(Modifier.width(10.dp)); T("Stress tagsüber", 16, modifier = Modifier.weight(1f))
@@ -243,7 +243,7 @@ private val Cream = Color(0xFFF3EEEA)
         now?.let { (l, _) -> Spacer(Modifier.height(12.dp)); Segs(4, l, if (l >= 2) StressPink else Color(0xFF8DA2F5), (l + 0.5f) / 4f) }
         Spacer(Modifier.height(14.dp))
         Row {
-            Column(Modifier.weight(1f)) { T("Stress", 13, color = p.muted); T("${(t.stressMin ?: 0.0).roundToInt()} Min.", 18) }
+            Column(Modifier.weight(1f)) { T("Stress", 13, color = p.muted); T("${(t.stressNet ?: 0.0).roundToInt()} Min.", 18) }
             Column(Modifier.weight(1f)) { T("Ruhe", 13, color = p.muted); T("${(t.recoveryMin ?: 0.0).roundToInt()} Min.", 18) }
             v?.let { Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { T(it.tag, 12, FontWeight.SemiBold, RestBlue); T(it.title, 13, color = p.muted) } }
         }
@@ -267,7 +267,7 @@ fun StressScreen(d: AppData, nav: Nav) {
             else T("Für diesen Tag gibt es noch keinen Tagespuls. Trag die Uhr tagsüber, dann erscheint hier deine Kurve.", 15, color = p.muted, lh = 1.4f)
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("Stress", "${(t.stressMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
+                Tile("Stress", "${(t.stressNet ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
                 Tile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
             }
             if ((t.stressAfterMin ?: 0.0) >= 1) { Spacer(Modifier.height(12.dp)); Tile("Erhöht nach Aktivität", "${t.stressAfterMin!!.roundToInt()} Min.", Modifier.fillMaxWidth()) }

@@ -35,10 +35,10 @@ object Brain {
     }
 
     val VARS: List<Var> = listOf(
-        Var("Belastung", "Punkte", watch = true) { _, d, _ -> Insights.strain(d.trimp) },
+        Var("Belastung", "Punkte", watch = true) { _, d, _ -> Insights.strain(d.trimpAll) },
         Var("Aktive Kalorien", "100 kcal") { _, d, _ -> d.activeKcal?.div(100) },
         Var("Schritte", "1.000", watch = true) { _, d, _ -> d.steps?.div(1000.0) },
-        Var("Stress tagsüber", "Std.", watch = true) { _, d, _ -> d.stressMin?.div(60) },
+        Var("Stress tagsüber", "Std.", watch = true) { _, d, _ -> d.stressNet?.div(60) },
         Var("Erholung tagsüber", "Std.", watch = true) { _, d, _ -> d.recoveryMin?.div(60) },
         Var("Späte Bettzeit", "Std.") { _, _, n -> lateBed(n) },
         Var("Tagschlaf", "30 Min.") { a, d, _ -> Daily.napTotal(a, d.date) / 30.0 },
@@ -154,9 +154,9 @@ object Brain {
         val hrv = e.hrv(t); val rhr = e.rhr(t); val resp = e.resp(t)
         val zh = z(hrv, hist(a, date) { e.hrv(it) }); val zr = z(rhr, hist(a, date) { e.rhr(it) }); val zp = z(resp, hist(a, date) { e.resp(it) })
         val temp = t.tempDev
-        val yStrain = if (watchWorn(y)) Insights.strain(y.trimp) else null
-        val zs = z(yStrain, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) Insights.strain(d.trimp) else null })
-        val zst = z(if (watchWorn(y)) y.stressMin else null, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) d.stressMin else null })
+        val yStrain = if (watchWorn(y)) Insights.strain(y.trimpAll) else null
+        val zs = z(yStrain, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) Insights.strain(d.trimpAll) else null })
+        val zst = z(if (watchWorn(y)) y.stressNet else null, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) d.stressNet else null })
         fun n1(v: Double) = ((v * 10).roundToInt() / 10.0).toString().replace('.', ',')
         fun ev(name: String, v: Double?, unit: String, zz: Double?) = if (v == null || zz == null) null else "$name ${v.roundToInt()} $unit (${if (zz >= 0) "+" else "−"}${n1(abs(zz))} σ gegenüber 30 Tagen)"
 
@@ -195,7 +195,7 @@ object Brain {
         // 5) Stress nimmt den Schlaf mit
         if ((zst ?: 0.0) >= 1.0 && (t.sleepScore ?: 100) < 75)
             out += Finding("Der Stress von gestern steckt im Schlaf", "Gestern gab es deutlich mehr Stress als üblich, die Nacht war unruhiger. Eine Atemübung am Abend hilft beim Herunterfahren.",
-                listOfNotNull(y.stressMin?.let { "Stress gestern ${it.roundToInt()} Min." }, "Schlafwert ${t.sleepScore}"), 1, "atem")
+                listOfNotNull(y.stressNet?.let { "Stress gestern ${it.roundToInt()} Min." }, "Schlafwert ${t.sleepScore}"), 1, "atem")
 
         // 5b) Langzeit-Stress über vier Wochen
         if (date == today()) Daily.longStress(a)?.takeIf { it.level == 2 }?.let { ls ->

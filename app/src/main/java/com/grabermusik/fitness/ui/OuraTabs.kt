@@ -146,7 +146,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     ScoreBubble(Glyph.CROWN, t.sleepScore?.toString() ?: "–", "Schlaf", sz) { open("Schlafwert") }
                     ScoreBubble(Glyph.FLAME, act?.first?.toString() ?: "–", "Aktivität", sz) { nav.go("aktivitaet") }
                     ScoreBubble(Glyph.HEART, hr?.first?.toString() ?: "–", "Puls", sz) { nav.go("herz") }
-                    ScoreBubble(Glyph.WAVES, if (t.stressMin == null) "–" else t.stressMin.roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }, "Stress", sz) { nav.go("stress") }
+                    ScoreBubble(Glyph.WAVES, if (t.stressNet == null) "–" else t.stressNet.roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }, "Stress", sz) { nav.go("stress") }
                     ScoreBubble(Glyph.PULSE, t.energy?.let { "$it" } ?: "–", "Energie", sz) { open("Energie") }
                 }
             }
@@ -172,9 +172,28 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 T("⚙", 13, color = Color.White.copy(alpha = 0.8f)); Spacer(Modifier.width(8.dp))
                 T("Einrichtung: $open ${if (open == 1) "Punkt" else "Punkte"} offen", 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f)); T("›", 14, color = Color.White)
             }
-            // Ein Hauptthema: ein offener Hinweis geht vor, sonst die Erklärung des Tages
+            // Ein Hauptthema: eine Rückfrage geht vor, dann ein offener Hinweis, sonst die Erklärung des Tages
+            val asks = remember(d.days, d.asked, d.journal, d.workouts) { Situ.open(d) }
+            asks.firstOrNull()?.let { q ->
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp).clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.38f))
+                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp)).padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            T(if (asks.size > 1) "Rückfrage · noch ${asks.size - 1} weitere" else "Rückfrage", 12, FontWeight.SemiBold, Color.White.copy(alpha = 0.7f))
+                            Spacer(Modifier.height(4.dp)); T(q.title, 16, FontWeight.SemiBold, Color.White)
+                            Spacer(Modifier.height(4.dp)); T(q.text, 14, color = Color.White.copy(alpha = 0.85f), lh = 1.35f)
+                        }
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable { vm.update { a -> Situ.answer(a, q.id, "skip") } }, contentAlignment = Alignment.Center) { T("✕", 12, color = Color.White) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    q.options.chunked(2).forEach { row -> Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (label, ans) -> Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.16f))
+                            .clickable { vm.update { a -> Situ.answer(a, q.id, ans) } }.padding(horizontal = 10.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { T(label, 14, FontWeight.Medium, Color.White) } }
+                        if (row.size == 1) Spacer(Modifier.weight(1f)) } }
+                }
+            }
             HomeHints(d, nav)
-            if (openHints(d).isEmpty()) BrainCard(vm, d, nav)
+            if (asks.isEmpty() && openHints(d).isEmpty()) BrainCard(vm, d, nav)
             DetectedCards(vm, d)
             QuickTags(vm, d)
             // Aktiver Kalorienverbrauch

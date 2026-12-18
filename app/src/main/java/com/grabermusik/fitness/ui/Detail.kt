@@ -68,14 +68,14 @@ fun metricDefs(): Map<String, MetricDef> {
         MetricDef("Etagen", "", 0, true, { LocalPal.current.blue }, sum = true, explain = "Gestiegene Stockwerke.", value = { _, d -> d.floors }),
         MetricDef("Distanz", "km", 1, true, { LocalPal.current.blue }, sum = true, explain = "Zurückgelegte Strecke.", value = { _, d -> d.distanceM?.div(1000) }),
         MetricDef("Belastung", "", 1, null, { LocalPal.current.blue }, explain = "Herz-Kreislauf-Belastung des Tages von 0 bis 21 – aus der Zeit in den Pulszonen.", route = "belastung",
-            value = { _, d -> Insights.strain(d.trimp) }, parts = { a, d ->
+            value = { _, d -> Insights.strain(d.trimpAll) }, parts = { a, d ->
                 val z = d.zoneMin; val tg = Insights.strainTarget(a, d.form, d.date)
                 listOf("Ziel heute" to "${tg.low.roundToInt()}–${tg.high.roundToInt()}") +
                     (if (z.size == 5) z.mapIndexed { i, m -> "Zone ${i + 1}" to "${m.roundToInt()} min" }.filter { !it.second.startsWith("0 ") } else emptyList()) +
                     wsOn(a, d.date).map { it.sport to hm(it.durationMin) + " Std." }
             }),
         MetricDef("Stress", "min", 0, false, { LocalPal.current.warn }, explain = "Minuten mit erhöhtem Puls in Ruhe, ohne Bewegung und Training.", route = "stress",
-            value = { _, d -> d.stressMin }, parts = { _, d -> listOfNotNull(d.recoveryMin?.let { "Erholung" to "${it.roundToInt()} min" }) }),
+            value = { _, d -> d.stressNet }, parts = { _, d -> listOfNotNull(d.recoveryMin?.let { "Erholung" to "${it.roundToInt()} min" }) }),
         MetricDef("Gewicht", "kg", 1, null, { LocalPal.current.blue }, explain = "Gewicht der Waage oder eigene Eingabe.", route = "koerper",
             value = { a, d -> Eff(a.settings, a).weight(d) }, parts = { a, d -> Body.on(a, d.date).filter { it.key != "Gewicht" }.map { (k, v) -> k to Body.fmt(Body.def(k), v) } }),
     )

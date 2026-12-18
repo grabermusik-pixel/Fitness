@@ -46,7 +46,7 @@ object Insights {
         // Nur Tage, an denen die Uhr getragen wurde: ein Tag ohne Uhr ist „unbekannt“, kein Ruhetag.
         // Der laufende Tag zählt erst ab dem Abend mit, sonst sieht jeder Vormittag wie ein Einbruch aus.
         val first = if (java.time.LocalTime.now().hour >= 19) 0L else 1L
-        fun load(n: Long) = d(data, n).let { x -> if (Brain.watchWorn(x) || (x.trimp ?: 0.0) > 0) x.trimp ?: 0.0 else null }
+        fun load(n: Long) = d(data, n).let { x -> if (Brain.watchWorn(x) || (x.trimpAll ?: 0.0) > 0) x.trimpAll ?: 0.0 else null }
         val a7 = (first..first + 6).mapNotNull { load(it) }; val c28 = (first..first + 27).mapNotNull { load(it) }
         val acute = if (a7.size >= 4) a7.average() * 7 else 0.0
         val chronic = if (c28.size >= 10) c28.average() * 7 else 0.0
@@ -72,7 +72,7 @@ object Insights {
         // Erholungszeit: abklingende Belastung der letzten 3 Tage, verlängert bei schlechter Tagesform
         val hourNow = java.time.LocalTime.now().hour
         var load = 0.0
-        (0L..2L).forEach { n -> val tr = d(data, n).trimp ?: 0.0; val hoursAgo = n * 24 + (hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
+        (0L..2L).forEach { n -> val tr = d(data, n).trimpAll ?: 0.0; val hoursAgo = n * 24 + (hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
         val form = d(data, 0).form ?: 75
         val rec = (load * 0.35 * (1.6 - form / 100.0) - 6).coerceIn(0.0, 72.0).roundToInt()
         val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 } ?: (0L..179L).firstNotNullOfOrNull { d(data, it).oVo2 }
@@ -86,9 +86,9 @@ object Insights {
     fun stress(data: AppData): Stress {
         val t = d(data, 0)
         val dayText = when {
-            t.stressMin == null -> "Noch kein Tagespuls von heute"
-            t.stressMin < 30 && (t.recoveryMin ?: 0.0) > 60 -> "Entspannter Tag"
-            t.stressMin > (t.recoveryMin ?: 0.0) * 1.5 && t.stressMin > 60 -> "Stressiger Tag – plane eine Pause ein"
+            t.stressNet == null -> "Noch kein Tagespuls von heute"
+            t.stressNet < 30 && (t.recoveryMin ?: 0.0) > 60 -> "Entspannter Tag"
+            t.stressNet > (t.recoveryMin ?: 0.0) * 1.5 && t.stressNet > 60 -> "Stressiger Tag – plane eine Pause ein"
             else -> "Ausgeglichen"
         }
         // Resilienz und kumulativer Stress kommen aus einer Quelle (StressLogic), damit Seiten, Coach und Fragen dasselbe sagen
@@ -102,7 +102,7 @@ object Insights {
             1 -> "Etwas Stress hat sich angesammelt. Plane bewusst Erholung ein."
             else -> "Dein Körper baut Stress gut ab."
         }
-        return Stress(t.stressMin, t.recoveryMin, dayText, resName, res, cumName, cum, cumText)
+        return Stress(t.stressNet, t.recoveryMin, dayText, resName, res, cumName, cum, cumText)
     }
 
     // ---------------- Biologisches Alter (wie Whoop Healthspan)

@@ -58,6 +58,8 @@ data class Day(
     val bdi: Double? = null,            // Atemaussetzer-Index (Breathing Disturbance Index)
     val oActivity: Int? = null,         // Ouras Aktivitätswert
     val oActiveKcal: Double? = null,    // Ouras aktive Kalorien des Tages
+    val stressGigMin: Double? = null,   // Stressminuten während eines Auftritts – zählen nicht als Stress
+    val trimpExtra: Double? = null,     // Zusatzbelastung für Krafttraining nach deiner Einschätzung
     val oAwakeNightH: Int? = null,      // Stunden zwischen 1 und 6 Uhr, in denen der Ring dich wach gemessen hat
     val oContrib: Map<String, Int> = emptyMap(),   // Ouras Einzelfaktoren (r_… Tagesform, s_… Schlaf) – nur zur Erklärung
     val oBedFrom: Double? = null,       // Ouras ideale Schlafenszeit (Stunde, z. B. 22.0)
@@ -102,7 +104,12 @@ data class Day(
     val form: Int? = null,
     val sleepScore: Int? = null,
     val energy: Int? = null,
-)
+) {
+    /** Stress ohne die Zeit eines Auftritts */
+    val stressNet: Double? get() = stressMin?.let { (it - (stressGigMin ?: 0.0)).coerceAtLeast(0.0) }
+    /** Belastung aus dem Puls plus Zuschlag für Krafttraining */
+    val trimpAll: Double? get() = if (trimp == null && trimpExtra == null) null else (trimp ?: 0.0) + (trimpExtra ?: 0.0)
+}
 
 @Serializable
 data class Workout(
@@ -213,6 +220,9 @@ data class AppData(
     val nudges: List<NudgeLog> = emptyList(),
     val hints: List<HomeHint> = emptyList(),
     val brainLog: Map<String, Int> = emptyMap(),
+    val asked: Map<String, String> = emptyMap(),          // beantwortete Rückfragen: Kennung → Antwort
+    val zone: String = "",                                // zuletzt bekannte Zeitzone
+    val weightIgnore: List<String> = emptyList(),         // Tage, an denen jemand anderes auf der Waage stand
     val noSleep: List<String> = emptyList(),              // Tage, an denen du die Nacht durchgemacht hast (kein Schlaf – nicht „keine Daten“)
     val brainSeen: String = "",                           // "Datum|Titel" des zuletzt gelesenen oder weggeklickten „Heute erklärt“          // Datum → vorhergesagte Tagesform (zur Selbstkontrolle der Analyse)
     val detected: List<Detected> = emptyList(),           // von Oura erkannte Aktivitäten, noch nicht bestätigt

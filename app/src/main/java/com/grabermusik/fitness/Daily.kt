@@ -139,7 +139,7 @@ object Daily {
         parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays Tage in 7 Tagen · Ziel ${tdGoal.roundToInt()}")
         parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")
         // Erholungszeit: mindestens ein ruhiger Tag
-        val rest = days.count { (Insights.strain(it.trimp) ?: 0.0) < 6 }
+        val rest = days.count { (Insights.strain(it.trimpAll) ?: 0.0) < 6 }
         parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
         val w = listOf(25, 15, 15, 15, 20, 10)
         val score = parts.mapIndexed { i, p -> p.score * (w.getOrElse(i) { 10 }) }.sum() / parts.indices.sumOf { w.getOrElse(it) { 10 } }
@@ -176,9 +176,9 @@ object Daily {
         val anchor = LocalDate.now().let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }.toString()
         fun span(a: Long, b: Long, f: (Day) -> Double?) = (a..b).mapNotNull { f(d.day(dateMinus(anchor, it))) }
         // nur Tage mit Tagespuls: ohne Uhr gibt es keine Stressmessung
-        val st = span(1, 28) { x -> x.stressMin?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
+        val st = span(1, 28) { x -> x.stressNet?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
         if (st.size < 10) return null
-        val stOld = span(29, 56) { x -> x.stressMin?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
+        val stOld = span(29, 56) { x -> x.stressNet?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
         var pts = 0.0; val parts = mutableListOf<Pair<String, String>>()
         val avg = st.average()
         pts += when { avg >= 150 -> 2.0; avg >= 80 -> 1.0; else -> 0.0 }
@@ -197,7 +197,7 @@ object Daily {
             pts += when { low >= 50 -> 1.0; low >= 30 -> 0.5; else -> 0.0 }
             parts += "Nächte mit schwachem Schlaf" to "$low %" }
         val level = when { pts >= 3.0 -> 2; pts >= 1.5 -> 1; else -> 0 }
-        val weeks = (0..3).map { w -> span(1L + w * 7, 7L + w * 7) { it.stressMin }.let { if (it.isEmpty()) 0.0 else it.average() } }.reversed()
+        val weeks = (0..3).map { w -> span(1L + w * 7, 7L + w * 7) { it.stressNet }.let { if (it.isEmpty()) 0.0 else it.average() } }.reversed()
         return LongStress(level, listOf("Niedrig", "Mittel", "Hoch")[level], when (level) {
             2 -> "Über vier Wochen sammelt sich Stress an: viel Anspannung am Tag und die Nacht gleicht es nicht mehr aus. Plane bewusst ruhige Tage und frühere Bettzeiten ein."
             1 -> "Dein Körper trägt etwas mehr Last als sonst. Noch kein Grund zur Sorge – achte auf Pausen und regelmäßigen Schlaf."
@@ -288,6 +288,7 @@ object Daily {
         val t = d.day(today()); val out = mutableListOf<Gap>()
         val hourNow = now.hour
         if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht erkannt – Schlaf zählt heute als 0", null, "geschlafen")
+        else if (d.asked["schlaf:${today()}"] == "ringlos" && t.sleepMin == null) out += Gap("Ring letzte Nacht nicht getragen – heute ohne Schlafwert und Tagesform", null)
         else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen", if (hourNow >= 11) "durchgemacht" else null)
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out

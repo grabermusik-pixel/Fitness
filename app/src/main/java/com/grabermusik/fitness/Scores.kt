@@ -28,11 +28,13 @@ class Eff(private val s: Settings, private val data: AppData? = null) {
     fun latency(d: Day) = pick("Schlaf", nn(d.latencyMin), nn(d.oLatencyMin))
     fun weight(d: Day): Double? {
         val m = data?.measures?.lastOrNull { it.date == d.date && it.weight != null }?.weight
-        return pos(if (s.sources["Gewicht"] == MANUAL) m ?: d.weight else d.weight ?: m)
+        val w = d.weight?.takeIf { data?.weightIgnore?.contains(d.date) != true }   // jemand anderes auf der Waage
+        return pos(if (s.sources["Gewicht"] == MANUAL) m ?: w else w ?: m)
     }
     fun bodyFat(d: Day): Double? {
         val m = data?.measures?.lastOrNull { it.date == d.date && it.bodyFat != null }?.bodyFat
-        return pos(if (s.sources["Körperfett"] == MANUAL) m ?: d.bodyFat else d.bodyFat ?: m)
+        val bf = d.bodyFat?.takeIf { data?.weightIgnore?.contains(d.date) != true }
+        return pos(if (s.sources["Körperfett"] == MANUAL) m ?: bf else bf ?: m)
     }
 }
 
@@ -44,11 +46,12 @@ private fun List<Double>.mean() = if (isEmpty()) null else average()
 private fun List<Double>.sd(): Double? { if (size < 4) return null; val m = average(); return sqrt(sumOf { (it - m) * (it - m) } / (size - 1)) }
 
 object Scores {
+    // Kranke Tage gehören nicht in deine Normalwerte – sonst wirkt nach einer Krankheit jeder normale Tag zu gut
     fun baseline(data: AppData, date: String, f: (Day) -> Double?): List<Double> =
-        (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }
+        (1L..21L).filterNot { Situ.sickDay(data, dateMinus(date, it)) }.take(14).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }
     /** Langzeit-Basis wie bei Oura (rund zwei bis drei Monate) */
     fun longBase(data: AppData, date: String, days: Long, f: (Day) -> Double?): Double? =
-        (1L..days).mapNotNull { data.days[dateMinus(date, it)]?.let(f) }.takeIf { it.size >= 10 }?.sorted()?.let { l -> l.subList(l.size / 10, l.size - l.size / 10).average() }
+        (1L..days).filterNot { Situ.sickDay(data, dateMinus(date, it)) }.mapNotNull { data.days[dateMinus(date, it)]?.let(f) }.takeIf { it.size >= 10 }?.sorted()?.let { l -> l.subList(l.size / 10, l.size - l.size / 10).average() }
     /** HRV und Ruhepuls der letzten drei Nächte liegen beide unter der Langzeit-Basis (HRV ≥ 5 %, Ruhepuls ≥ 2 Schläge). */
     fun adaptation(data: AppData, date: String, e: Eff = Eff(data.settings, data)): Boolean {
         val days = (0L..2L).map { data.day(dateMinus(date, it)) }
@@ -150,7 +153,9 @@ object Scores {
         d.sleepMid?.let { v ->
             val dist = max(0.0, abs(v - 2.5) - 1.5) * 1.6   // Schlafmitte zwischen 1 und 4 Uhr gilt als optimal
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
-            s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
+            val off = Situ.timingOff(data, date)
+            if (off == null) s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
+            else s += Contrib("Timing", 0, 100, "Schlafmitte $t · $off")
         }
         // Gelernte Rechnung (gleiche Gewichtung wie Oura, aus deinen Faktoren) – sonst die eigene mit Skalen-Angleichung
         val sleep = if (awakeAllNight) 0 else (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
@@ -257,9 +262,10 @@ object Scores {
     data class Monitor(val level: Int, val unusual: Boolean, val signals: List<Signal>, val looksLike: String?)
 
     @Volatile private var monCache: Triple<Any, String, Monitor>? = null
+    @Volatile private var monJournal: Any? = null
     fun monitor(data: AppData, date: String): Monitor {
-        monCache?.let { (k, dt, m) -> if (k === data.days && dt == date) return m }
-        return monitorCalc(data, date).also { monCache = Triple(data.days, date, it) }
+        monCache?.let { (k, dt, m) -> if (k === data.days && monJournal === data.journal && dt == date) return m }
+        return monitorCalc(data, date).also { monCache = Triple(data.days, date, it); monJournal = data.journal }
     }
     private fun monitorCalc(data: AppData, date: String): Monitor {
         val e = Eff(data.settings, data)
@@ -284,7 +290,10 @@ object Scores {
         var tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
         // Heute noch keine Temperatur (Oura hat noch nicht abgeglichen)? Dann gilt der gestrige Befund weiter – „weiterhin“ wie bei Oura
         if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y -> tempLevel = maxOf(tempLevel, when { y >= 0.6 -> 2; y >= 0.4 -> 1; else -> 0 }) }
-        val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 })
+        // Sauna oder heißes Bad am Vorabend erklärt die Temperatur, Alkohol erklärt Puls und HRV: eine Stufe milder werten
+        val yTags = data.journal[dateMinus(date, 1)].orEmpty()
+        if ("Sauna" in yTags) tempLevel = (tempLevel - 1).coerceAtLeast(0)
+        val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 }).let { if ("Alkohol" in yTags) (it - 1).coerceAtLeast(0) else it }
         val formBase = baseline(data, date) { it.form?.toDouble() }.mean()
         val formDrop = if (formBase != null && d.form != null) formBase - d.form else 0.0
         val unusual = sig.any { abs(it.z) > 2.0 } || formDrop > 15 || level > 0

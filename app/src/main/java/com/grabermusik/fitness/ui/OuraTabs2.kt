@@ -82,7 +82,7 @@ private fun HeroHead(d: AppData, title: String, left: Pair<String, () -> Unit>?,
 fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current; val open = LocalOpen.current
     val t = d.day(today())
-    val s = Insights.strain(t.trimp) ?: 0.0
+    val s = Insights.strain(t.trimpAll) ?: 0.0
     val tg = Insights.strainTarget(t.form)
     val st = remember(d) { Insights.status(d) }
     val cardio = remember(d) { Activity.cardioWeek(d) }

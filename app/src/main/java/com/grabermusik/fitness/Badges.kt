@@ -43,7 +43,7 @@ object Badges {
         val maxZ = (0..51).maxOf { w -> (0..6).sumOf { i -> days.getOrNull(w * 7 + i)?.zoneMin?.let { z -> if (z.size == 5) z[1] + z[2] + z[3] + z[4] else 0.0 } ?: 0.0 } }
         val goodNights = days.windowed(7).maxOfOrNull { w -> w.count { (it.sleepScore ?: 0) >= 85 } } ?: 0
         val early = days.windowed(7).maxOfOrNull { w -> w.count { (it.wakeH ?: 12.0) <= 6.5 } } ?: 0
-        val calm = days.any { (it.stressMin ?: 99.0) < 15 && (it.recoveryMin ?: 0.0) > 120 }
+        val calm = days.any { (it.stressNet ?: 99.0) < 15 && (it.recoveryMin ?: 0.0) > 120 }
         return listOf(
             b("serie7", "Erste Serie", "7 Tage hintereinander das Schrittziel", (st["Schrittziel"]?.best ?: 0) / 7.0),
             b("serie30", "Monatsserie", "30 Tage hintereinander das Schrittziel", (st["Schrittziel"]?.best ?: 0) / 30.0),

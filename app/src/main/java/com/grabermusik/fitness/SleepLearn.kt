@@ -129,7 +129,7 @@ object SleepLearn {
         val lateW = ns.filter { n -> d.workouts.any { w -> val end = java.time.Instant.ofEpochMilli(w.start + (w.durationMin * 60000).toLong()).atZone(java.time.ZoneId.systemDefault()); val night = LocalDate.parse(n.date).minusDays(1); end.toLocalDate() == night && end.hour + end.minute / 60.0 > n.bed - 24 + 24 - 3 } }
         cmp("Spätes Training", lateW, ns - lateW.toSet(), { it.score }, "Punkte", "Intensives Training mindestens 3 Stunden vor dem Schlafen beenden.", "Training in den 3 Std. vor dem Schlaf", "ohne")
         // Belastung des Vortags auf Tiefschlaf
-        val withStrain = ns.mapNotNull { n -> Insights.strain(d.day(dateMinus(n.date, 1)).trimp)?.let { n to it } }
+        val withStrain = ns.mapNotNull { n -> Insights.strain(d.day(dateMinus(n.date, 1)).trimpAll)?.let { n to it } }
         if (withStrain.size >= 8) {
             val med = withStrain.map { it.second }.sorted()[withStrain.size / 2]
             cmp("Bewegung und Tiefschlaf", withStrain.filter { it.second > med }.map { it.first }, withStrain.filter { it.second <= med }.map { it.first }, { it.deep }, "min", null, "Aktive Tage", "ruhige Tage")

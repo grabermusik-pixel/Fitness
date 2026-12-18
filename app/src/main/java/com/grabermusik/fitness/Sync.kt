@@ -67,7 +67,7 @@ object Engine {
         oErr?.let { errs += it }
         if (Oura.connected(store.value.settings)) store.update { Model.update(Calibrate.fit(it)) }
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
-        store.update { Daily.detectNoSleep(it) }
+        store.update { Situ.apply(Daily.detectNoSleep(it)) }
         store.update { (if (backfill || (ouraFirst && oErr == null) || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         if (ouraFirst && oErr == null) store.update { it.copy(settings = it.settings.copy(ouraFull = true)) }
         // Analyse: Vorhersage für morgen festhalten (wird später mit dem echten Wert verglichen)
@@ -95,7 +95,7 @@ object Engine {
         if (Oura.connected(store.value.settings) && System.currentTimeMillis() - store.value.settings.ouraSyncedAt > 10 * 60_000L) {
             Oura.sync(store, 3)?.let { errs += it }
         }
-        store.update { Scores.recomputeRecent(Daily.detectNoSleep(it), 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
+        store.update { Scores.recomputeRecent(Situ.apply(Daily.detectNoSleep(it)), 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
         WearSync.push(ctx)
         askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
@@ -192,8 +192,8 @@ object WearSync {
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
             favorites = (d.settings.favorites + d.workouts.take(30).map { it.sport }).distinct().filter { sportDef(it) != null }.take(10),
             runToday = RunCoach.today(d), bestDist = d.workouts.groupBy { it.sport }.mapValues { e -> e.value.maxOf { it.distanceKm ?: 0.0 } }, voice = d.settings.voice,
-            strain = Insights.strain(t.trimp), strainLow = Insights.strainTarget(d, t.form).low, strainHigh = Insights.strainTarget(d, t.form).high,
-            stressMin = t.stressMin, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
+            strain = Insights.strain(t.trimpAll), strainLow = Insights.strainTarget(d, t.form).low, strainHigh = Insights.strainTarget(d, t.form).high,
+            stressMin = t.stressNet, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
             plan = try { Coach.dayPlan(d).map { "${Insights.clock(it.hour)} ${it.title}" } } catch (e: Exception) { emptyList() },
             energyNote = try { Scores.compute(d, today()).energyParts.filter { it.value.startsWith("−") }.maxByOrNull { it.score }?.let { "Größter Verbrauch: ${it.name}" } } catch (e: Exception) { null },
             habits = Insights.HABITS.take(9), journalToday = d.journal[today()],

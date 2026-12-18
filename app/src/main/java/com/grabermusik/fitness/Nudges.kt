@@ -61,7 +61,7 @@ object Nudges {
         val worn = last3 > 0 && (t.steps ?: 0) >= 100
         val goal = Daily.goal(d, "Schritte")
         val tg = Insights.strainTarget(d, t.form)
-        val strain = Insights.strain(t.trimp) ?: 0.0
+        val strain = Insights.strain(t.trimpAll) ?: 0.0
         val restDay = LocalDate.now().dayOfWeek.value == d.settings.restDay
 
         // Zeigt das Health Radar deutliche Belastung, treibt die App nicht zu mehr Schritten an
@@ -89,8 +89,8 @@ object Nudges {
         }
         if (radar == 0 && h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
             c += C("training", "Gutes Trainingsfenster", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}.", "training", 1.1)
-        if ((t.stressMin ?: 0.0) > 90 && (t.stressMin ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
-            c += C("stress", "Kurze Atempause?", "Schon ${t.stressMin!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)
+        if ((t.stressNet ?: 0.0) > 90 && (t.stressNet ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
+            c += C("stress", "Kurze Atempause?", "Schon ${t.stressNet!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)
         if (push && h == 20 && steps < goal * 0.85 && steps > goal * 0.5 && !sentToday("abend")) c += C("abend", "Abendrunde?", "Dir fehlen ${(goal - steps).roundToInt().de()} Schritte. Ein Spaziergang nach dem Essen hilft auch beim Schlafen.", "tagesziele", 0.9)
 
         // 2. Lernen: Arten, die bei dir selten wirken, kommen seltener (außer Erfolgsmeldungen)
@@ -123,12 +123,12 @@ object Nudges {
             once("ci-morgen", b.title, b.text, b.route ?: "form")
         } else if (h in 13..14 && t.form != null) {
             val steps = t.steps ?: 0; val exp = Rhythm.expectedNow(d)
-            val s = Insights.strain(t.trimp) ?: 0.0
+            val s = Insights.strain(t.trimpAll) ?: 0.0
             val wornToday = Brain.watchWorn(t)
             val move = if (!wornToday) "Heute liegen noch keine Bewegungsdaten der Uhr vor." else if (exp != null) (if (steps >= exp) "Du liegst ${(steps - exp).roundToInt().de()} Schritte vor deinem üblichen Stand." else "Dir fehlen ${(exp - steps).roundToInt().de()} Schritte zu deinem üblichen Stand.") else "${steps.toInt().de()} Schritte bisher."
-            once("ci-mittag", "Zwischenstand: Energie ${t.energy ?: "–"} %", "$move Belastung ${s.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}." + if ((t.stressMin ?: 0.0) > 60) " Schon ${t.stressMin!!.roundToInt()} min Stress – plane eine Pause ein." else "", "health")
+            once("ci-mittag", "Zwischenstand: Energie ${t.energy ?: "–"} %", "$move Belastung ${s.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}." + if ((t.stressNet ?: 0.0) > 60) " Schon ${t.stressNet!!.roundToInt()} min Stress – plane eine Pause ein." else "", "health")
         } else if (bed != null && h >= ((if (bed.from < 12) bed.from + 24 else bed.from) - 2.2).toInt() && h >= 19) {
-            val s = Insights.strain(t.trimp) ?: 0.0
+            val s = Insights.strain(t.trimpAll) ?: 0.0
             val verdict = when { !Brain.watchWorn(t) && s < tg.low -> "Für heute fehlen Bewegungsdaten der Uhr."; s > tg.high + 1 -> "Viel geleistet – heute zählt die Erholung."; s >= tg.low -> "Belastungsziel erreicht."; else -> "Ruhiger Tag bei der Belastung." }
             once("ci-abend", "Abend-Check-in", "$verdict" + if (d.journal[today()] == null) " Tippe, um kurz dein Tagebuch auszufüllen – so lerne ich dazu." else "", if (d.journal[today()] == null) "tagebuch" else "schlaf")
         }
@@ -181,7 +181,7 @@ object Review {
             line("Schlafwert", avg(a) { it.sleepScore?.toDouble() }, avg(b) { it.sleepScore?.toDouble() }, "", true, 0),
             line("Schlaf", avg(a) { e.sleep(it) }?.div(60), avg(b) { e.sleep(it) }?.div(60), "Std.", true, 1),
             line("Schritte am Tag", avg(a) { it.steps?.toDouble() }, avg(b) { it.steps?.toDouble() }, "", true, 0),
-            line("Belastung gesamt", a.mapNotNull { Insights.strain(it.trimp) }.takeIf { it.isNotEmpty() }?.sum(), b.mapNotNull { Insights.strain(it.trimp) }.takeIf { it.isNotEmpty() }?.sum(), "", true, 0),
+            line("Belastung gesamt", a.mapNotNull { Insights.strain(it.trimpAll) }.takeIf { it.isNotEmpty() }?.sum(), b.mapNotNull { Insights.strain(it.trimpAll) }.takeIf { it.isNotEmpty() }?.sum(), "", true, 0),
             line("Trainings", d.workouts.count { it.start >= since }.toDouble().takeIf { it > 0 }, d.workouts.count { it.start in since - 7 * 86_400_000L until since }.toDouble(), "", true, 0),
             line("Ruhepuls", avg(a) { e.rhr(it) }, avg(b) { e.rhr(it) }, "bpm", false, 0),
             line("HRV", avg(a) { e.hrv(it) }, avg(b) { e.hrv(it) }, "ms", true, 0),

@@ -37,7 +37,7 @@ private fun sign(v: Double, dec: Int = 0) = (if (v >= 0) "+" else "−") + abs(v
 fun StrainCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val t = d.day(today())
-    val s = Insights.strain(t.trimp) ?: return
+    val s = Insights.strain(t.trimpAll) ?: return
     val tg = Insights.strainTarget(d, t.form)
     val open = LocalOpen.current
     CardBox(modifier, onClick = { open("Belastung") }, pad = 16.dp) {
@@ -77,11 +77,11 @@ fun StrainScreen(d: AppData, nav: Nav) {
         BackRow("Fitness", nav.back)
         H1("Belastung")
         StrainCard(d, nav)
-        if (d.day(today()).trimp == null) Lbl("Für heute liegt noch kein Tagespuls vor. Er kommt mit dem nächsten Abgleich von der Uhr.")
+        if (d.day(today()).trimpAll == null) Lbl("Für heute liegt noch kein Tagespuls vor. Er kommt mit dem nächsten Abgleich von der Uhr.")
         CardBox(pad = 14.dp) {
             Lbl("Belastung der letzten 7 Tage (0–21)")
             Spacer(Modifier.height(8.dp))
-            Bars(days.map { Insights.strain(d.day(it.toString()).trimp) }, days.map { if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }, p.blue, height = 90.dp)
+            Bars(days.map { Insights.strain(d.day(it.toString()).trimpAll) }, days.map { if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }, p.blue, height = 90.dp)
         }
         CardBox(pad = 16.dp, border = when (st.name) { "Überlastung", "Angestrengt", "Abbau" -> p.warn; "Produktiv" -> p.accent; else -> null }) {
             Lbl("Trainingszustand")
