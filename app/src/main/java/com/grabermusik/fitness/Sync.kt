@@ -87,8 +87,13 @@ object Engine {
         // Health Connect nur lesen, wenn es dort wirklich Neues gibt – spart Akku
         val repo = HealthRepo(ctx)
         // Fehler auch beim schnellen Abgleich anzeigen, sonst bleiben sie unsichtbar
-        val errs = if (repo.hasChanges(ctx)) repo.sync(store, 2) else null
-        store.update { Scores.recomputeRecent(it, 3).let { n -> if (errs != null) n.copy(lastError = errs.firstOrNull()) else n } }
+        val errs = (if (repo.hasChanges(ctx)) repo.sync(store, 2) else null).orEmpty().toMutableList()
+        // Ouras neue Werte (Tagesform, Temperatur …) auch beim schnellen Abgleich holen – sonst kommen sie erst Stunden später
+        if (Oura.connected(store.value.settings) && System.currentTimeMillis() - store.value.settings.ouraSyncedAt > 10 * 60_000L) {
+            Oura.sync(store, 3)?.let { errs += it }
+            store.update { Calibrate.fit(it) }
+        }
+        store.update { Scores.recomputeRecent(it, 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
         WearSync.push(ctx)
         askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }
@@ -101,7 +106,7 @@ object Engine {
         if ("q-$q" in d.notified || d.settings.notif["Nachfrage"] == false) return
         val m = Scores.monitor(d, q)
         val text = m.signals.filter { kotlin.math.abs(it.z) > 1.5 }.joinToString(" · ") { "${it.name} ${it.value}" }
-        notify(ctx, q.hashCode(), if (m.level >= 1) "Deine Werte zeigen Anzeichen von Belastung" else "${tagName(q)} war ungewöhnlich. Was war los?", text.ifBlank { "Tippe, um zu antworten." })
+        notify(ctx, q.hashCode(), if (m.level >= 1) "Deine Werte zeigen Anzeichen von Belastung" else "${tagName(q)} war ungewöhnlich. Was war los?", text.ifBlank { "Tippe, um zu antworten." }, "monitor")
         store.update { it.copy(notified = (it.notified + "q-$q").takeLast(50)) }
     }
 
@@ -114,9 +119,10 @@ object Engine {
     private fun askNap(ctx: Context, store: Store) {
         val k = today(); val t = store.value.day(k); val g = t.napGuess ?: return
         if ((t.napMin ?: 0.0) >= 10) return
-        if (store.value.napOk[k] != null || "nap-$k-$g" in store.value.notified) return
+        val startKey = g.split(",").last().trim().substringBefore('–')
+        if (store.value.napOk[k] != null || "nap-$k-$startKey" in store.value.notified) return
         try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Stimmt das? Zum Anpassen der Zeit hier tippen.", "napfrage:$k", "nap:$k") } catch (_: Exception) { }
-        store.update { it.copy(notified = (it.notified + "nap-$k-$g").takeLast(50)) }
+        store.update { it.copy(notified = (it.notified + "nap-$k-$startKey").takeLast(50)) }
     }
 
     fun notify(ctx: Context, id: Int, title: String, text: String, route: String = "monitor", type: String? = null) {
