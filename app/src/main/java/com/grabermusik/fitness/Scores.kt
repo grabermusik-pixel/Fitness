@@ -19,7 +19,8 @@ class Eff(private val s: Settings, private val data: AppData? = null) {
     fun rhr(d: Day) = pick("Ruhepuls", pos(d.restingHr), pos(d.oRhr))?.takeIf { it in 25.0..140.0 }
     fun hrv(d: Day) = pick("HRV", pos(d.hrv), pos(d.oHrv))?.takeIf { it <= 400 }
     fun resp(d: Day) = pick("Atmung", pos(d.resp), pos(d.oResp))?.takeIf { it in 4.0..40.0 }
-    fun sleep(d: Day) = pick("Schlaf", nn(d.sleepMin), nn(d.oSleepMin))
+    // Durchgemachte Nacht: 0 Minuten Schlaf sind ein echter Wert, keine Datenlücke
+    fun sleep(d: Day) = pick("Schlaf", nn(d.sleepMin), nn(d.oSleepMin)) ?: (if (data?.noSleep?.contains(d.date) == true) 0.0 else null)
     fun deep(d: Day) = pick("Schlaf", nn(d.deepMin), nn(d.oDeepMin))
     fun rem(d: Day) = pick("Schlaf", nn(d.remMin), nn(d.oRemMin))
     fun awake(d: Day) = pick("Schlaf", nn(d.awakeMin), nn(d.oAwakeMin))
@@ -124,8 +125,11 @@ object Scores {
         // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
         val tempCap = d.tempDev?.takeIf { it > 0.3 && it < 5.0 }?.let { (100 - (it - 0.3) * 60).roundToInt().coerceIn(0, 100) }
         // Die Temperatur-Obergrenze gilt für beide Rechenwege – auch die gelernte Rechnung darf bei Fieber nicht „optimal“ melden
-        val form = ((if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null) ?: cal("form", weighted(f)))
+        val awakeAllNight = date in data.noSleep && d.sleepMin == null && d.oSleepMin == null
+        val form0 = ((if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null) ?: cal("form", weighted(f)))
             ?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
+        // Nacht durchgemacht: höchstens 40, auch wenn Puls und Temperatur gut aussehen – dem Körper fehlt die Erholung
+        val form = if (awakeAllNight) minOf(form0 ?: 35, 40) else form0
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
@@ -141,7 +145,7 @@ object Scores {
             s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
         // Gelernte Rechnung (gleiche Gewichtung wie Oura, aus deinen Faktoren) – sonst die eigene mit Skalen-Angleichung
-        val sleep = (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
+        val sleep = if (awakeAllNight) 0 else (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
         // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
         if (nap > 0 && sl != null && sleep != null) {
             // gleicher Rechenweg wie der Schlafwert selbst – sonst stimmt der ausgewiesene Bonus nicht
@@ -152,7 +156,18 @@ object Scores {
 
         val en = mutableListOf<Contrib>()
         var energy: Int? = null
-        if (form != null || sleep != null) {
+        if (awakeAllNight && date == today()) {
+            // Ohne Schlaf wurde nichts aufgeladen: das Energie-Konto von gestern läuft den ganzen Tag weiter
+            val y = data.days[dateMinus(date, 1)]?.energy ?: 40
+            val now = LocalTime.now(); var drain = 0.0
+            for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
+                drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+            val napGain = (nap * 0.2).coerceAtMost(30.0)
+            energy = clamp(y - drain + napGain).roundToInt()
+            en += Contrib("Stand gestern Abend", 0, y, "$y %")
+            en += Contrib("Durchgehend wach", 0, drain.roundToInt().coerceIn(0, 100), "−${drain.roundToInt()}")
+            if (nap > 0) en += Contrib("Nickerchen", 0, napGain.roundToInt(), "+${napGain.roundToInt()}")
+        } else if (form != null || sleep != null) {
             val start = min(100.0, 0.6 * (form ?: sleep!!) + 0.4 * (sleep ?: form!!) + 5)
             val act = (d.activeKcal ?: 0.0) / 30 + (d.activeMin ?: 0.0) * 0.15
             val wake = d.wakeH ?: 7.0

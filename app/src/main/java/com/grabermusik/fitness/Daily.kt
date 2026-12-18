@@ -257,11 +257,12 @@ object Daily {
     }
 
     // ---------------- Datenlücken: kurz sagen, warum Werte fehlen oder ungewöhnlich sind
-    data class Gap(val text: String, val route: String?)
+    data class Gap(val text: String, val route: String?, val action: String? = null)
     fun gaps(d: AppData, now: java.time.LocalTime = java.time.LocalTime.now()): List<Gap> {
         val t = d.day(today()); val out = mutableListOf<Gap>()
         val hourNow = now.hour
-        if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
+        if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht – Schlaf zählt heute als 0", null, "geschlafen")
+        else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen", if (hourNow >= 11) "durchgemacht" else null)
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out
     }
