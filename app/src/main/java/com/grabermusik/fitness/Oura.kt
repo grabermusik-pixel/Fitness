@@ -158,7 +158,9 @@ object Oura {
                 if (h != null) ouraTags.getOrPut(o.optString("start_day")) { mutableSetOf() } += h
             }
             // Ouras Aktivitätswert
-            opt("daily_activity") { o -> val sc = o.optInt("score", -1).takeIf { it >= 0 }; add(o.getString("day")) { it.copy(oActivity = sc) } }
+            opt("daily_activity") { o -> val sc = o.optInt("score", -1).takeIf { it >= 0 }; val ak = o.num("active_calories")
+                // höchster Wert zählt: liegt Oura über Uhr/Ring aus Health Connect, gilt Ouras Wert
+                add(o.getString("day")) { it.copy(oActivity = sc, oActiveKcal = ak, activeKcal = listOfNotNull(it.activeKcal, ak).maxOrNull()) } }
             // Ideale Schlafenszeit (Sekunden relativ zu Mitternacht, vor Mitternacht negativ)
             opt("sleep_time") { o -> o.optJSONObject("optimal_bedtime")?.let { b ->
                 fun h(k: String) = if (b.isNull(k)) null else (b.optDouble(k) / 3600).let { x -> if (x < 0) x + 24 else x }

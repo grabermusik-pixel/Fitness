@@ -178,13 +178,13 @@ class HealthRepo(private val ctx: Context) {
             .associate { it.startTime.epochSecond to ((it.result[StepsRecord.COUNT_TOTAL] ?: 0L) to (it.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0)) }
         val w = hours(watch); val r = hours(ring)
         return (w.keys + r.keys).distinct().groupBy { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toString() }.mapValues { (_, hs) ->
-            var steps = 0L; var kcal = 0.0; var anyK = false
+            var steps = 0L; var kW = 0.0; var kR = 0.0
             hs.forEach { h -> val a = w[h]; val b = r[h]; val day = Instant.ofEpochSecond(h).atZone(zone).hour in 7..22
-                if (a != null && (a.first > 0 || a.second > 0)) { steps += a.first
-                    // Kalorien: messen beide Geräte in der Stunde, zählt der Mittelwert (wie beim Schlaf); Schritte bleiben von der Uhr
-                    val k2 = if (b != null && b.second > 0 && a.second > 0) (a.second + b.second) / 2 else if (a.second > 0) a.second else if (day) b?.second ?: 0.0 else 0.0
-                    kcal += k2; if (k2 > 0) anyK = true }
-                else if (b != null && day) { if (b.first >= 50) steps += b.first; kcal += b.second; if (b.second > 0) anyK = true } }
+                kW += a?.second ?: 0.0; kR += b?.second ?: 0.0
+                if (a != null && (a.first > 0 || a.second > 0)) steps += a.first
+                else if (b != null && day && b.first >= 50) steps += b.first }
+            // Aktive Kalorien: der höchste Tageswert eines Geräts zählt – die anderen werden nicht dazugerechnet
+            val kcal = maxOf(kW, kR); val anyK = kcal > 0
             steps to (if (anyK) kcal else null)
         }
     }
@@ -202,7 +202,7 @@ class HealthRepo(private val ctx: Context) {
         val hs = try { hourly(LocalDate.now(), LocalDate.now(), zone, s)[k] } catch (e: Exception) { null }
         val fill = try { ringFill(LocalDate.now(), LocalDate.now(), zone, s)?.get(k) } catch (e: Exception) { null }
         store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(hourSteps = hs ?: day.hourSteps,
-            steps = fill?.first ?: r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = fill?.second ?: r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
+            steps = fill?.first ?: r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = listOfNotNull(fill?.second ?: r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal, day.oActiveKcal).maxOrNull(),
             floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
             activeMin = WorkoutMerge.activeMin(WorkoutMerge.dedupe(d.workouts), LocalDate.now())))) }
         return last
@@ -235,6 +235,8 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "Kalorien") { agg("Kalorien", setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeKcal = r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories) } } }
         // Stunden ohne Uhr füllt der Ring – für Schritte und aktive Kalorien gleich, beim schnellen wie beim vollen Abgleich
         safe(errors, "Auffüllen") { ringFill(from, to, zone, s)?.forEach { (k, v) -> upd(k) { it.copy(steps = v.first, activeKcal = v.second ?: it.activeKcal) } } }
+        // … und Ouras eigener Tageswert (direkte Verbindung) zählt als drittes Gerät mit
+        safe(errors, "Kalorien max") { var dd = from; while (!dd.isAfter(to)) { upd(dd.toString()) { x -> x.oActiveKcal?.let { o -> x.copy(activeKcal = maxOf(x.activeKcal ?: 0.0, o)) } ?: x }; dd = dd.plusDays(1) } }
         safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
         safe(errors, "Etagen") { agg("Etagen", setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(floors = r.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]) } } }
         // Gewicht und Körperzusammensetzung nur von der Waage – Uhr-App oder Ring tragen sonst Profilwerte und Grundumsatz bei

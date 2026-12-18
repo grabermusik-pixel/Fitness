@@ -57,6 +57,7 @@ data class Day(
     val oSpo2: Double? = null,
     val bdi: Double? = null,            // Atemaussetzer-Index (Breathing Disturbance Index)
     val oActivity: Int? = null,         // Ouras Aktivitätswert
+    val oActiveKcal: Double? = null,    // Ouras aktive Kalorien des Tages
     val oContrib: Map<String, Int> = emptyMap(),   // Ouras Einzelfaktoren (r_… Tagesform, s_… Schlaf) – nur zur Erklärung
     val oBedFrom: Double? = null,       // Ouras ideale Schlafenszeit (Stunde, z. B. 22.0)
     val oBedTo: Double? = null,
