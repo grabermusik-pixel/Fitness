@@ -128,8 +128,16 @@ object Scores {
         val awakeAllNight = date in data.noSleep && d.sleepMin == null && d.oSleepMin == null
         val form0 = ((if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null) ?: cal("form", weighted(f)))
             ?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
-        // Nacht durchgemacht: höchstens 40, auch wenn Puls und Temperatur gut aussehen – dem Körper fehlt die Erholung
-        val form = if (awakeAllNight) minOf(form0 ?: 35, 40) else form0
+        // Nacht durchgemacht: Ausgangspunkt ist die Tagesform von gestern (sonst dein Schnitt der letzten 14 Tage).
+        // Davon gehen 30 Punkte für die fehlende Nacht ab und bis zu 20 weitere für Schlaf, der schon vorher fehlte (1 Punkt je 30 Min.).
+        val form = if (awakeAllNight) {
+            val y = dateMinus(date, 1)
+            val before = data.days[y]?.form ?: (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.form }.takeIf { it.isNotEmpty() }?.average()?.roundToInt() ?: 70
+            val debt = ((Daily.sleepDebt(data, y)?.second ?: 0.0) / 30).coerceAtMost(20.0)
+            val cap = (before - 30 - debt).roundToInt().coerceIn(10, 50)
+            f += Contrib("Nacht durchgemacht", 0, cap, "Gestern $before · −30 für die Nacht" + (if (debt >= 1) " · −${debt.roundToInt()} für Schlafdefizit" else ""))
+            minOf(form0 ?: cap, cap)
+        } else form0
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
