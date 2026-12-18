@@ -85,10 +85,11 @@ object Insights {
     data class Stress(val stressMin: Double?, val recoveryMin: Double?, val dayText: String, val resilience: String?, val resilienceScore: Int?, val cumulative: String?, val cumulativeScore: Int?, val cumulativeText: String)
     fun stress(data: AppData): Stress {
         val t = d(data, 0)
+        val sn = t.stressNet
         val dayText = when {
-            t.stressNet == null -> "Noch kein Tagespuls von heute"
-            t.stressNet < 30 && (t.recoveryMin ?: 0.0) > 60 -> "Entspannter Tag"
-            t.stressNet > (t.recoveryMin ?: 0.0) * 1.5 && t.stressNet > 60 -> "Stressiger Tag – plane eine Pause ein"
+            sn == null -> "Noch kein Tagespuls von heute"
+            sn < 30 && (t.recoveryMin ?: 0.0) > 60 -> "Entspannter Tag"
+            sn > (t.recoveryMin ?: 0.0) * 1.5 && sn > 60 -> "Stressiger Tag – plane eine Pause ein"
             else -> "Ausgeglichen"
         }
         // Resilienz und kumulativer Stress kommen aus einer Quelle (StressLogic), damit Seiten, Coach und Fragen dasselbe sagen

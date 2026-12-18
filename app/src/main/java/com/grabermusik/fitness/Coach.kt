@@ -162,7 +162,7 @@ object Coach {
         }
         // Stress
         val sx = Insights.stress(data)
-        if ((sx.stressNet ?: 0.0) > 60 && (sx.stressNet ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressNet!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
+        if ((sx.stressMin ?: 0.0) > 60 && (sx.stressMin ?: 0.0) > (sx.recoveryMin ?: 0.0)) out += Rec("atmen", "5 Minuten Atemübung", "Heute schon ${sx.stressMin!!.roundToInt()} Minuten Stress. Ruhiges Atmen senkt den Puls messbar.", "Stress tagsüber", 0.75, "atem:Entspannen")
         if (sx.cumulative == "Hoch") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
         // Körper
         val body = Body.latest(data, 60)

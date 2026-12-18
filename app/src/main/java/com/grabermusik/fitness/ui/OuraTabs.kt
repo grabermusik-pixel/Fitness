@@ -146,7 +146,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     ScoreBubble(Glyph.CROWN, t.sleepScore?.toString() ?: "–", "Schlaf", sz) { open("Schlafwert") }
                     ScoreBubble(Glyph.FLAME, act?.first?.toString() ?: "–", "Aktivität", sz) { nav.go("aktivitaet") }
                     ScoreBubble(Glyph.HEART, hr?.first?.toString() ?: "–", "Puls", sz) { nav.go("herz") }
-                    ScoreBubble(Glyph.WAVES, if (t.stressNet == null) "–" else t.stressNet.roundToInt().let { m -> if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }, "Stress", sz) { nav.go("stress") }
+                    ScoreBubble(Glyph.WAVES, t.stressNet?.roundToInt().let { m -> if (m == null) "–" else if (m >= 60) "${m / 60}h${"%02d".format(m % 60)}" else "${m}m" }, "Stress", sz) { nav.go("stress") }
                     ScoreBubble(Glyph.PULSE, t.energy?.let { "$it" } ?: "–", "Energie", sz) { open("Energie") }
                 }
             }
