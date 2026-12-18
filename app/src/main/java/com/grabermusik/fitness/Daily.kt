@@ -79,14 +79,15 @@ object Daily {
         // Überschrift nach Tageszeit und Tempo: Wo stehst du im Vergleich zu dem, was um diese Uhrzeit üblich wäre?
         val isToday = date == today()
         val nowH = if (isToday) java.time.LocalTime.now().let { it.hour + it.minute / 60.0 } else 23.0
-        val wake = (t.wakeH ?: 7.0).coerceIn(4.0, 11.0)
-        val expected = ((nowH - wake) / (22.0 - wake)).coerceIn(0.05, 1.0)       // Anteil des Ziels, der jetzt geschafft sein sollte
+        // Nach einer langen Nacht beginnt der Tag später: bis 15 Uhr gilt die echte Aufwachzeit, der Tag endet dann entsprechend später
+        val wake = (t.wakeH ?: 7.0).coerceIn(4.0, 15.0)
+        val expected = ((nowH - wake) / (maxOf(22.0, wake + 12).coerceAtMost(24.0) - wake)).coerceIn(0.05, 1.0)       // Anteil des Ziels, der jetzt geschafft sein sollte
         val pace = k / (target * expected).coerceAtLeast(1.0)
         val easy = Scores.monitor(d, date).level >= 1 || LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
         val head = when {
             k >= target -> if (k >= target * 1.3) "Ziel übertroffen" else "Ziel erreicht"
             !isToday -> if (k >= target * 0.6) "Knapp verfehlt" else "Ruhiger Tag"
-            nowH < 11 -> if (pace >= 1.0) "Starker Start" else "Der Tag beginnt"
+            nowH < maxOf(11.0, wake + 2) -> if (pace >= 1.0) "Starker Start" else "Der Tag beginnt"
             nowH >= 19 -> when { k >= target * 0.8 -> "Fast geschafft"; k >= target * 0.5 -> "Endspurt"; easy -> "Erholung geht vor"; else -> "Ruhiger Tag" }
             pace >= 1.15 -> "Voraus im Plan"
             pace >= 0.85 -> "Gut im Plan"

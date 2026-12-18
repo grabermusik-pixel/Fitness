@@ -361,7 +361,7 @@ class HealthRepo(private val ctx: Context) {
             recs.groupBy { it.metadata.dataOrigin.packageName }.forEach { (src, list) ->
                 list.groupBy { dayOf(it.endTime) }.forEach { (k, l) ->
                     val main = l.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!
-                    val mainIsNap = main.startTime.atZone(zone).hour in 9..20 && Duration.between(main.startTime, main.endTime).toHours() < 5
+                    val mainIsNap = main.startTime.atZone(zone).hour in 9..20 && Duration.between(main.startTime, main.endTime).toMinutes() < 180
                     val naps = l.filter { (it !== main || mainIsNap) && it.startTime.atZone(zone).hour in 9..21 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
                     naps.forEach { napEps.getOrPut(k) { mutableListOf() } += SleepMerge.Nap(it.startTime, it.endTime, asleep(it)) }
                     val nightParts = l.filter { it !in naps }

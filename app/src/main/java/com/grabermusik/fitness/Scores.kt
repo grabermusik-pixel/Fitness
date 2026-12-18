@@ -177,6 +177,16 @@ object Scores {
             en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
             if (nap > 0) en += Contrib("Nickerchen", 0, napGain.coerceIn(0.0, 100.0).roundToInt(), "+${napGain.roundToInt()}")
             }
+        } else if (date == today() && LocalTime.now().hour < 15) {
+            // Noch nicht geschlafen (lange Nacht, Auftritt): das Energie-Konto von gestern läuft weiter, statt leer zu bleiben
+            data.days[dateMinus(date, 1)]?.energy?.let { y ->
+                val now = LocalTime.now(); var drain = 0.0
+                for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
+                    drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+                energy = clamp(y - drain).roundToInt()
+                en += Contrib("Stand gestern Abend", 0, y, "$y %")
+                en += Contrib("Seit Mitternacht wach", 0, drain.roundToInt().coerceIn(0, 100), "−${drain.roundToInt()}")
+            }
         }
         fun fit(l: List<Contrib>) = l.map { it.copy(score = it.score.coerceIn(0, 100)) }
         return ScoreResult(form, sleep, energy, fit(f), fit(s), fit(en))
