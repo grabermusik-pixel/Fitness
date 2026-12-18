@@ -40,7 +40,7 @@ fun BrainCard(vm: MainVm, d: AppData, nav: Nav) {
         Spacer(Modifier.height(4.dp))
         T(f.title, 17, FontWeight.SemiBold, Color.White)
         T(f.text, 14, color = Color.White.copy(alpha = 0.85f), lh = 1.35f)
-        val tg = remember(d.days) { Insights.strainTarget(d, d.day(today()).form) }
+        val tg = androidx.compose.runtime.remember(d.days) { Insights.strainTarget(d, d.day(today()).form) }
         Spacer(Modifier.height(8.dp)); T("Belastung heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()} · ${tg.text}", 13, FontWeight.Medium, col, lh = 1.3f)
         r.tomorrow?.let { Spacer(Modifier.height(4.dp)); T("Vorhersage Tagesform morgen: ${it.form}", 13, color = Color.White.copy(alpha = 0.75f)) }
     }
