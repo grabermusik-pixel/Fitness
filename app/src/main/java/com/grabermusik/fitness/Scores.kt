@@ -123,7 +123,9 @@ object Scores {
         }
         // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
         val tempCap = d.tempDev?.takeIf { it > 0.3 && it < 5.0 }?.let { (100 - (it - 0.3) * 60).roundToInt().coerceIn(0, 100) }
-        val form = cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
+        // Mit Oura-Verbindung gilt Ouras eigene Tagesform, sobald sie da ist – die App rechnet nur, solange sie noch fehlt
+        val form = (if (!raw && data.settings.ouraAccess.isNotBlank()) d.ouraReadiness else null)
+            ?: cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }

@@ -195,7 +195,25 @@ class HealthRepo(private val ctx: Context) {
         suspend fun agg(metric: String, m: Set<androidx.health.connect.client.aggregate.AggregateMetric<*>>) =
             client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(m, TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()), Period.ofDays(1), origin(s, metric)))
 
-        safe(errors, "Schritte") { agg("Schritte", setOf(StepsRecord.COUNT_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(steps = r.result[StepsRecord.COUNT_TOTAL]) } } }
+        safe(errors, "Schritte") {
+            val ringPk = store.value.origins["Schritte"].orEmpty().firstOrNull { it.contains("ouraring", true) }
+            val auto = (s.sources["Schritte"] ?: "auto") == "auto"
+            if (!auto || ringPk == null) agg("Schritte", setOf(StepsRecord.COUNT_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(steps = r.result[StepsRecord.COUNT_TOTAL]) } }
+            else {
+                // Stundenweise: Uhr hat Vorrang; Stunden ohne Uhr (abgelegt, beim Laden) füllt der Ring – nie doppelt gezählt
+                suspend fun hourly(o: Set<androidx.health.connect.client.records.metadata.DataOrigin>) =
+                    client.aggregateGroupByDuration(androidx.health.connect.client.request.AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL),
+                        TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant()), java.time.Duration.ofHours(1), o))
+                        .associate { it.startTime.epochSecond to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+                val w = hourly(origin(s, "Schritte")); val r = hourly(setOf(androidx.health.connect.client.records.metadata.DataOrigin(ringPk)))
+                (w.keys + r.keys).groupBy { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toString() }.forEach { (k, hours) ->
+                    // Ring nur tagsüber (7–23 Uhr) und ab 50 Schritten – Umdrehen im Bett zählt nicht als Gehen
+                    fun ringOk(h: Long, v: Long) = v >= 50 && Instant.ofEpochSecond(h).atZone(zone).hour in 7..22
+                    val total = hours.distinct().sumOf { h -> (w[h] ?: 0L).takeIf { it > 0 } ?: (r[h] ?: 0L).takeIf { ringOk(h, it) } ?: 0L }
+                    upd(k) { it.copy(steps = total) }
+                }
+            }
+        }
         safe(errors, "Distanz") { agg("Distanz", setOf(DistanceRecord.DISTANCE_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(distanceM = r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters) } } }
         safe(errors, "Kalorien") { agg("Kalorien", setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeKcal = r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories) } } }
         safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
