@@ -79,6 +79,7 @@ data class Day(
     val bpDia: Double? = null,
     val comp: Map<String, Double> = emptyMap(),   // Körperwerte aus Health Connect (Fitdays)
     val hourSteps: List<Int> = emptyList(),
+    val ringHours: List<Int> = emptyList(),   // Stunden, deren Schritte nur der Ring gezählt hat
     val spo2: Double? = null,
     val stressCurve: List<Int> = emptyList(), // je Viertelstunde: -1 keine Daten, 0 Ruhe, 1 entspannt, 2 angespannt, 3 Stress
     val stressAfterMin: Double? = null,

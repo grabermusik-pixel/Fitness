@@ -289,7 +289,7 @@ object Daily {
         val hourNow = now.hour
         if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht erkannt – Schlaf zählt heute als 0", null, "geschlafen")
         else if (d.asked["schlaf:${today()}"] == "ringlos" && t.sleepMin == null) out += Gap("Ring letzte Nacht nicht getragen – heute ohne Schlafwert und Tagesform", null)
-        else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen", if (hourNow >= 11) "durchgemacht" else null)
+        else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out
     }

@@ -271,6 +271,7 @@ fun StressScreen(d: AppData, nav: Nav) {
                 Tile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
             }
             if ((t.stressAfterMin ?: 0.0) >= 1) { Spacer(Modifier.height(12.dp)); Tile("Erhöht nach Aktivität", "${t.stressAfterMin!!.roundToInt()} Min.", Modifier.fillMaxWidth()) }
+            t.stressGigMin?.takeIf { it >= 1 }?.let { Spacer(Modifier.height(12.dp)); Tile("Auftritt – nicht als Stress gezählt", "${it.roundToInt()} Min.", Modifier.fillMaxWidth()) }
             remember(d.days) { Daily.longStress(d) }?.let { ls ->
                 val col = listOf(Color(0xFF8CC7B8), Color(0xFFE8C36A), Color(0xFFE58A6B))[ls.level]
                 Spacer(Modifier.height(16.dp))

@@ -94,4 +94,44 @@ class SituTest {
         val sick = a.copy(journal = (1L..3L).associate { dateMinus(t, it) to listOf("Krank") })
         assertEquals("ohne die drei kranken Tage", 55.0, Scores.baseline(sick, t) { it.restingHr }.average(), 0.01)
     }
+
+    @Test fun ringZaehltNurSolangeWach() {
+        // normale Nacht 23:30–7:00
+        val n = mapOf(t to Day(t, bedH = 23.5, wakeH = 7.0))
+        assertTrue(Situ.asleep(n, t, 3.5)); assertFalse(Situ.asleep(n, t, 7.5))
+        assertTrue("Abend davor ab 23:30", Situ.asleep(n, y, 23.9)); assertFalse(Situ.asleep(n, y, 22.5))
+        // nach dem Auftritt um 4 Uhr ins Bett (intern 28), auf um 11
+        val g = mapOf(t to Day(t, bedH = 28.0, wakeH = 11.0))
+        assertFalse("bis 4 Uhr wach", Situ.asleep(g, t, 2.5)); assertTrue(Situ.asleep(g, t, 6.5)); assertFalse(Situ.asleep(g, t, 11.5))
+        assertFalse("am Vorabend wach", Situ.asleep(g, y, 23.5))
+        // Nacht durchgemacht, Hauptschlaf 13–18 Uhr
+        val dsl = mapOf(t to Day(t, bedH = 13.0, wakeH = 18.0))
+        assertFalse(Situ.asleep(dsl, t, 3.5)); assertTrue(Situ.asleep(dsl, t, 15.5)); assertFalse(Situ.asleep(dsl, y, 20.5))
+        // kein Schlaf bekannt: nie „schläft“
+        assertFalse(Situ.asleep(emptyMap(), t, 3.5))
+    }
+
+    @Test fun fahrtStattSchritte() {
+        val d = Day(y, hourSteps = steps(14..15 to 900, 9..9 to 400), ringHours = listOf(9, 14, 15))
+        assertEquals(Triple(14, 15, 1800), Situ.ringBlock(d))
+        val a = AppData(days = mapOf(y to d))
+        val q = Situ.open(a).single { it.id.startsWith("fahrt:") }
+        assertEquals("fahrt:$y:14-15", q.id)
+        val b = Situ.answer(a, q.id, "fahrt")
+        assertEquals(setOf("$y|14", "$y|15"), Situ.rideHours(b))
+        assertTrue("zu Fuß: nichts wird gestrichen", Situ.rideHours(Situ.answer(a, q.id, "fuss")).isEmpty())
+        assertFalse("abgeschaltet: keine Frage mehr", Situ.open(Situ.answer(a, q.id, "aus").copy(days = mapOf(t to d.copy(date = t)))).any { it.id.startsWith("fahrt") })
+        // unter 1.000 Schritten keine Frage
+        assertNull(Situ.ringBlock(Day(y, hourSteps = steps(14..14 to 600), ringHours = listOf(14))))
+    }
+
+    @Test fun radarMilderNachAlkoholOderSauna() {
+        val base = (1L..10L).associate { n -> dateMinus(t, n).let { it to Day(it, restingHr = 55.0, hrv = 60.0, resp = 14.0) } }
+        val a = AppData(days = base + (t to Day(t, restingHr = 55.0, hrv = 60.0, resp = 14.0, tempDev = 0.45)))
+        assertEquals("Temperatur +0,45 allein: Stufe 1", 1, Scores.monitor(a, t).level)
+        assertEquals("nach Sauna: unauffällig", 0, Scores.monitor(a.copy(journal = mapOf(y to listOf("Sauna"))), t).level)
+        val hot = a.copy(days = base + (t to Day(t, restingHr = 55.0, hrv = 60.0, resp = 14.0, tempDev = 0.7)))
+        assertEquals(2, Scores.monitor(hot, t).level)
+        assertEquals("nach Alkohol eine Stufe milder, aber nicht weg", 1, Scores.monitor(hot.copy(journal = mapOf(y to listOf("Alkohol"))), t).level)
+    }
 }

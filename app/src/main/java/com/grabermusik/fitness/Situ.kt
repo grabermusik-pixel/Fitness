@@ -40,6 +40,39 @@ object Situ {
         return if (days === a.days && z == a.zone) a else a.copy(days = days, zone = z)
     }
 
+    /**
+     * Schläfst du in dieser Stunde? Einschlafzeit: 12–24 = am Abend davor (oder Hauptschlaf am selben Tag), ab 24 = nach Mitternacht (28 = 4 Uhr).
+     * Der Ring zählt Schritte nur, solange du wach bist – ohne feste Uhrzeiten.
+     */
+    fun asleep(days: Map<String, Day>, date: String, h: Double): Boolean {
+        val today = days[date]; val next = days[dateMinus(date, -1)]
+        val wake = today?.wakeH; val bed = today?.bedH
+        if (wake != null) {
+            if (bed == null) { if (h < wake) return true }
+            else if (bed >= 24) { if (h >= bed - 24 && h < wake) return true }      // nach Mitternacht eingeschlafen: vorher warst du wach
+            else if (bed < wake) { if (h >= bed && h < wake) return true }          // Hauptschlaf am Tag (z. B. 13–18 Uhr nach einer langen Nacht)
+            else if (h < wake) return true                                          // am Vorabend eingeschlafen
+        }
+        // Nacht, die an diesem Abend beginnt (gehört zum nächsten Tag)
+        val nb = next?.bedH; val nw = next?.wakeH
+        return nb != null && nb < 24 && (nw == null || nb > nw) && h >= nb
+    }
+
+    /** Als Fahrt gemeldete Stunden: „Datum|Stunde“. Kennung der Frage: fahrt:Datum:von-bis */
+    fun rideHours(a: AppData): Set<String> = a.asked.filter { it.key.startsWith("fahrt:") && it.value == "fahrt" }.keys.flatMap { id ->
+        val p = id.split(":"); val r = p.getOrNull(2)?.split("-")?.mapNotNull { it.toIntOrNull() }
+        if (p.size == 3 && r != null && r.size == 2) (r[0]..r[1]).map { "${p[1]}|$it" } else emptyList() }.toSet()
+
+    /** Größter zusammenhängender Block, in dem nur der Ring Schritte gezählt hat (ab 1.000 Schritten). */
+    fun ringBlock(d: Day): Triple<Int, Int, Int>? {
+        var best: Triple<Int, Int, Int>? = null; var start = -1; var sum = 0
+        for (h in 0..24) {
+            if (h < 24 && h in d.ringHours) { if (start < 0) { start = h; sum = 0 }; sum += d.hourSteps.getOrElse(h) { 0 } }
+            else if (start >= 0) { if (sum >= 1000 && sum > (best?.third ?: 0)) best = Triple(start, h - 1, sum); start = -1 }
+        }
+        return best
+    }
+
     /** Offene Rückfragen, wichtigste zuerst. */
     fun open(a: AppData): List<Q> {
         val out = mutableListOf<Q>(); val t = today(); val y = dateMinus(t, 1); val now = LocalTime.now().hour
@@ -60,7 +93,7 @@ object Situ {
         // Zeitzone gewechselt
         val zone = ZoneId.systemDefault().id
         if (a.zone.isNotEmpty() && a.zone != zone)
-            out += Q("zone:$zone", "Neue Zeitzone erkannt", "Dein Handy läuft jetzt in einer anderen Zeitzone. Auf Reisen bewerte ich Schlafzeiten ein paar Tage lang nicht.", listOf("Ja, ich bin auf Reise" to "ja", "Nein" to "nein"))
+            out += Q("zone:$zone:$t", "Neue Zeitzone erkannt", "Dein Handy läuft jetzt in einer anderen Zeitzone. Auf Reisen bewerte ich Schlafzeiten ein paar Tage lang nicht.", listOf("Ja, ich bin auf Reise" to "ja", "Nein" to "nein"))
         // Gewichtssprung: warst das du?
         for (k in listOf(t, y)) { val w = a.days[k]?.weight ?: continue
             if (k in a.weightIgnore) continue
@@ -69,17 +102,26 @@ object Situ {
             val med = prev.sorted()[prev.size / 2]
             if (abs(w - med) >= maxOf(3.0, med * 0.04))
                 out += Q("gewicht:$k", "Gewicht ${String.format(java.util.Locale.GERMANY, "%.1f", w)} kg – warst das du?", "Das weicht stark von deinen letzten Messungen ab (zuletzt etwa ${String.format(java.util.Locale.GERMANY, "%.1f", med)} kg).", listOf("Ja, das bin ich" to "ja", "Nein, jemand anderes" to "nein")) }
+        // Nur der Ring hat Schritte gezählt: zu Fuß – oder Erschütterungen im Auto, Zug oder auf dem Rad?
+        if (a.asked["fahrt:aus"] == null) for (k in listOf(t, y)) { val b = a.days[k]?.let { ringBlock(it) } ?: continue
+            if (a.asked.keys.any { it.startsWith("fahrt:$k:") }) continue      // je Tag nur eine Frage
+            out += Q("fahrt:$k:${b.first}-${b.second}", (if (k == t) "Heute" else "Gestern") + " ${b.first}–${b.second + 1} Uhr: zu Fuß oder Fahrt?",
+                "In dieser Zeit hat nur der Ring Schritte gezählt (${b.third}). Bei einer Fahrt können das Erschütterungen sein – dann zähle ich sie nicht.",
+                listOf("Zu Fuß" to "fuss", "War eine Fahrt" to "fahrt", "Nicht mehr fragen" to "aus"))
+            break }
         return out.filter { it.id !in a.asked }
     }
 
     /** Antwort speichern und die Auswertung entsprechend anpassen. „skip“ heißt weggeklickt. */
     fun answer(a0: AppData, id: String, ans: String): AppData {
         var a = a0.copy(asked = (a0.asked + (id to ans)).toList().takeLast(200).toMap())
+        if (id.startsWith("fahrt:") && ans == "aus") a = a.copy(asked = a.asked + ("fahrt:aus" to "1"))
         val key = id.substringAfter(':'); val t = today(); val y = dateMinus(t, 1)
         when (id.substringBefore(':')) {
             "gig" -> if (ans == "ja") a = tag(a, key, GIG)
             "grund" -> when (ans) { "alkohol" -> a = tag(a, y, "Alkohol"); "sauna" -> a = tag(a, y, "Sauna"); "krank" -> a = tag(a, t, "Krank") }
             "schlaf" -> if (ans == "wach") a = a.copy(noSleep = (a.noSleep - "!$key" + key).distinct().takeLast(60))
+            // auch weggeklickt gilt die neue Zeitzone als bekannt – sonst käme die Frage bei der Rückreise nie wieder
             "zone" -> { a = a.copy(zone = ZoneId.systemDefault().id); if (ans == "ja") a = tag(a, t, "Reise") }
             "gewicht" -> if (ans == "nein") a = a.copy(weightIgnore = (a.weightIgnore + key).distinct().takeLast(60))
         }

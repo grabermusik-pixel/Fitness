@@ -188,7 +188,9 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     Spacer(Modifier.height(10.dp))
                     q.options.chunked(2).forEach { row -> Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (label, ans) -> Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.16f))
-                            .clickable { vm.update { a -> Situ.answer(a, q.id, ans) } }.padding(horizontal = 10.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { T(label, 14, FontWeight.Medium, Color.White) } }
+                            .clickable { vm.update { a -> Situ.answer(a, q.id, ans) }
+                                // gemeldete Fahrt: Schritte sofort neu abgleichen, damit die Stunden herausfallen
+                                if (ans == "fahrt") vm.sync() }.padding(horizontal = 10.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { T(label, 14, FontWeight.Medium, Color.White) } }
                         if (row.size == 1) Spacer(Modifier.weight(1f)) } }
                 }
             }
