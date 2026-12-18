@@ -123,7 +123,8 @@ object Scores {
         }
         // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
         val tempCap = d.tempDev?.takeIf { it > 0.3 && it < 5.0 }?.let { (100 - (it - 0.3) * 60).roundToInt().coerceIn(0, 100) }
-        val form = cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
+        val form = (if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null)
+            ?: cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
@@ -138,7 +139,8 @@ object Scores {
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
             s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
         }
-        val sleep = cal("sleep", weighted(s))
+        // Gelernte Rechnung (gleiche Gewichtung wie Oura, aus deinen Faktoren) – sonst die eigene mit Skalen-Angleichung
+        val sleep = (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
         // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
         if (nap > 0 && sl != null && sleep != null) {
             val night = cal("sleep", weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it }))

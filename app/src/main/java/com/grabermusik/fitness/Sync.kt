@@ -65,7 +65,7 @@ object Engine {
         val ouraFirst = Oura.connected(store.value.settings) && !store.value.settings.ouraFull
         val oErr = Oura.sync(store, if (backfill || ouraFirst) 120 else 14)
         oErr?.let { errs += it }
-        if (Oura.connected(store.value.settings)) store.update { Calibrate.fit(it) }
+        if (Oura.connected(store.value.settings)) store.update { Model.update(Calibrate.fit(it)) }
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
         store.update { (if (backfill || (ouraFirst && oErr == null) || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         if (ouraFirst && oErr == null) store.update { it.copy(settings = it.settings.copy(ouraFull = true)) }

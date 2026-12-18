@@ -82,15 +82,17 @@ object Oura {
             get("$base/daily_readiness?$q", t).optJSONArray("data")?.let { a ->
                 for (i in 0 until a.length()) { val o = a.getJSONObject(i)
                     val score = o.optInt("score", -1).takeIf { it >= 0 }
+                    val rc = o.optJSONObject("contributors")?.let { c -> c.keys().asSequence().mapNotNull { kk -> c.optInt(kk, -1).takeIf { it >= 0 }?.let { "r_$kk" to it } }.toMap() }.orEmpty()
                     val temp = if (o.isNull("temperature_deviation")) null else o.optDouble("temperature_deviation")
                     // Ouras Temperatur zählt wie ein Gerät: gemittelt mit Uhr/Ring aus Health Connect und eigener Eingabe
-                    add(o.getString("day")) { it.copy(ouraReadiness = score, tempDevOura = temp,
+                    add(o.getString("day")) { it.copy(ouraReadiness = score, tempDevOura = temp, oContrib = it.oContrib.filterKeys { k -> !k.startsWith("r_") } + rc,
                         tempDev = listOfNotNull(it.tempDevice, temp, it.tempManual).takeIf { l -> l.isNotEmpty() }?.average() ?: it.tempDev,
                         tempSrc = if (temp != null) listOfNotNull(it.tempSrc?.takeIf { s -> !s.contains("Oura") }, "Oura").joinToString(" + ") else it.tempSrc) } }
             }
             get("$base/daily_sleep?$q", t).optJSONArray("data")?.let { a ->
                 for (i in 0 until a.length()) { val o = a.getJSONObject(i)
-                    add(o.getString("day")) { it.copy(ouraSleep = o.optInt("score", -1).takeIf { s -> s >= 0 }) } }
+                    val sc = o.optJSONObject("contributors")?.let { c -> c.keys().asSequence().mapNotNull { kk -> c.optInt(kk, -1).takeIf { it >= 0 }?.let { "s_$kk" to it } }.toMap() }.orEmpty()
+                    add(o.getString("day")) { it.copy(ouraSleep = o.optInt("score", -1).takeIf { s -> s >= 0 }, oContrib = it.oContrib.filterKeys { k -> !k.startsWith("s_") } + sc) } }
             }
             get("$base/sleep?$q", t).optJSONArray("data")?.let { a ->
                 val best = mutableMapOf<String, JSONObject>()

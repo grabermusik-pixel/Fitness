@@ -57,6 +57,7 @@ data class Day(
     val oSpo2: Double? = null,
     val bdi: Double? = null,            // Atemaussetzer-Index (Breathing Disturbance Index)
     val oActivity: Int? = null,         // Ouras Aktivitätswert
+    val oContrib: Map<String, Int> = emptyMap(),   // Ouras Einzelfaktoren (r_… Tagesform, s_… Schlaf) – nur zur Erklärung
     val oBedFrom: Double? = null,       // Ouras ideale Schlafenszeit (Stunde, z. B. 22.0)
     val oBedTo: Double? = null,
     val tempSrc: String? = null,        // welche Geräte die Temperatur gemessen haben
@@ -159,6 +160,7 @@ data class Settings(
     val ouraRefresh: String = "",
     val ouraExpires: Long = 0,
     val ouraFull: Boolean = false,
+    val models: Map<String, ScoreModel> = emptyMap(),   // gelernte Gewichtung je Wert ("form", "sleep")
     val ouraSyncedAt: Long = 0,         // letzter erfolgreicher Abruf
     val ouraError: String = "",         // letzter Fehler beim Abruf      // einmal 120 Tage von Oura geholt und alles neu bewertet
     val onboarded: Boolean = false,
@@ -347,3 +349,7 @@ data class HomeHint(val id: Int, val type: String? = null, val title: String, va
 /** Automatisch erkannte Aktivität (z. B. „Gehen, 12 Min.“), die bestätigt oder bearbeitet werden kann. */
 @Serializable
 data class Detected(val id: String, val sport: String, val start: Long, val durationMin: Double, val kcal: Double? = null, val source: String = "Oura")
+
+/** Gelernte Rechnung: Wert = b + Σ beta·Faktor. Aus eigenen Faktoren so gewichtet, dass im Mittel Ouras Wert herauskommt. */
+@Serializable
+data class ScoreModel(val beta: Map<String, Double>, val b: Double, val n: Int, val maeOld: Double, val maeNew: Double, val at: String)

@@ -234,12 +234,26 @@ private fun OuraWhy(d: AppData, form: Boolean, calN: Int) {
             if ((t.sleepSrc ?: "").contains("+")) add("Die App mittelt den Schlaf von ${t.sleepSrc} – Oura sieht nur den Ring.")
             add("Schlafphasen kommen über Health Connect etwas gröber an als in Ouras App.")
         }
-        if (calN < 14) add("Die Angleichung an Ouras Skala lernt noch ($calN von 14 Tagen).")
+        // Faktor für Faktor: wo rechnet die App anders als Oura?
+        val parts = Scores.compute(d, k).let { if (form) it.formParts else it.sleepParts }
+        parts.mapNotNull { c -> Model.MAP[c.name]?.let { ok -> t.oContrib[ok]?.let { o -> Triple(c.name, c.score, o) } } }
+            .filter { kotlin.math.abs(it.second - it.third) >= 12 }.sortedByDescending { kotlin.math.abs(it.second - it.third) }.take(3)
+            .forEach { (n, a, o) -> add("$n: App $a, Oura $o Punkte.") }
+        val m = d.settings.models[if (form) "form" else "sleep"]
+        if (m == null && calN < 14) add("Die Angleichung an Ouras Skala lernt noch ($calN von 14 Tagen).")
         if (size == 0) add("Die App rechnet mit Ring und Uhr, Oura nur mit dem Ring – daraus entstehen kleine Unterschiede.")
     }
+    val model = d.settings.models[if (form) "form" else "sleep"]
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(p.text.copy(alpha = 0.06f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         T(if (kotlin.math.abs(diff) < 3) "App $own · Oura $oura" else "App $own · Oura $oura – warum ${if (up) "höher" else "tiefer"}?", 13, FontWeight.SemiBold)
         reasons.forEach { T("• $it", 13, color = p.muted) }
+        // Gelernte Rechnung offenlegen
+        if (model != null) {
+            Spacer(Modifier.height(4.dp))
+            T("Gelernte Rechnung aus ${model.n} Tagen: Abweichung zu Oura im Mittel ${model.maeOld.roundToInt()} → ${model.maeNew.roundToInt()} Punkte.", 12, color = p.muted)
+            val sum = model.beta.values.sum().coerceAtLeast(1e-6)
+            T("Gewichtung: " + model.beta.entries.sortedByDescending { it.value }.take(5).joinToString(" · ") { "${it.key} ${(it.value / sum * 100).roundToInt()} %" }, 12, color = p.muted)
+        } else T("Gelernte Rechnung: noch nicht aktiv – sie braucht mindestens 21 Tage mit Oura-Wert und muss Oura auf neuen Tagen besser treffen als die bisherige.", 12, color = p.muted)
     }
 }
 
