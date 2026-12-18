@@ -83,6 +83,8 @@ object Brain {
         while (dd.isBefore(LocalDate.now())) {
             val d = a.days[dd.toString()]; val n = a.days[dd.plusDays(1).toString()]; dd = dd.plusDays(1)
             if (d == null || n == null) continue
+            // durchgemachte Nächte sind Ausreißer mit gesetzten Werten – daraus soll die Analyse keine Zusammenhänge lernen
+            if (n.date in a.noSleep || d.date in a.noSleep) continue
             val y = t.f(a, n)?.takeIf { it.isFinite() } ?: continue
             val x = VARS.map { raw(a, it, d, n) }
             if (x.count { it != null } >= 3) rows += x to y

@@ -39,7 +39,7 @@ object Coach {
             val d = data.day(dd.toString()); val n = data.day(dd.plusDays(1).toString())
             val y = (if (target == "Tagesform") n.form else n.sleepScore)?.toDouble()
             dd = dd.plusDays(1)
-            if (y == null) continue
+            if (y == null || n.date in data.noSleep || d.date in data.noSleep) continue
             val x = feats.map { it.f(data, d, n) }
             if (x.take(BASE.size).count { it != null } < 2) continue
             rows += x.map { it ?: Double.NaN }.toDoubleArray() to y

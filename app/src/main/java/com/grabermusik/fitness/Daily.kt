@@ -270,7 +270,13 @@ object Daily {
             if (n == 0L && java.time.LocalTime.now().hour < 9) continue
             val awakeHours = (1..5).count { h -> t.hourSteps.getOrElse(h) { 0 } >= 60 || (base != null && t.hourHr.getOrElse(h) { 0.0 } >= base + 15) }
             // Uhr (Schritte, Puls) oder Ring (Pulswerte als „wach“ gekennzeichnet) – eines von beiden genügt
-            if (awakeHours >= 3 || (t.oAwakeNightH ?: 0) >= 3) out = out + k
+            // Spät ins Bett ist keine durchgemachte Nacht: Solange der Schlaf noch nicht übertragen ist, sieht beides gleich aus.
+            // Darum gilt die Uhr nur, wenn seit 1 Uhr keine vier Stunden am Stück Ruhe war (sonst hast du vermutlich geschlafen).
+            fun quiet(h: Int) = t.hourSteps.getOrElse(h) { 0 } < 30 && (base == null || t.hourHr.getOrElse(h) { 0.0 } < base + 10)
+            val until = if (n == 0L) java.time.LocalTime.now().hour - 1 else 14
+            var run = 0; var longest = 0
+            for (h in 1..until) { if (quiet(h)) { run++; longest = maxOf(longest, run) } else run = 0 }
+            if ((awakeHours >= 3 && longest < 4) || (t.oAwakeNightH ?: 0) >= 3) out = out + k
         }
         // erledigte Einträge aufräumen: sobald Schlaf für den Tag da ist, braucht es die Markierung nicht mehr
         out = out.filter { x -> a.days[x.removePrefix("!")]?.let { it.sleepMin == null && it.oSleepMin == null } ?: false }.takeLast(60)

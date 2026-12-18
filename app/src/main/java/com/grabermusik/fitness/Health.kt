@@ -52,12 +52,17 @@ class HealthRepo(private val ctx: Context) {
     private var sleepDays: Map<String, Day> = emptyMap()
     private fun asleepAt(z: java.time.ZonedDateTime): Boolean {
         val h = z.hour + 0.5; val today = sleepDays[z.toLocalDate().toString()]; val next = sleepDays[z.toLocalDate().plusDays(1).toString()]
-        // Nacht, die an diesem Tag endete: von der Einschlafzeit (oder Mitternacht, wenn du am Vorabend eingeschlafen bist) bis zum Aufwachen
+        // Einschlafzeit: 12–24 = am Abend davor (oder Tagschlaf am selben Tag), ab 24 = nach Mitternacht (28 = 4 Uhr)
         val wake = today?.wakeH; val bed = today?.bedH
-        if (wake != null && h < wake && (bed == null || bed >= 12 || h >= bed)) return true
-        // Nacht, die an diesem Abend begann
-        val nb = next?.bedH
-        return nb != null && nb >= 12 && h >= nb
+        if (wake != null) {
+            if (bed == null) { if (h < wake) return true }
+            else if (bed >= 24) { if (h >= bed - 24 && h < wake) return true }      // nach Mitternacht eingeschlafen: vorher warst du wach
+            else if (bed < wake) { if (h >= bed && h < wake) return true }          // Hauptschlaf am Tag (z. B. 13–18 Uhr nach einer langen Nacht)
+            else if (h < wake) return true                                          // am Vorabend eingeschlafen
+        }
+        // Nacht, die an diesem Abend beginnt (gehört zum nächsten Tag)
+        val nb = next?.bedH; val nw = next?.wakeH
+        return nb != null && nb < 24 && (nw == null || nb > nw) && h >= nb
     }
     private fun origin(s: Settings, metric: String): Set<DataOrigin> {
         val p = s.sources[metric]
