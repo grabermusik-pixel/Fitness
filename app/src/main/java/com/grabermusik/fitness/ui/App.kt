@@ -167,6 +167,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "anpassen" -> CustomizeScreen(vm, d, nav)
         "vitalanpassen" -> VitalsCustomize(vm, d, nav)
         "check" -> SetupCheckScreen(vm, d, nav)
+        "brain" -> BrainScreen(vm, d, nav)
         else -> TodayTab(vm, d, nav)
     }
 }

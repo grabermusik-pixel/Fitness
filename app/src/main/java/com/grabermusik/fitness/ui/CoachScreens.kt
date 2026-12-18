@@ -53,6 +53,7 @@ fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
                 }
                 Spacer(Modifier.height(30.dp))
                 Headline("Was ich über dich gelernt habe", 34); Spacer(Modifier.height(8.dp))
+                OutlineButton("Analyse: Muster, Zusammenhänge, Vorhersage") { nav.go("brain") }; Spacer(Modifier.height(8.dp))
                 T("Die App lernt aus deinen eigenen Tagen, was dir guttut, und sortiert Empfehlungen nach deinem Feedback. Alles wird auf deinem Handy berechnet.", 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             }
         }

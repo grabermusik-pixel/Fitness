@@ -168,6 +168,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 T("Einrichtung: $open ${if (open == 1) "Punkt" else "Punkte"} offen", 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f)); T("›", 14, color = Color.White)
             }
             HomeHints(d, nav)
+            BrainCard(d, nav)
             DetectedCards(vm, d)
             QuickTags(vm, d)
             // Aktiver Kalorienverbrauch

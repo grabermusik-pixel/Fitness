@@ -299,6 +299,8 @@ object Coach {
         val t = d.day(today()); val out = mutableListOf<String>()
         val h = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
         t.form?.let { out += "Tagesform $it – ${if (it >= 85) "sehr gut" else if (it >= 70) "gut" else if (it >= 55) "mittel" else "schwach"}." }
+        // wichtigstes Muster des Tages aus der Analyse
+        try { Brain.analyze(d).findings.firstOrNull { it.level >= 1 }?.let { out += it.title + ". " + it.text } } catch (e: Exception) { }
         t.sleepScore?.let { out += "Schlaf $it" + (t.sleepMin?.let { m -> ", ${hm(m)} Stunden" } ?: "") + "." }
         t.energy?.let { out += "Energie $it Prozent." }
         val g = Daily.goal(d, "Schritte")

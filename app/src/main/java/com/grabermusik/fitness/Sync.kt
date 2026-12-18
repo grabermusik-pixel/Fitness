@@ -69,6 +69,8 @@ object Engine {
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
         store.update { (if (backfill || (ouraFirst && oErr == null) || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         if (ouraFirst && oErr == null) store.update { it.copy(settings = it.settings.copy(ouraFull = true)) }
+        // Analyse: Vorhersage für morgen festhalten (wird später mit dem echten Wert verglichen)
+        try { store.update { Brain.logPrediction(it) } } catch (_: Exception) { }
         WearSync.push(ctx)
         notifyIfNeeded(ctx)
         askNap(ctx, store)
