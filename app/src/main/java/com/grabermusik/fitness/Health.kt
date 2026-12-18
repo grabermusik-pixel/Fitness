@@ -48,6 +48,17 @@ class HealthRepo(private val ctx: Context) {
 
     /** Zuletzt gesehene Quellen je Messwert – damit „automatisch“ für Tageswerte die Uhr nimmt */
     private var known: Map<String, List<String>> = emptyMap()
+    /** Schlafzeiten der bekannten Tage – der Ring zählt Schritte, solange du nicht schläfst (keine feste Uhrzeit mehr). */
+    private var sleepDays: Map<String, Day> = emptyMap()
+    private fun asleepAt(z: java.time.ZonedDateTime): Boolean {
+        val h = z.hour + 0.5; val today = sleepDays[z.toLocalDate().toString()]; val next = sleepDays[z.toLocalDate().plusDays(1).toString()]
+        // Nacht, die an diesem Tag endete: von der Einschlafzeit (oder Mitternacht, wenn du am Vorabend eingeschlafen bist) bis zum Aufwachen
+        val wake = today?.wakeH; val bed = today?.bedH
+        if (wake != null && h < wake && (bed == null || bed >= 12 || h >= bed)) return true
+        // Nacht, die an diesem Abend begann
+        val nb = next?.bedH
+        return nb != null && nb >= 12 && h >= nb
+    }
     private fun origin(s: Settings, metric: String): Set<DataOrigin> {
         val p = s.sources[metric]
         if (p != null && p != "auto" && p != OURA_API && p != MANUAL) return setOf(DataOrigin(p))
@@ -137,7 +148,7 @@ class HealthRepo(private val ctx: Context) {
                 TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant()), Duration.ofHours(1), setOf(DataOrigin(ringPk)))).forEach { b ->
                 val z = b.startTime.atZone(zone); val v = (b.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
                 val arr = out.getOrPut(z.toLocalDate().toString()) { IntArray(24) }
-                if (arr[z.hour] == 0 && v >= 50 && z.hour in 7..22) arr[z.hour] = v
+                if (arr[z.hour] == 0 && v >= 50 && !asleepAt(z)) arr[z.hour] = v
             }
         } catch (_: Exception) { }
         return out.mapValues { it.value.toList() }
@@ -179,7 +190,7 @@ class HealthRepo(private val ctx: Context) {
         val w = hours(watch); val r = hours(ring)
         return (w.keys + r.keys).distinct().groupBy { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toString() }.mapValues { (_, hs) ->
             var steps = 0L; var kW = 0.0; var kR = 0.0
-            hs.forEach { h -> val a = w[h]; val b = r[h]; val day = Instant.ofEpochSecond(h).atZone(zone).hour in 7..22
+            hs.forEach { h -> val a = w[h]; val b = r[h]; val day = !asleepAt(Instant.ofEpochSecond(h).atZone(zone))
                 kW += a?.second ?: 0.0; kR += b?.second ?: 0.0
                 if (a != null && (a.first > 0 || a.second > 0)) steps += a.first
                 else if (b != null && day && b.first >= 50) steps += b.first }
@@ -193,7 +204,7 @@ class HealthRepo(private val ctx: Context) {
     suspend fun quick(store: Store): Long? {
         if (!available) return null
         val zone = ZoneId.systemDefault(); val s = store.value.settings
-        known = store.value.origins
+        known = store.value.origins; sleepDays = store.value.days
         val start = LocalDate.now().atStartOfDay(zone).toInstant(); val now = Instant.now()
         val r = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL, DistanceRecord.DISTANCE_TOTAL),
             TimeRangeFilter.between(start, now), origin(s, "Schritte"))) } catch (e: Exception) { return null }
@@ -226,7 +237,7 @@ class HealthRepo(private val ctx: Context) {
         var d = from
         while (!d.isAfter(to)) { upd(d.toString()) { it }; d = d.plusDays(1) }
 
-        known = store.value.origins
+        known = store.value.origins; sleepDays = store.value.days
         suspend fun agg(metric: String, m: Set<androidx.health.connect.client.aggregate.AggregateMetric<*>>) =
             client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(m, TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()), Period.ofDays(1), origin(s, metric)))
 
