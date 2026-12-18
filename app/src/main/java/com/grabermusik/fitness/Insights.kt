@@ -60,7 +60,7 @@ object Insights {
         (0L..2L).forEach { n -> val tr = d(data, n).trimp ?: 0.0; val hoursAgo = n * 24 + (hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
         val form = d(data, 0).form ?: 75
         val rec = (load * 0.35 * (1.6 - form / 100.0) - 6).coerceIn(0.0, 72.0).roundToInt()
-        val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 }
+        val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 } ?: (0L..179L).firstNotNullOfOrNull { d(data, it).oVo2 }
         val rhr = (0L..13L).mapNotNull { Eff(data.settings, data).rhr(d(data, it)) }.avg()
         val vo2 = vo2m ?: rhr?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
         return Status(name, text, acute, chronic, ratio, focus, rec, vo2, vo2m == null && vo2 != null)
@@ -100,7 +100,8 @@ object Insights {
         val parts = mutableListOf<AgePart>()
         span { e.rhr(it) }?.let { parts += AgePart("Ruhepuls", "${it.roundToInt()} bpm", ((it - 60) * 0.25).coerceIn(-3.0, 4.0)) }
         span { e.hrv(it) }?.let { val norm = (62 - 0.7 * (real - 20)).coerceAtLeast(18.0); parts += AgePart("HRV", "${it.roundToInt()} ms · Altersnorm ${norm.roundToInt()}", (-(it - norm) / norm * 2).coerceIn(-1.5, 1.5)) }  // HRV ist sehr persönlich – Altersnorm nur schwach gewichtet
-        val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: span { e.rhr(it) }?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
+        // gleiche Reihenfolge wie überall: Uhr, sonst Ouras Messwert, erst dann die Schätzung aus dem Ruhepuls
+        val vo2 = (offset..offset + 89).firstNotNullOfOrNull { d(data, it).vo2 } ?: (offset..offset + 179).firstNotNullOfOrNull { d(data, it).oVo2 } ?: span { e.rhr(it) }?.takeIf { it > 25 }?.let { (15.3 * hrMax(data.settings) / it).coerceIn(15.0, 90.0) }
         vo2?.let { val norm = (if (data.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (real - 20); parts += AgePart("VO₂max", "${it.de(1)} · üblich ${norm.de(0)}", (-(it - norm) * 0.4).coerceIn(-5.0, 5.0)) }
         span { e.sleep(it) }?.let { h -> val hh = h / 60; parts += AgePart("Schlafdauer", hm(h) + " Std.", if (hh in 7.0..8.75) -0.7 else (abs(hh - 7.8) * 1.2).coerceAtMost(3.0)) }
         val mids = (offset..offset + 13).mapNotNull { d(data, it).sleepMid }
