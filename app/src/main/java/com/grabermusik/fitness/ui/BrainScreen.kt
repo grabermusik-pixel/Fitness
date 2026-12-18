@@ -22,14 +22,20 @@ private fun signed(v: Double) = (if (v >= 0) "+" else "−") + num(v)
 
 /** Startseite: das wichtigste Muster des Tages in einem Satz – Tippen öffnet die ganze Analyse. */
 @Composable
-fun BrainCard(d: AppData, nav: Nav) {
+fun BrainCard(vm: MainVm, d: AppData, nav: Nav) {
     val r = rememberAsync(d.days.size to d.day(today())) { Brain.analyze(d) } ?: return
     val f = r.findings.firstOrNull() ?: return
+    // Gelesen oder weggeklickt: für heute ausblenden – erst ein neues Muster erscheint wieder
+    val key = today() + "|" + f.title
+    if (d.brainSeen == key) return
+    fun seen() = vm.update { it.copy(brainSeen = key) }
     val col = when (f.level) { 2 -> BWarn; 1 -> BMid; else -> BGood }
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp).clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.38f))
-        .border(1.dp, col.copy(alpha = 0.5f), RoundedCornerShape(22.dp)).clickable { nav.go("brain") }.padding(16.dp)) {
+        .border(1.dp, col.copy(alpha = 0.5f), RoundedCornerShape(22.dp)).clickable { seen(); nav.go("brain") }.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Heute erklärt", 12, FontWeight.SemiBold, col, Modifier.weight(1f)); T("Analyse ›", 12, color = Color.White.copy(alpha = 0.7f))
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable { seen() }, contentAlignment = Alignment.Center) { T("✕", 12, color = Color.White) }
         }
         Spacer(Modifier.height(4.dp))
         T(f.title, 17, FontWeight.SemiBold, Color.White)

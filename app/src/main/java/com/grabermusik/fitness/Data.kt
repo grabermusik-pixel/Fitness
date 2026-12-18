@@ -210,7 +210,8 @@ data class AppData(
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
     val nudges: List<NudgeLog> = emptyList(),
     val hints: List<HomeHint> = emptyList(),
-    val brainLog: Map<String, Int> = emptyMap(),          // Datum → vorhergesagte Tagesform (zur Selbstkontrolle der Analyse)
+    val brainLog: Map<String, Int> = emptyMap(),
+    val brainSeen: String = "",                           // "Datum|Titel" des zuletzt gelesenen oder weggeklickten „Heute erklärt“          // Datum → vorhergesagte Tagesform (zur Selbstkontrolle der Analyse)
     val detected: List<Detected> = emptyList(),           // von Oura erkannte Aktivitäten, noch nicht bestätigt
     val detectedDone: List<String> = emptyList(),         // bestätigte oder verworfene Erkennungen              // Hinweise, die auch auf der Startseite stehen, bis sie angenommen oder weggeklickt werden          // gesendete Hinweise und ob sie gewirkt haben
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
