@@ -92,6 +92,8 @@ data class Day(
     val hourLoad: List<Double> = emptyList(),    // Belastung (TRIMP) je Stunde
     val hourStress: List<Double> = emptyList(),  // Stressminuten je Stunde
     val hourRec: List<Double> = emptyList(),     // Erholungsminuten je Stunde
+    val hrLast: Double? = null,     // letzter Puls (Mittel der letzten 5 Minuten mit Messung)
+    val hrLastAt: Long? = null,     // Zeitpunkt dazu (ms)
     val hrDay: Double? = null,      // Ø Puls wach in Ruhe (7–21 Uhr, ohne Bewegung)
     val hrNight: Double? = null,    // Ø Puls im Schlaf      // Schritte je Stunde 0–23 (Tagesrhythmus)
     // berechnet

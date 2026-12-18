@@ -127,4 +127,24 @@ class RulesTest {
         val ok = AppData(days = base + (k to Day(k, restingHr = 52.0, hrv = 60.0, tempDev = 0.2)))
         assertEquals(0, Scores.monitor(ok, k).level)
     }
+
+    @Test fun gelernteRechnungFindetGewichtung() {
+        // Oura = 10 + 0,6·Ruhepuls-Faktor + 0,3·HRV-Faktor: die gelernte Rechnung muss das im Mittel treffen
+        val rnd = java.util.Random(7)
+        val rows = (1L..90L).associate { i -> val k = today.minusDays(i).toString()
+            k to Day(k, restingHr = 50.0 + rnd.nextInt(12), hrv = 40.0 + rnd.nextInt(40), sleepMin = 380.0 + rnd.nextInt(120), deepMin = 60.0 + rnd.nextInt(50), remMin = 70.0 + rnd.nextInt(50), inBedMin = 520.0) }
+        var d = AppData(days = rows)
+        d = d.copy(days = d.days.mapValues { (k, v) -> val p = Scores.compute(d, k, raw = true).formParts.associate { it.name to it.score }
+            v.copy(ouraReadiness = (10 + 0.6 * (p["Ruhepuls nachts"] ?: 70) + 0.3 * (p["HRV-Balance"] ?: 70)).toInt().coerceIn(0, 100)) })
+        val m = Model.fit(d, "form")
+        assertTrue("Gelernte Rechnung muss gefunden werden", m != null)
+        val err = d.days.keys.map { k -> kotlin.math.abs((Model.predict(m!!, Scores.compute(d, k, raw = true).formParts) ?: 0) - d.days[k]!!.ouraReadiness!!) }.average()
+        assertTrue("Mittlere Abweichung zu groß: $err", err < 4.0)
+    }
+
+    @Test fun tagOhneUhrIstUnbekanntNichtFaul() {
+        val k = today.toString()
+        assertTrue(!Brain.watchWorn(Day(k, steps = 0)))
+        assertTrue(Brain.watchWorn(Day(k, hourSteps = List(24) { if (it in 9..14) 300 else 0 })))
+    }
 }

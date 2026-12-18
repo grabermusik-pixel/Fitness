@@ -220,7 +220,12 @@ object Scores {
     data class Signal(val name: String, val value: String, val z: Double, val bad: Double)
     data class Monitor(val level: Int, val unusual: Boolean, val signals: List<Signal>, val looksLike: String?)
 
+    @Volatile private var monCache: Triple<Any, String, Monitor>? = null
     fun monitor(data: AppData, date: String): Monitor {
+        monCache?.let { (k, dt, m) -> if (k === data.days && dt == date) return m }
+        return monitorCalc(data, date).also { monCache = Triple(data.days, date, it) }
+    }
+    private fun monitorCalc(data: AppData, date: String): Monitor {
         val e = Eff(data.settings, data)
         val d = data.day(date)
         val sig = mutableListOf<Signal>()

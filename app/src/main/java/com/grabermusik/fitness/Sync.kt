@@ -93,7 +93,6 @@ object Engine {
         // Ouras neue Werte (Tagesform, Temperatur …) auch beim schnellen Abgleich holen – sonst kommen sie erst Stunden später
         if (Oura.connected(store.value.settings) && System.currentTimeMillis() - store.value.settings.ouraSyncedAt > 10 * 60_000L) {
             Oura.sync(store, 3)?.let { errs += it }
-            store.update { Calibrate.fit(it) }
         }
         store.update { Scores.recomputeRecent(it, 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
         WearSync.push(ctx)

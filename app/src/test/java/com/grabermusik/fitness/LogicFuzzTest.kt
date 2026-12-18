@@ -138,6 +138,22 @@ class LogicFuzzTest {
             chk("Coach.dayPlan", seed) { Coach.dayPlan(d) }
             chk("Coach.factors", seed) { Coach.factors(d) }
             chk("Coach.summary", seed) { Coach.summary(d) }
+            // Analyse-Engine und gelernte Rechnung
+            chk("Brain.analyze", seed) { Brain.analyze(d) }?.let { rp ->
+                rp.tomorrow?.let { inRange("Vorhersage morgen", seed, it.form) }
+                rp.links.forEach { l -> if (!l.effect.isFinite()) problems += "[$seed] Zusammenhang nicht endlich: ${l.cause} → ${l.target}" }
+                rp.drivers.forEach { x -> if (!x.points.isFinite()) problems += "[$seed] Treiber nicht endlich: ${x.name}" }
+                rp.fits.forEach { ft -> if (ft.coef.any { !it.isFinite() } || !ft.b.isFinite()) problems += "[$seed] Modell nicht endlich: ${ft.target.name}" }
+            }
+            chk("Brain.logPrediction", seed) { Brain.logPrediction(d) }
+            chk("Brain.accuracy", seed) { Brain.accuracy(d) }
+            // Oura-Werte dazu: gelernte Rechnung darf nie aus dem Bereich laufen
+            val withOura = d.copy(days = d.days.mapValues { (k, v) -> v.copy(ouraReadiness = 40 + (k.hashCode().mod(55)), ouraSleep = 45 + (k.hashCode().mod(50))) })
+            listOf("form", "sleep").forEach { key -> chk("Model.fit $key", seed) { Model.fit(withOura, key) }?.let { m ->
+                if (m.beta.values.any { !it.isFinite() || it < 0 } || !m.b.isFinite()) problems += "[$seed] Gelernte Rechnung ungültig ($key)"
+                val r = Scores.compute(withOura, t, raw = true)
+                Model.predict(m, if (key == "form") r.formParts else r.sleepParts)?.let { inRange("Gelernte Rechnung $key", seed, it) } } }
+            chk("Model.update", seed) { Model.update(withOura) }
             for (dt in listOf(t, y)) {
                 chk("Daily.factor", seed) { Daily.factor(d, dt) }
                 chk("Daily.kcalTarget", seed) { Daily.kcalTarget(d, dt) }?.let { if (it <= 0) problems += "[$seed] Kalorienziel <= 0: $it" }

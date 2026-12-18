@@ -588,6 +588,9 @@ class HealthRepo(private val ctx: Context) {
                 // Viertelstunden, deren erhöhter Puls überwiegend direkt nach Bewegung oder Training kam
                 val afterQ = (0 until 96).filter { q -> curve[q] >= 2 && qAfter[q] * 2 >= qCnt[q] }
                 upd(k) { it.copy(stressCurve = curve, stressAfterMin = after, stressAfterQ = afterQ) }
+                // Aktueller Puls: Mittel der letzten 5 Minuten mit Messung (Uhr und Ring)
+                smp.lastOrNull()?.let { last -> val recent = smp.takeLastWhile { Duration.between(it.time, last.time).toMinutes() < 5 }
+                    upd(k) { it.copy(hrLast = recent.map { r -> r.beatsPerMinute.toDouble() }.average(), hrLastAt = last.time.toEpochMilli()) } }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), azm = azm, stressMin = stress, recoveryMin = rec,
                     hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }

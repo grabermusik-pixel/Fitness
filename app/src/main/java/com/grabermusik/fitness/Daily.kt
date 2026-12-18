@@ -206,6 +206,9 @@ object Daily {
     /** Letzter Puls des Tages von der Uhr, mit Stunde */
     fun currentHr(d: AppData, date: String = today()): Pair<Int, Int>? {
         val t = d.day(date)
+        // Der letzte Messwert sagt mehr über „jetzt“ als der Stundenschnitt – solange er nicht älter als 3 Stunden ist
+        if (date == today() && t.hrLast != null && t.hrLastAt != null && t.hrLast in 25.0..230.0 && System.currentTimeMillis() - t.hrLastAt < 3 * 3600_000L)
+            return t.hrLast.roundToInt() to java.time.Instant.ofEpochMilli(t.hrLastAt).atZone(java.time.ZoneId.systemDefault()).hour
         val h = t.hourHr; val i = h.indexOfLast { it > 0 }
         if (i >= 0) return h[i].roundToInt() to i
         // Morgens, bevor die Uhr Tagespuls liefert: letzter Wert des Rings aus der Nacht (wie Oura)
