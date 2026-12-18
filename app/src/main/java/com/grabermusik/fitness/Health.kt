@@ -155,6 +155,27 @@ class HealthRepo(private val ctx: Context) {
         } catch (e: Exception) { true }
     }
 
+    /** Stundenweise: die Uhr hat Vorrang; Stunden, in denen sie nichts gemessen hat (abgelegt, beim Laden), füllt der Ring.
+     *  Nie doppelt gezählt. Ring nur 7–23 Uhr und Schritte erst ab 50 je Stunde (Umdrehen im Bett ist kein Gehen). */
+    private suspend fun ringFill(from: LocalDate, to: LocalDate, zone: ZoneId, s: Settings): Map<String, Pair<Long, Double?>>? {
+        if ((s.sources["Schritte"] ?: "auto") != "auto") return null
+        val ringPk = (known["Schritte"].orEmpty() + known["Kalorien"].orEmpty()).firstOrNull { it.contains("ouraring", true) } ?: return null
+        val watch = origin(s, "Schritte"); if (watch.isEmpty()) return null
+        val ring = setOf(DataOrigin(ringPk))
+        val range = TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant())
+        suspend fun hours(o: Set<DataOrigin>) = client.aggregateGroupByDuration(androidx.health.connect.client.request.AggregateGroupByDurationRequest(
+            setOf(StepsRecord.COUNT_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range, Duration.ofHours(1), o))
+            .associate { it.startTime.epochSecond to ((it.result[StepsRecord.COUNT_TOTAL] ?: 0L) to (it.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0)) }
+        val w = hours(watch); val r = hours(ring)
+        return (w.keys + r.keys).distinct().groupBy { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toString() }.mapValues { (_, hs) ->
+            var steps = 0L; var kcal = 0.0; var anyK = false
+            hs.forEach { h -> val a = w[h]; val b = r[h]; val day = Instant.ofEpochSecond(h).atZone(zone).hour in 7..22
+                if (a != null && (a.first > 0 || a.second > 0)) { steps += a.first; kcal += a.second; if (a.second > 0) anyK = true }
+                else if (b != null && day) { if (b.first >= 50) steps += b.first; kcal += b.second; if (b.second > 0) anyK = true } }
+            steps to (if (anyK) kcal else null)
+        }
+    }
+
     /** Schnell: Schritte, Kalorien, Etagen und aktive Minuten von heute und die Schritte der letzten Stunde. */
     suspend fun quick(store: Store): Long? {
         if (!available) return null
@@ -166,8 +187,9 @@ class HealthRepo(private val ctx: Context) {
         val last = try { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(now.minus(Duration.ofMinutes(60)), now), origin(s, "Schritte")))[StepsRecord.COUNT_TOTAL] ?: 0L } catch (e: Exception) { 0L }
         val k = LocalDate.now().toString()
         val hs = try { hourly(LocalDate.now(), LocalDate.now(), zone, s)[k] } catch (e: Exception) { null }
+        val fill = try { ringFill(LocalDate.now(), LocalDate.now(), zone, s)?.get(k) } catch (e: Exception) { null }
         store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(hourSteps = hs ?: day.hourSteps,
-            steps = r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
+            steps = fill?.first ?: r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = fill?.second ?: r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal,
             floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
             activeMin = WorkoutMerge.activeMin(WorkoutMerge.dedupe(d.workouts), LocalDate.now())))) }
         return last
@@ -195,27 +217,11 @@ class HealthRepo(private val ctx: Context) {
         suspend fun agg(metric: String, m: Set<androidx.health.connect.client.aggregate.AggregateMetric<*>>) =
             client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(m, TimeRangeFilter.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()), Period.ofDays(1), origin(s, metric)))
 
-        safe(errors, "Schritte") {
-            val ringPk = store.value.origins["Schritte"].orEmpty().firstOrNull { it.contains("ouraring", true) }
-            val auto = (s.sources["Schritte"] ?: "auto") == "auto"
-            if (!auto || ringPk == null) agg("Schritte", setOf(StepsRecord.COUNT_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(steps = r.result[StepsRecord.COUNT_TOTAL]) } }
-            else {
-                // Stundenweise: Uhr hat Vorrang; Stunden ohne Uhr (abgelegt, beim Laden) füllt der Ring – nie doppelt gezählt
-                suspend fun hourly(o: Set<androidx.health.connect.client.records.metadata.DataOrigin>) =
-                    client.aggregateGroupByDuration(androidx.health.connect.client.request.AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL),
-                        TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant()), java.time.Duration.ofHours(1), o))
-                        .associate { it.startTime.epochSecond to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
-                val w = hourly(origin(s, "Schritte")); val r = hourly(setOf(androidx.health.connect.client.records.metadata.DataOrigin(ringPk)))
-                (w.keys + r.keys).groupBy { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toString() }.forEach { (k, hours) ->
-                    // Ring nur tagsüber (7–23 Uhr) und ab 50 Schritten – Umdrehen im Bett zählt nicht als Gehen
-                    fun ringOk(h: Long, v: Long) = v >= 50 && Instant.ofEpochSecond(h).atZone(zone).hour in 7..22
-                    val total = hours.distinct().sumOf { h -> (w[h] ?: 0L).takeIf { it > 0 } ?: (r[h] ?: 0L).takeIf { ringOk(h, it) } ?: 0L }
-                    upd(k) { it.copy(steps = total) }
-                }
-            }
-        }
+        safe(errors, "Schritte") { agg("Schritte", setOf(StepsRecord.COUNT_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(steps = r.result[StepsRecord.COUNT_TOTAL]) } } }
         safe(errors, "Distanz") { agg("Distanz", setOf(DistanceRecord.DISTANCE_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(distanceM = r.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters) } } }
         safe(errors, "Kalorien") { agg("Kalorien", setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(activeKcal = r.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories) } } }
+        // Stunden ohne Uhr füllt der Ring – für Schritte und aktive Kalorien gleich, beim schnellen wie beim vollen Abgleich
+        safe(errors, "Auffüllen") { ringFill(from, to, zone, s)?.forEach { (k, v) -> upd(k) { it.copy(steps = v.first, activeKcal = v.second ?: it.activeKcal) } } }
         safe(errors, "Kalorien gesamt") { agg("Kalorien", setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(totalKcal = r.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories) } } }
         safe(errors, "Etagen") { agg("Etagen", setOf(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)).forEach { r -> upd(r.startTime.toLocalDate().toString()) { it.copy(floors = r.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]) } } }
         // Gewicht und Körperzusammensetzung nur von der Waage – Uhr-App oder Ring tragen sonst Profilwerte und Grundumsatz bei

@@ -76,7 +76,23 @@ object Daily {
     fun kcalTarget(d: AppData, date: String = today()): Double = goal(d, "Aktive Kalorien", date).roundToInt().toDouble()
     fun targetText(d: AppData, date: String = today()): Pair<String, String> {
         val t = d.day(date); val target = kcalTarget(d, date); val k = t.activeKcal ?: 0.0
-        val head = when { k >= target -> "Ziel erreicht"; k >= target * 0.6 -> "Fast geschafft"; k >= target * 0.25 -> "Gut unterwegs"; else -> "Guter Anfang" }
+        // Überschrift nach Tageszeit und Tempo: Wo stehst du im Vergleich zu dem, was um diese Uhrzeit üblich wäre?
+        val isToday = date == today()
+        val nowH = if (isToday) java.time.LocalTime.now().let { it.hour + it.minute / 60.0 } else 23.0
+        val wake = (t.wakeH ?: 7.0).coerceIn(4.0, 11.0)
+        val expected = ((nowH - wake) / (22.0 - wake)).coerceIn(0.05, 1.0)       // Anteil des Ziels, der jetzt geschafft sein sollte
+        val pace = k / (target * expected).coerceAtLeast(1.0)
+        val easy = Scores.monitor(d, date).level >= 1 || LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
+        val head = when {
+            k >= target -> if (k >= target * 1.3) "Ziel übertroffen" else "Ziel erreicht"
+            !isToday -> if (k >= target * 0.6) "Knapp verfehlt" else "Ruhiger Tag"
+            nowH < 11 -> if (pace >= 1.0) "Starker Start" else "Der Tag beginnt"
+            nowH >= 19 -> when { k >= target * 0.8 -> "Fast geschafft"; k >= target * 0.5 -> "Endspurt"; easy -> "Erholung geht vor"; else -> "Ruhiger Tag" }
+            pace >= 1.15 -> "Voraus im Plan"
+            pace >= 0.85 -> "Gut im Plan"
+            pace >= 0.5 -> if (easy) "Ruhig, aber in Bewegung" else "Etwas hinterher"
+            else -> if (easy) "Erholung geht vor" else "Noch viel Luft"
+        }
         val f = t.form
         val rest = LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
         val why = when {
