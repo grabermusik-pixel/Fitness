@@ -238,7 +238,9 @@ object Scores {
         val bad = sig.count { it.bad > 1.5 }
         // Erhöhte Temperatur ist das deutlichste Einzelsignal: ab +0,4 °C leichte, ab +0,6 °C (oder +0,3 °C mit einem weiteren Signal) starke Anzeichen
         val t = d.tempDev ?: 0.0
-        val tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
+        var tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
+        // Heute noch keine Temperatur (Oura hat noch nicht abgeglichen)? Dann gilt der gestrige Befund weiter – „weiterhin“ wie bei Oura
+        if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y -> tempLevel = maxOf(tempLevel, when { y >= 0.6 -> 2; y >= 0.4 -> 1; else -> 0 }) }
         val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 })
         val formBase = baseline(data, date) { it.form?.toDouble() }.mean()
         val formDrop = if (formBase != null && d.form != null) formBase - d.form else 0.0

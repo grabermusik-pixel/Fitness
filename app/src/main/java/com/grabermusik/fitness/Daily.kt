@@ -181,8 +181,13 @@ object Daily {
     fun lastVo2(d: AppData): Double? = (0L..90L).firstNotNullOfOrNull { dd(d, today(), it).vo2 } ?: (0L..180L).firstNotNullOfOrNull { dd(d, today(), it).oVo2 }
     /** Letzter Puls des Tages von der Uhr, mit Stunde */
     fun currentHr(d: AppData, date: String = today()): Pair<Int, Int>? {
-        val h = d.day(date).hourHr; val i = h.indexOfLast { it > 0 }; if (i < 0) return null
-        return h[i].roundToInt() to i
+        val t = d.day(date)
+        val h = t.hourHr; val i = h.indexOfLast { it > 0 }
+        if (i >= 0) return h[i].roundToInt() to i
+        // Morgens, bevor die Uhr Tagespuls liefert: letzter Wert des Rings aus der Nacht (wie Oura)
+        val n = t.nightHr.indexOfLast { it > 0 }; if (n < 0) return null
+        val wake = t.wakeH ?: return null
+        return t.nightHr[n] to wake.toInt().coerceIn(0, 23)
     }
 
     // ---------------- Datenlücken: kurz sagen, warum Werte fehlen oder ungewöhnlich sind
