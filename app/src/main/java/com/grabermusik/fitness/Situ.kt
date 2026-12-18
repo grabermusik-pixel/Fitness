@@ -85,10 +85,8 @@ object Situ {
         // Wer sich krank gemeldet hat, wird drei Tage lang nicht jeden Morgen wieder gefragt
         if (Scores.monitor(a, t).level >= 1 && listOf("Alkohol", "Sauna").none { has(a, y, it) || has(a, t, it) } && (0L..3L).none { has(a, dateMinus(t, it), "Krank") })
             out += Q("grund:$t", "Deine Werte sind heute auffällig", "Ruhepuls, HRV oder Temperatur weichen ab. Gab es gestern einen Grund dafür?", listOf("Alkohol" to "alkohol", "Sauna / heißes Bad" to "sauna", "Ich bin krank" to "krank", "Nichts davon" to "nein"))
-        // Langer erhöhter Puls am Abend bei wenig Bewegung: Auftritt oder Stress?
-        val hrs = (20..23).map { yd.hourStress.getOrElse(it) { 0.0 } } + (0..5).map { td.hourStress.getOrElse(it) { 0.0 } }
-        if (hrs.count { it >= 20 } >= 3 && !has(a, y, GIG))
-            out += Q("gig:$y", "Gestern Abend: Auftritt?", "Dein Puls war über ${hrs.count { it >= 20 }} Stunden erhöht, zusammen ${hrs.sum().roundToInt()} Minuten. Der Stress zählt in jedem Fall. Nach einem Auftritt bewerte ich aber die späte Schlafenszeit nicht.", listOf("Ja, Auftritt" to "ja", "Nein" to "nein"))
+        // Keine Rückfrage mehr nach einem Auftritt: Stress und späte Schlafenszeit zählen so, wie sie gemessen wurden.
+        // Die Markierung „Auftritt / lange Nacht“ schaltet nur noch die Hinweise am Abend ab.
         // Krafttraining: der Puls sagt wenig über die Anstrengung
         a.workouts.filter { strength(it) && dayOf(it.start).let { k -> k == t || k == y } }.forEach { w ->
             out += Q("kraft:${w.id}", "Wie anstrengend war das Krafttraining?", "${w.durationMin.roundToInt()} Minuten. Beim Krafttraining unterschätzt der Puls die Belastung – deine Einschätzung gleicht das aus.", listOf("Leicht" to "leicht", "Mittel" to "mittel", "Hart" to "hart")) }
@@ -130,9 +128,8 @@ object Situ {
         return Scores.recomputeRecent(apply(a), 3)
     }
 
-    /** Auf Reise (und zwei Tage danach) oder nach einem Auftritt sagt die Uhrzeit des Schlafs nichts über seine Qualität. */
+    /** Auf Reise (und zwei Tage danach) passt die Ortszeit nicht zu deiner inneren Uhr. Nach einem Auftritt gilt das nicht: später Schlaf zählt, wie er war. */
     fun timingOff(a: AppData, date: String): String? = when {
-        has(a, dateMinus(date, 1), GIG) -> "nach Auftritt nicht gewertet"
         (0L..2L).any { has(a, dateMinus(date, it), "Reise") } -> "auf Reise nicht gewertet"
         else -> null
     }
