@@ -118,7 +118,7 @@ object Engine {
     /** Erkannter Tagschlaf: einmal nachfragen, damit er sofort in Schlafwert und Energie zählt */
     private fun askNap(ctx: Context, store: Store) {
         val k = today(); val t = store.value.day(k); val g = t.napGuess ?: return
-        if ((t.napMin ?: 0.0) >= 10) return
+        if ((t.napMin ?: 0.0) >= 10 || (t.oNapMin ?: 0.0) >= 10) return   // schon gemessen (Uhr oder Ring) – nicht nachfragen
         val startKey = g.split(",").last().trim().substringBefore('–')
         if (store.value.napOk[k] != null || "nap-$k-$startKey" in store.value.notified) return
         try { notify(ctx, 4902, "Hast du geschlafen? (${g})", "Dein Puls war so ruhig wie im Schlaf. Stimmt das? Zum Anpassen der Zeit hier tippen.", "napfrage:$k", "nap:$k") } catch (_: Exception) { }

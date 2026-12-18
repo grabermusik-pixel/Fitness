@@ -144,7 +144,7 @@ object Scores {
         // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
         if (nap > 0 && sl != null && sleep != null) {
             val night = cal("sleep", weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it }))
-            if (night != null) s += Contrib("Nickerchen ${d.napText ?: ""}".trim(), 0, 100, "Nacht $night · +${(sleep - night).coerceAtLeast(0)}")
+            if (night != null) s += Contrib("Nickerchen ${d.napText ?: d.oNapText ?: ""}".trim(), 0, 100, "Nacht $night · +${(sleep - night).coerceAtLeast(0)}")
         }
 
         val en = mutableListOf<Contrib>()

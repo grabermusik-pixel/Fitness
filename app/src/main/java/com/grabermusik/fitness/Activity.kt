@@ -83,7 +83,7 @@ object Activity {
 
 /** Ein Training, auch wenn es mehrere Geräte aufgezeichnet haben. Vorrang: eigene Aufzeichnung, dann Uhr, dann Ring. */
 object WorkoutMerge {
-    private fun rank(w: Workout) = when { !w.id.startsWith("hc-") -> 0; w.source == "Oura" -> 2; else -> 1 }
+    private fun rank(w: Workout) = when { w.id.startsWith("oura-") -> 2; !w.id.startsWith("hc-") -> 0; w.source == "Oura" -> 2; else -> 1 }
     private fun end(w: Workout) = w.start + (w.durationMin * 60_000).toLong()
     fun dedupe(list: List<Workout>): List<Workout> {
         val out = mutableListOf<Workout>()

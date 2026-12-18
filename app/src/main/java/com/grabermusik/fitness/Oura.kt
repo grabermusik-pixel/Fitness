@@ -94,9 +94,19 @@ object Oura {
                     val sc = o.optJSONObject("contributors")?.let { c -> c.keys().asSequence().mapNotNull { kk -> c.optInt(kk, -1).takeIf { it >= 0 }?.let { "s_$kk" to it } }.toMap() }.orEmpty()
                     add(o.getString("day")) { it.copy(ouraSleep = o.optInt("score", -1).takeIf { s -> s >= 0 }, oContrib = it.oContrib.filterKeys { k -> !k.startsWith("s_") } + sc) } }
             }
+            val napsFound = mutableMapOf<String, MutableList<Triple<String, Double, Long>>>()
             get("$base/sleep?$q", t).optJSONArray("data")?.let { a ->
                 val best = mutableMapOf<String, JSONObject>()
                 for (i in 0 until a.length()) { val o = a.getJSONObject(i); val d = o.getString("day")
+                    // Tagsüber erkannte Schlafpause (auch unbestätigt): automatisch übernehmen
+                    try {
+                        val zone = java.time.ZoneId.systemDefault()
+                        val bs = java.time.OffsetDateTime.parse(o.getString("bedtime_start")).atZoneSameInstant(zone)
+                        val be = java.time.OffsetDateTime.parse(o.getString("bedtime_end")).atZoneSameInstant(zone)
+                        val min = o.optInt("total_sleep_duration", 0) / 60.0
+                        if (o.optString("type") != "deleted" && o.optString("type") != "long_sleep" && bs.hour in 9..20 && min in 15.0..240.0 && bs.toLocalDate() == be.toLocalDate())
+                            napsFound.getOrPut(bs.toLocalDate().toString()) { mutableListOf() } += Triple("%d:%02d–%d:%02d".format(bs.hour, bs.minute, be.hour, be.minute), min, bs.toEpochSecond())
+                    } catch (_: Exception) { }
                     val cur = best[d]
                     if (cur == null || o.optInt("total_sleep_duration") > cur.optInt("total_sleep_duration")) best[d] = o }
                 best.forEach { (d, o) ->
@@ -109,6 +119,8 @@ object Oura {
                     ) }
                 }
             }
+            napsFound.forEach { (k, l) -> val u = l.distinctBy { it.third }.sortedBy { it.third }
+                add(k) { it.copy(oNapText = u.joinToString(", ") { x -> x.first }, oNapMin = u.sumOf { x -> x.second }) } }
             // Weitere Tageswerte – jeder Abruf einzeln, damit ein fehlender Bereich die anderen nicht blockiert
             fun opt(path: String, each: (JSONObject) -> Unit) {
                 try { get("$base/$path?$q", t).optJSONArray("data")?.let { a -> for (i in 0 until a.length()) each(a.getJSONObject(i)) } } catch (_: Exception) { }
@@ -129,7 +141,7 @@ object Oura {
             // Von Oura automatisch erkannte Aktivitäten → zum Bestätigen auf der Startseite
             val found = mutableListOf<Detected>()
             opt("workout") { o ->
-                if (o.optString("source") != "autodetected") return@opt
+                if (o.optString("source") == "manual") return@opt
                 val st = try { java.time.OffsetDateTime.parse(o.getString("start_datetime")).toInstant().toEpochMilli() } catch (_: Exception) { return@opt }
                 val en = try { java.time.OffsetDateTime.parse(o.getString("end_datetime")).toInstant().toEpochMilli() } catch (_: Exception) { return@opt }
                 val sport = when (o.optString("activity").lowercase()) { "walking" -> "Gehen"; "running" -> "Laufen"; "cycling" -> "Radfahren"; "hiking" -> "Wandern"
@@ -156,11 +168,15 @@ object Oura {
                 val days = d.days.toMutableMap()
                 upd.forEach { (k, f) -> days[k] = f(days[k] ?: Day(k)) }
                 // erkannte Aktivitäten: nur neue, nicht schon erledigte und nicht schon als Training vorhandene
-                val det = (d.detected + found).distinctBy { it.id }.filter { x -> x.id !in d.detectedDone &&
-                    d.workouts.none { w -> kotlin.math.abs(w.start - x.start) < 15 * 60_000L } && System.currentTimeMillis() - x.start < 3 * 86_400_000L }
+                // Vom Ring erkannte Aktivitäten zählen sofort – ohne Bestätigung. Verworfene (✕) kommen nicht wieder;
+                // dieselbe Aktivität von der Uhr hat Vorrang (keine Doppelzählung).
+                val auto = (d.detected + found).distinctBy { it.id }.filter { x -> x.id !in d.detectedDone && d.workouts.none { w -> w.id == x.id } }
+                    .map { x -> Workout(x.id, x.sport, x.start, x.durationMin, kcal = x.kcal, source = "Oura (erkannt)") }
+                val workouts = if (auto.isEmpty()) d.workouts else WorkoutMerge.dedupe(d.workouts + auto)
+                val det = emptyList<Detected>()
                 val journal = d.journal.toMutableMap()
                 ouraTags.forEach { (k, hs) -> journal[k] = (journal[k].orEmpty() + hs).distinct() }
-                d.copy(days = days, detected = det, journal = journal, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
+                d.copy(days = days, detected = det, workouts = workouts, detectedDone = (d.detectedDone + auto.map { it.id }).takeLast(300), journal = journal, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
             }
             null
         } catch (e: Exception) {

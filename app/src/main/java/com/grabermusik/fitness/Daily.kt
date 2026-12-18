@@ -28,6 +28,7 @@ object Daily {
             spans.forEach { sp -> measured += Triple(sp.first, sp.second, total * (sp.second - sp.first) / len) }
         }
         if (ok(x.napMin) > 0) addMeasured(x.napText, ok(x.napMin))
+        else if (ok(x.oNapMin) > 0 && d.napOk[date] != false) addMeasured(x.oNapText, ok(x.oNapMin))   // vom Ring erkannt: zählt automatisch
         else if (d.napOk[date] == true) addMeasured(x.napGuess, ok(x.napGuessMin))
         // Von Hand eingetragen: überschneidet es einen gemessenen Tagschlaf, ist es derselbe → Mittelwert, sonst zusätzlich
         val manual = d.manualNaps[date].orEmpty().mapNotNull { e -> span(e)?.let { Triple(it.first, it.second, NapEntry.minutes(e)) } }
@@ -45,7 +46,7 @@ object Daily {
     /** Tagschlaf gesamt und die Stunde, in der der letzte endete */
     fun napInfo(d: AppData, date: String): Pair<Double, Int?> {
         val x = d.day(date)
-        val texts = listOfNotNull(x.napText, x.napGuess.takeIf { d.napOk[date] == true && (x.napMin ?: 0.0) < 10 }) + d.manualNaps[date].orEmpty()
+        val texts = listOfNotNull(x.napText, x.oNapText.takeIf { (x.napMin ?: 0.0) < 10 && d.napOk[date] != false }, x.napGuess.takeIf { d.napOk[date] == true && (x.napMin ?: 0.0) < 10 }) + d.manualNaps[date].orEmpty()
         val end = texts.flatMap { it.split(",") }.mapNotNull { it.substringAfterLast('–').trim().substringBefore(':').toIntOrNull() }.filter { it in 0..23 }.maxOrNull()
         return napTotal(d, date) to end
     }

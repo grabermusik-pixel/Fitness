@@ -207,7 +207,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val now = System.currentTimeMillis()
     val open = d.hints.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
-        .filterNot { h -> h.route.startsWith("napfrage") && d.napOk[h.route.substringAfter(':', today())] != null }  // schon beantwortet
+        .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
         .sortedByDescending { it.at }.take(2)
     if (open.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

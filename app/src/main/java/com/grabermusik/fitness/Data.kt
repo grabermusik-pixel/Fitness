@@ -86,6 +86,8 @@ data class Day(
     val nightHr: List<Int> = emptyList(), // Puls der Nacht vom Ring, 5-Minuten-Mittel ab Bettzeit
     val napGuess: String? = null,        // aus dem Puls erkannter Tagschlaf, z. B. "15:45–18:40"
     val napGuessMin: Double? = null,
+    val oNapText: String? = null,        // vom Ring erkannte Schlafpause (über Oura direkt), z. B. "15:24–16:26"
+    val oNapMin: Double? = null,
     val sleepSrc: String? = null,           // Geräte, aus denen der Schlaf stammt (bei mehreren gemittelt)
     val hourLoad: List<Double> = emptyList(),    // Belastung (TRIMP) je Stunde
     val hourStress: List<Double> = emptyList(),  // Stressminuten je Stunde
