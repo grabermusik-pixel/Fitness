@@ -28,10 +28,15 @@ object Insights {
     // ---------------- Trainingszustand (wie Garmin)
     data class Status(val name: String, val text: String, val acute: Double, val chronic: Double, val ratio: Double?, val focus: List<Double>, val recoveryH: Int, val vo2: Double?, val vo2Estimated: Boolean)
     fun status(data: AppData): Status {
-        val t = (0L..27L).map { d(data, it).trimp ?: 0.0 }
-        val acute = t.take(7).sum()
-        val chronic = t.sum() / 4
-        val ratio = if (chronic > 30) acute / chronic else null
+        // Nur Tage, an denen die Uhr getragen wurde: ein Tag ohne Uhr ist „unbekannt“, kein Ruhetag.
+        // Der laufende Tag zählt erst ab dem Abend mit, sonst sieht jeder Vormittag wie ein Einbruch aus.
+        val first = if (java.time.LocalTime.now().hour >= 19) 0L else 1L
+        fun load(n: Long) = d(data, n).let { x -> if (Brain.watchWorn(x) || (x.trimp ?: 0.0) > 0) x.trimp ?: 0.0 else null }
+        val a7 = (first..first + 6).mapNotNull { load(it) }; val c28 = (first..first + 27).mapNotNull { load(it) }
+        val acute = if (a7.size >= 4) a7.average() * 7 else 0.0
+        val chronic = if (c28.size >= 10) c28.average() * 7 else 0.0
+        val ratio = if (chronic > 30 && a7.size >= 4) acute / chronic else null
+        val strained = Scores.monitor(data, today()).level >= 1
         val hrv7 = (0L..6L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
         val hrv28 = (0L..27L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
         val tired = hrv7 != null && hrv28 != null && hrv7 < hrv28 * 0.9
@@ -41,6 +46,7 @@ object Insights {
             ratio > 1.15 && tired -> "Angestrengt" to "Du trainierst viel, deine HRV sinkt aber. Der Körper kommt mit der Erholung nicht nach."
             ratio > 1.15 -> "Produktiv" to "Mehr Belastung als üblich und der Körper hält mit – so wird deine Form besser."
             ratio >= 0.85 -> "Halten" to "Belastung wie gewohnt. Deine Form bleibt stabil."
+            strained && ratio < 0.85 -> "Erholung" to "Weniger Belastung als üblich – das passt, solange das Health Radar Anzeichen von Belastung zeigt. Erst wieder steigern, wenn die Werte ruhig sind."
             ratio >= 0.6 -> "Erholung" to "Weniger Belastung als üblich. Gut nach harten Wochen, danach wieder steigern."
             else -> "Abbau" to "Deutlich weniger Training als sonst. Ohne Steigerung baut die Form ab."
         }

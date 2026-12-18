@@ -163,6 +163,10 @@ object Brain {
         if (temp != null && temp >= 0.4 && body >= 1)
             out += Finding("Dein Körper arbeitet gegen etwas", "Erhöhte Temperatur zusammen mit ${if (body >= 2) "mehreren auffälligen Nachtwerten" else "einem auffälligen Nachtwert"} – das Muster passt zu einem Infekt oder starker Belastung. Heute schonen, viel trinken, früh schlafen.",
                 listOfNotNull("Temperatur +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh), ev("Atmung", resp, "/min", zp)), 2, "monitor")
+        else if (temp != null && temp >= 0.4 && (1L..3L).takeWhile { (a.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }.count() >= 1)
+            // mehrere Nächte in Folge erhöht: das ist kein warmes Schlafzimmer mehr – gleiche Aussage wie das Health Radar
+            out += Finding("Temperatur seit ${(1L..6L).takeWhile { (a.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }.count() + 1} Nächten erhöht", "Puls, HRV und Atmung sind noch unauffällig, aber die Temperatur bleibt oben. Das spricht dafür, dass dein Körper mit etwas beschäftigt ist – ruhig angehen, bis sie wieder sinkt.",
+                listOfNotNull("Temperatur heute +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh)), 2, "monitor")
         else if (temp != null && temp >= 0.4)
             out += Finding("Temperatur erhöht, sonst ruhig", "Puls, HRV und Atmung sind unauffällig. Oft steckt ein warmes Schlafzimmer, Alkohol oder ein spätes Essen dahinter – beobachten.",
                 listOfNotNull("Temperatur +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh)), 1, "monitor")

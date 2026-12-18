@@ -123,8 +123,9 @@ object Scores {
         }
         // Deutlich erhöhte Temperatur (Infekt, Belastung) deckelt die Tagesform – Oura senkt die Readiness dann ebenfalls kräftig
         val tempCap = d.tempDev?.takeIf { it > 0.3 && it < 5.0 }?.let { (100 - (it - 0.3) * 60).roundToInt().coerceIn(0, 100) }
-        val form = (if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null)
-            ?: cal("form", weighted(f))?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
+        // Die Temperatur-Obergrenze gilt für beide Rechenwege – auch die gelernte Rechnung darf bei Fieber nicht „optimal“ melden
+        val form = ((if (!raw) data.settings.models["form"]?.let { Model.predict(it, f) } else null) ?: cal("form", weighted(f)))
+            ?.let { v -> if (tempCap != null) minOf(v, tempCap) else v }
 
         val s = mutableListOf<Contrib>()
         sl?.let { v -> s += Contrib("Gesamtschlaf", 35, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
@@ -143,7 +144,9 @@ object Scores {
         val sleep = (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
         // Wie Oura: Wert der Nacht allein, das Nickerchen kommt als Bonus dazu
         if (nap > 0 && sl != null && sleep != null) {
-            val night = cal("sleep", weighted(s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it }))
+            // gleicher Rechenweg wie der Schlafwert selbst – sonst stimmt der ausgewiesene Bonus nicht
+            val sNight = s.map { if (it.name == "Gesamtschlaf") it.copy(score = sleepTotalScore(sl).roundToInt()) else it }
+            val night = (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, sNight) } else null) ?: cal("sleep", weighted(sNight))
             if (night != null) s += Contrib("Nickerchen ${d.napText ?: d.oNapText ?: ""}".trim(), 0, 100, "Nacht $night · +${(sleep - night).coerceAtLeast(0)}")
         }
 
