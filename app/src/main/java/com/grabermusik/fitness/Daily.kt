@@ -185,9 +185,11 @@ object Daily {
         val h = t.hourHr; val i = h.indexOfLast { it > 0 }
         if (i >= 0) return h[i].roundToInt() to i
         // Morgens, bevor die Uhr Tagespuls liefert: letzter Wert des Rings aus der Nacht (wie Oura)
-        val n = t.nightHr.indexOfLast { it > 0 }; if (n < 0) return null
-        val wake = t.wakeH ?: return null
-        return t.nightHr[n] to wake.toInt().coerceIn(0, 23)
+        val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 23)
+        val n = t.nightHr.indexOfLast { it > 0 }
+        if (n >= 0) return t.nightHr[n] to wake
+        // sonst wenigstens der Ruhepuls der Nacht
+        return (t.restingHr ?: t.oRhr)?.roundToInt()?.let { it to wake }
     }
 
     // ---------------- Datenlücken: kurz sagen, warum Werte fehlen oder ungewöhnlich sind
@@ -195,8 +197,6 @@ object Daily {
     fun gaps(d: AppData, now: java.time.LocalTime = java.time.LocalTime.now()): List<Gap> {
         val t = d.day(today()); val out = mutableListOf<Gap>()
         val hourNow = now.hour
-        val watchSeen = t.hourHr.take(hourNow + 1).any { it > 0 } || (t.steps ?: 0L) > 50
-        if (hourNow >= 10 && !watchSeen) out += Gap("Uhr heute noch nicht getragen – Puls, Stress und Schritte fehlen", "quellen")
         if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out
