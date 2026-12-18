@@ -24,9 +24,13 @@ class SituTest {
         val b = Situ.apply(a)
         assertEquals("Stress ist Stress – auch am Abend des Auftritts", 150.0, b.day(y).stressNet!!, 0.01)
         assertEquals("… und nach Mitternacht", 100.0, b.day(t).stressNet!!, 0.01)
-        assertNull("späte Schlafenszeit wird normal gewertet", Situ.timingOff(b, t))
+        assertEquals("nur als Erklärung vermerkt", "nach Auftritt", Situ.note(b, t))
         assertFalse("keine Rückfrage zum Auftritt", Situ.open(b.copy(journal = emptyMap())).any { it.id.startsWith("gig") })
-        assertNotNull("auf Reise bleibt das Timing ausgenommen", Situ.timingOff(a.copy(journal = mapOf(y to listOf("Reise"))), t))
+        // Timing zählt immer mit vollem Gewicht – auch nach Auftritt oder auf Reise
+        val late = AppData(days = mapOf(t to Day(t, sleepMin = 420.0, sleepMid = 8.0)))
+        val plain = Scores.compute(late, t, raw = true).sleepParts.single { it.name == "Timing" }
+        val trip = Scores.compute(late.copy(journal = mapOf(y to listOf("Reise", Situ.GIG))), t, raw = true).sleepParts.single { it.name == "Timing" }
+        assertEquals(plain.score, trip.score); assertEquals(15, trip.weight); assertTrue(trip.score < 60)
     }
 
     @Test fun durchgemachteNachtAusVortagUndDefizit() {
@@ -121,14 +125,15 @@ class SituTest {
         assertNull(Situ.ringBlock(Day(y, hourSteps = steps(14..14 to 600), ringHours = listOf(14))))
     }
 
-    @Test fun radarMilderNachAlkoholOderSauna() {
+    @Test fun radarBleibtNachAlkoholOderSauna() {
         val base = (1L..10L).associate { n -> dateMinus(t, n).let { it to Day(it, restingHr = 55.0, hrv = 60.0, resp = 14.0) } }
         val a = AppData(days = base + (t to Day(t, restingHr = 55.0, hrv = 60.0, resp = 14.0, tempDev = 0.45)))
         assertEquals("Temperatur +0,45 allein: Stufe 1", 1, Scores.monitor(a, t).level)
-        assertEquals("nach Sauna: unauffällig", 0, Scores.monitor(a.copy(journal = mapOf(y to listOf("Sauna"))), t).level)
+        val sauna = Scores.monitor(a.copy(journal = mapOf(y to listOf("Sauna"))), t)
+        assertEquals("nach Sauna: Stufe bleibt", 1, sauna.level); assertEquals("Möglicher Grund: Sauna gestern", sauna.looksLike)
         val hot = a.copy(days = base + (t to Day(t, restingHr = 55.0, hrv = 60.0, resp = 14.0, tempDev = 0.7)))
         assertEquals(2, Scores.monitor(hot, t).level)
-        assertEquals("nach Alkohol eine Stufe milder, aber nicht weg", 1, Scores.monitor(hot.copy(journal = mapOf(y to listOf("Alkohol"))), t).level)
+        assertEquals("nach Alkohol: Stufe bleibt", 2, Scores.monitor(hot.copy(journal = mapOf(y to listOf("Alkohol"))), t).level)
     }
 
     @Test fun aktivitaetOhneWidersprueche() {

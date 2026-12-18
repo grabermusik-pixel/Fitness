@@ -155,9 +155,8 @@ object Scores {
         d.sleepMid?.let { v ->
             val dist = max(0.0, abs(v - 2.5) - 1.5) * 1.6   // Schlafmitte zwischen 1 und 4 Uhr gilt als optimal
             val hh = ((v + 24) % 24); val t = "%02d:%02d".format(hh.toInt(), ((hh % 1) * 60).toInt())
-            val off = Situ.timingOff(data, date)
-            if (off == null) s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t")
-            else s += Contrib("Timing", 0, 100, "Schlafmitte $t · $off")
+            // Gemessen ist gemessen: auch auf Reise zählt das Timing. Deine Angabe erscheint nur als Erklärung.
+            s += Contrib("Timing", 15, clamp(100 - dist * 16).roundToInt(), "Schlafmitte $t" + (Situ.note(data, date)?.let { " · $it" } ?: ""))
         }
         // Gelernte Rechnung (gleiche Gewichtung wie Oura, aus deinen Faktoren) – sonst die eigene mit Skalen-Angleichung
         val sleep = if (awakeAllNight) 0 else (if (!raw) data.settings.models["sleep"]?.let { Model.predict(it, s) } else null) ?: cal("sleep", weighted(s))
@@ -292,14 +291,14 @@ object Scores {
         var tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
         // Heute noch keine Temperatur (Oura hat noch nicht abgeglichen)? Dann gilt der gestrige Befund weiter – „weiterhin“ wie bei Oura
         if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y -> tempLevel = maxOf(tempLevel, when { y >= 0.6 -> 2; y >= 0.4 -> 1; else -> 0 }) }
-        // Sauna oder heißes Bad am Vorabend erklärt die Temperatur, Alkohol erklärt Puls und HRV: eine Stufe milder werten
+        // Alkohol oder Sauna am Vorabend ändern die Stufe nicht – erhöht ist erhöht. Sie stehen nur als möglicher Grund dabei.
         val yTags = data.journal[dateMinus(date, 1)].orEmpty()
-        if ("Sauna" in yTags) tempLevel = (tempLevel - 1).coerceAtLeast(0)
-        val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 }).let { if ("Alkohol" in yTags) (it - 1).coerceAtLeast(0) else it }
+        val reason = listOf("Alkohol", "Sauna").filter { it in yTags }.takeIf { it.isNotEmpty() }?.joinToString(" und ")?.let { "Möglicher Grund: $it gestern" }
+        val level = maxOf(tempLevel, when { bad >= 3 -> 2; bad == 2 -> 1; else -> 0 })
         val formBase = baseline(data, date) { it.form?.toDouble() }.mean()
         val formDrop = if (formBase != null && d.form != null) formBase - d.form else 0.0
         val unusual = sig.any { abs(it.z) > 2.0 } || formDrop > 15 || level > 0
-        return Monitor(level, unusual, sig, if (unusual) looksLike(data, sig) else null)
+        return Monitor(level, unusual, sig, if (unusual) (reason ?: looksLike(data, sig)) else null)
     }
 
     /** Vergleicht das heutige Muster mit Tagen, die du schon erklärt hast. */
