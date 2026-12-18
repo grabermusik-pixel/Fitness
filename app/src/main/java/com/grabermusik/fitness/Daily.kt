@@ -128,13 +128,16 @@ object Daily {
         if (t.hourSteps.size == 24) {
             val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today()) java.time.LocalTime.now().hour else 22
             val idle = (wake + 1..minOf(now, 22)).count { t.hourSteps[it] < 100 }
-            parts += Part("Aktiv bleiben", (100 - idle * 10).coerceIn(0, 100), "$idle Std. ruhig")
+            // Wie bei Oura: einige ruhige Stunden gehören zu jedem Tag. Bis 4 Std. volle Punkte, danach 9 je weitere Stunde.
+            parts += Part("Aktiv bleiben", (100 - (idle - 4).coerceAtLeast(0) * 9).coerceIn(0, 100), "$idle Std. ruhig")
         }
         // Trainingshäufigkeit und -umfang
-        val zm = days.map { Activity.zoneMinutes(it) ?: 0 }
+        // Umfang je Tag: Zonenminuten der Uhr oder die Dauer erfasster Trainings – das Größere. Sonst zählen Tage ohne Uhr
+        // als Trainingstag (Häufigkeit), aber mit 0 Minuten (Umfang), und beide Zeilen widersprechen sich.
+        val zm = days.map { maxOf(Activity.zoneMinutes(it) ?: 0, WorkoutMerge.activeMin(d.workouts, LocalDate.parse(it.date)).roundToInt().coerceAtMost(180)) }
         val zone = java.time.ZoneId.systemDefault()
         val wDays = d.workouts.map { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() }.toSet()
-        val trainDays = days.count { it.date in wDays || (Activity.zoneMinutes(it) ?: 0) >= 20 }
+        val trainDays = days.indices.count { i -> days[i].date in wDays || zm[i] >= 20 }
         val tdGoal = base(d, "Trainingstage").coerceAtLeast(1.0); val zGoal = base(d, "Aktivzonen").coerceAtLeast(1.0)
         parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays Tage in 7 Tagen · Ziel ${tdGoal.roundToInt()}")
         parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")

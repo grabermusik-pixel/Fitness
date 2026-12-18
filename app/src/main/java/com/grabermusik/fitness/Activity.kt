@@ -24,13 +24,16 @@ object Activity {
         return Cardio(per.filterNotNull().sum(), Daily.base(data, "Aktivzonen").toInt(), per)
     }
 
-    // ---------------- Stündliche Aktivität: Stunden zwischen 9 und 17 Uhr mit mindestens 250 Schritten
+    // ---------------- Stündliche Aktivität: Stunden zwischen 9 und 17 Uhr mit Bewegung.
+    // Ab 100 Schritten gilt die Stunde als bewegt – dieselbe Grenze wie bei „Aktiv bleiben“. (250 wie bei Fitbit war strenger
+    // als Ouras Maß, das nur Stunden ganz ohne Aufstehen anmahnt, und widersprach der Nachbarzeile.)
     data class Hourly(val done: Int, val of: Int, val hours: List<Boolean?>)
     fun hourly(d: Day): Hourly? {
         if (d.hourSteps.size != 24) return null
         val now = if (d.date == today()) java.time.LocalTime.now().hour else 24
         // Nur Stunden, die schon vorbei sind oder gerade laufen, zählen mit
-        val hs = (9..17).map { h -> if (h > now) null else d.hourSteps[h] >= 250 }
+        if (d.hourSteps.sum() == 0) return null       // Tag ohne Schrittdaten ist unbekannt, nicht „nie bewegt“
+        val hs = (9..17).map { h -> if (h > now) null else d.hourSteps[h] >= 100 }
         return Hourly(hs.count { it == true }, hs.count { it != null }.coerceAtLeast(1), hs)
     }
 
