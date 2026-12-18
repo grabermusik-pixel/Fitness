@@ -78,7 +78,11 @@ fun ScoreSheet(key: String, d: AppData, nav: Nav, close: () -> Unit) {
                     SegmentGauge(FORM_GROUPS.map { (n, i, set) -> GaugePart(n, i, groupScore(r.formParts.filter { it.name in set })) }.filter { it.score != null }, center = {
                         T(f.toString(), 64, FontWeight.Light); T(statusOf(f).first.uppercase(), 13, FontWeight.SemiBold, statusOf(f).second)
                     })
-                    Headline(formHeadline(f), 30, TextAlign.Center, Modifier.fillMaxWidth())
+                    // Zeigt das Health Radar Belastung, sagt die Überschrift das – auch bei guter Tagesform (wie Oura)
+                    val radar = Scores.monitor(d, today()).level
+                    Headline(if (radar >= 1) "Spür in dich hinein" else formHeadline(f), 30, TextAlign.Center, Modifier.fillMaxWidth())
+                    if (radar >= 1) T("Deine Tagesform sieht gut aus, aber das Health Radar zeigt ${if (radar >= 2) "starke" else "leichte"} Anzeichen, dass dich etwas belastet.", 15,
+                        color = p.text.copy(alpha = 0.85f), align = TextAlign.Center, modifier = Modifier.fillMaxWidth(), lh = 1.45f)
                     T(whyText(r.formParts), 15, color = p.text.copy(alpha = 0.85f), align = TextAlign.Center, modifier = Modifier.fillMaxWidth(), lh = 1.45f)
                     FORM_GROUPS.forEach { (n, i, set) ->
                         val ps = r.formParts.filter { it.name in set }

@@ -84,7 +84,8 @@ object Nudges {
             val miss = (goal - steps).roundToInt()
             c += C("tempo", "Noch ${miss.de()} Schritte bis zum Ziel", "Ein zügiger Spaziergang von ${(miss / 110).coerceAtLeast(10)} Minuten bringt dich ans Ziel.", "tagesziele", 1.2)
         }
-        if (h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
+        val radar = Scores.monitor(d, today()).level
+        if (radar == 0 && h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
             c += C("training", "Gutes Trainingsfenster", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}.", "training", 1.1)
         if ((t.stressMin ?: 0.0) > 90 && (t.stressMin ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
             c += C("stress", "Kurze Atempause?", "Schon ${t.stressMin!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)

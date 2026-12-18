@@ -56,6 +56,10 @@ object Daily {
         if (!d.settings.adaptGoals) return 1.0
         if (LocalDate.parse(date).dayOfWeek.value == d.settings.restDay) return 0.6
         val f = d.day(date).form ?: return 1.0
+        // Zeigt das Health Radar Belastung (z. B. erhöhte Temperatur), sinkt das Ziel – egal wie gut die Tagesform aussieht
+        val radar = Scores.monitor(d, date).level
+        if (radar >= 2) return 0.7
+        if (radar == 1) return minOf(0.85, when { f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 })
         return when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }
     }
     fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() } ?: personalKcal(d, key) ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
@@ -78,6 +82,7 @@ object Daily {
             rest && d.settings.adaptGoals -> "Heute ist dein Ruhetag. Leichte Bewegung reicht, dein Ziel ist entsprechend niedriger."
             !d.settings.adaptGoals -> "Dein Aktivitätsziel ist fest eingestellt."
             f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
+            Scores.monitor(d, date).level >= 1 -> "Dein Aktivitätsziel ist heute niedriger, weil das Health Radar Anzeichen von Belastung zeigt."
             f >= 85 -> "Dein Aktivitätsziel liegt über deinem Basiswert, weil deine Tagesform optimal ist."
             f >= 70 -> "Das heutige Aktivitätsziel entspricht deinem Basiswert, da deine Tagesform gut ist."
             else -> "Dein Aktivitätsziel ist heute niedriger, damit sich dein Körper erholen kann."
