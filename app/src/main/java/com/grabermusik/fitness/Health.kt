@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 8  // 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 9  // 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -496,8 +496,11 @@ class HealthRepo(private val ctx: Context) {
                 // Nachts gilt nur der Ring. Tagsüber werden Uhr und Ring zusammengeführt: misst in einer Minute beides,
                 // zählt der Mittelwert, sonst der Wert, der da ist – so fallen Lücken eines Geräts nicht aus der Stressanalyse
                 val night0 = ringS.filter { inSleep(it.time) }.ifEmpty { watchS.filter { inSleep(it.time) } }
-                val day0 = (ringS + watchS).filter { !inSleep(it.time) }.groupBy { it.time.epochSecond / 60 }
-                    .map { (m, l) -> HeartRateRecord.Sample(Instant.ofEpochSecond(m * 60), l.map { it.beatsPerMinute }.average().roundToLong()) }
+                // Tagsüber misst die Uhr den Puls genauer (in Bewegung stört am Finger jede Handbewegung): hat die Uhr in einer Minute
+                // einen Wert, zählt nur sie. Der Ring füllt allein die Minuten, in denen die Uhr nichts gemessen hat.
+                val wMin = watchS.filter { !inSleep(it.time) }.groupBy { it.time.epochSecond / 60 }
+                val rMin = ringS.filter { !inSleep(it.time) }.groupBy { it.time.epochSecond / 60 }
+                val day0 = (wMin.keys + rMin.keys).map { m -> HeartRateRecord.Sample(Instant.ofEpochSecond(m * 60), (wMin[m] ?: rMin[m]!!).map { it.beatsPerMinute }.average().roundToLong()) }
                 val smp = (night0 + day0).filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
                 if (smp.size < 30) continue
                 // Ruhepuls als Bezug; Messfehler (z. B. 0) ignorieren
