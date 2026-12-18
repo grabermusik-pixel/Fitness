@@ -16,14 +16,14 @@ class SituTest {
     private fun hours(vararg p: Pair<IntRange, Double>) = List(24) { h -> p.firstOrNull { h in it.first }?.second ?: 0.0 }
     private fun steps(vararg p: Pair<IntRange, Int>) = List(24) { h -> p.firstOrNull { h in it.first }?.second ?: 0 }
 
-    @Test fun auftrittZaehltNichtAlsStress() {
+    @Test fun auftrittStressZaehltVoll() {
         val a = AppData(days = mapOf(
             y to Day(y, stressMin = 150.0, hourStress = hours(20..23 to 30.0, 10..10 to 30.0)),
             t to Day(t, stressMin = 100.0, hourStress = hours(0..2 to 30.0, 9..9 to 10.0))))
         assertTrue("fragt nach dem Auftritt", Situ.open(a).any { it.id == "gig:$y" })
         val b = Situ.answer(a, "gig:$y", "ja")
-        assertEquals("Abend zählt nicht", 30.0, b.day(y).stressNet!!, 0.01)
-        assertEquals("Stunden nach Mitternacht zählen nicht", 10.0, b.day(t).stressNet!!, 0.01)
+        assertEquals("Stress ist Stress – auch am Abend des Auftritts", 150.0, b.day(y).stressNet!!, 0.01)
+        assertEquals("… und nach Mitternacht", 100.0, b.day(t).stressNet!!, 0.01)
         assertEquals("gemessener Wert bleibt erhalten", 150.0, b.day(y).stressMin!!, 0.01)
         assertFalse("fragt nicht noch einmal", Situ.open(b).any { it.id == "gig:$y" })
         assertNotNull("Timing der Nacht danach wird nicht gewertet", Situ.timingOff(b, t))

@@ -34,7 +34,8 @@ object Situ {
     fun apply(a: AppData): AppData {
         var days = a.days
         for (n in 0L..6L) { val k = dateMinus(today(), n); val d = days[k] ?: continue
-            val g = gigStress(a, k).takeIf { it > 0 }; val x = strengthExtra(a, k).takeIf { it > 0 }
+            // Stress ist Stress, auch beim Auflegen: die Minuten eines Auftritts zählen voll mit (früher wurden sie abgezogen)
+            val g: Double? = null; val x = strengthExtra(a, k).takeIf { it > 0 }
             if (d.stressGigMin != g || d.trimpExtra != x) days = days + (k to d.copy(stressGigMin = g, trimpExtra = x)) }
         val z = if (a.zone.isEmpty()) ZoneId.systemDefault().id else a.zone
         return if (days === a.days && z == a.zone) a else a.copy(days = days, zone = z)
@@ -87,7 +88,7 @@ object Situ {
         // Langer erhöhter Puls am Abend bei wenig Bewegung: Auftritt oder Stress?
         val hrs = (20..23).map { yd.hourStress.getOrElse(it) { 0.0 } } + (0..5).map { td.hourStress.getOrElse(it) { 0.0 } }
         if (hrs.count { it >= 20 } >= 3 && !has(a, y, GIG))
-            out += Q("gig:$y", "Gestern Abend: Auftritt?", "Dein Puls war über ${hrs.count { it >= 20 }} Stunden erhöht, zusammen ${hrs.sum().roundToInt()} Minuten. Bei einem Auftritt zählt das nicht als Stress.", listOf("Ja, Auftritt" to "ja", "Nein" to "nein"))
+            out += Q("gig:$y", "Gestern Abend: Auftritt?", "Dein Puls war über ${hrs.count { it >= 20 }} Stunden erhöht, zusammen ${hrs.sum().roundToInt()} Minuten. Der Stress zählt in jedem Fall. Nach einem Auftritt bewerte ich aber die späte Schlafenszeit nicht.", listOf("Ja, Auftritt" to "ja", "Nein" to "nein"))
         // Krafttraining: der Puls sagt wenig über die Anstrengung
         a.workouts.filter { strength(it) && dayOf(it.start).let { k -> k == t || k == y } }.forEach { w ->
             out += Q("kraft:${w.id}", "Wie anstrengend war das Krafttraining?", "${w.durationMin.roundToInt()} Minuten. Beim Krafttraining unterschätzt der Puls die Belastung – deine Einschätzung gleicht das aus.", listOf("Leicht" to "leicht", "Mittel" to "mittel", "Hart" to "hart")) }
