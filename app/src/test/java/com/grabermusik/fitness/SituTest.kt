@@ -1,0 +1,97 @@
+package com.grabermusik.fitness
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Rückfragen, Auftritt, durchgemachte Nacht, Krafttraining, Waage: feste Beispiele mit erwarteten Zahlen. */
+class SituTest {
+    private val t = LocalDate.now().toString()
+    private val y = LocalDate.now().minusDays(1).toString()
+    private fun hours(vararg p: Pair<IntRange, Double>) = List(24) { h -> p.firstOrNull { h in it.first }?.second ?: 0.0 }
+    private fun steps(vararg p: Pair<IntRange, Int>) = List(24) { h -> p.firstOrNull { h in it.first }?.second ?: 0 }
+
+    @Test fun auftrittZaehltNichtAlsStress() {
+        val a = AppData(days = mapOf(
+            y to Day(y, stressMin = 150.0, hourStress = hours(20..23 to 30.0, 10..10 to 30.0)),
+            t to Day(t, stressMin = 100.0, hourStress = hours(0..2 to 30.0, 9..9 to 10.0))))
+        assertTrue("fragt nach dem Auftritt", Situ.open(a).any { it.id == "gig:$y" })
+        val b = Situ.answer(a, "gig:$y", "ja")
+        assertEquals("Abend zählt nicht", 30.0, b.day(y).stressNet!!, 0.01)
+        assertEquals("Stunden nach Mitternacht zählen nicht", 10.0, b.day(t).stressNet!!, 0.01)
+        assertEquals("gemessener Wert bleibt erhalten", 150.0, b.day(y).stressMin!!, 0.01)
+        assertFalse("fragt nicht noch einmal", Situ.open(b).any { it.id == "gig:$y" })
+        assertNotNull("Timing der Nacht danach wird nicht gewertet", Situ.timingOff(b, t))
+        // „Nein“ ändert nichts an der Rechnung
+        val c = Situ.answer(a, "gig:$y", "nein")
+        assertEquals(150.0, c.day(y).stressNet!!, 0.01)
+        assertNull(Situ.timingOff(c, t))
+    }
+
+    @Test fun durchgemachteNachtAusVortagUndDefizit() {
+        // sechs Nächte genau am Ziel (480 × 0,9 = 432 min), gestern eine Stunde zu wenig → Defizit 60 min = 2 Punkte
+        val days = (2L..7L).associate { n -> dateMinus(t, n).let { it to Day(it, sleepMin = 432.0) } } +
+            (y to Day(y, sleepMin = 372.0, form = 75)) + (t to Day(t))
+        val a = AppData(days = days, noSleep = listOf(t))
+        val r = Scores.compute(a, t)
+        assertEquals("Schlafwert", 0, r.sleep)
+        assertEquals("75 − 30 für die Nacht − 2 für das Defizit", 43, r.form)
+        // ohne Markierung bleibt der Tag ohne Werte (fehlende Daten, nicht 0)
+        assertNull(Scores.compute(a.copy(noSleep = emptyList()), t).sleep)
+        // sehr gute Vorwoche: Obergrenze 50, sehr schlechte: Untergrenze 10
+        assertEquals(50, Scores.compute(a.copy(days = days + (y to Day(y, sleepMin = 480.0, form = 95))), t).form)
+        assertEquals(10, Scores.compute(a.copy(days = days + (y to Day(y, sleepMin = 100.0, form = 30))), t).form)
+    }
+
+    @Test fun spaetInsBettIstNichtDurchgemacht() {
+        // bis 4 Uhr unterwegs, danach Ruhe: der Schlaf ist nur noch nicht übertragen
+        val late = AppData(days = mapOf(y to Day(y, hourSteps = steps(0..4 to 200, 13..20 to 300))))
+        assertFalse(y in Daily.detectNoSleep(late).noSleep)
+        // die ganze Nacht und den Vormittag in Bewegung, kein Schlaf: durchgemacht
+        val awake = AppData(days = mapOf(y to Day(y, hourSteps = steps(0..20 to 200))))
+        assertTrue(y in Daily.detectNoSleep(awake).noSleep)
+        // widersprochen („Doch geschlafen“): wird nicht wieder gesetzt
+        assertFalse(y in Daily.detectNoSleep(awake.copy(noSleep = listOf("!$y"))).noSleep)
+        // kommt der Schlaf später an, verschwindet die Markierung
+        val arrived = awake.copy(days = mapOf(y to awake.day(y).copy(sleepMin = 300.0)), noSleep = listOf(y))
+        assertFalse(y in Daily.detectNoSleep(arrived).noSleep)
+        // nur der Ring: Pulswerte in drei Nachtstunden als „wach“ gekennzeichnet
+        assertTrue(y in Daily.detectNoSleep(AppData(days = mapOf(y to Day(y, oAwakeNightH = 4)))).noSleep)
+    }
+
+    @Test fun krafttrainingBekommtZuschlag() {
+        val start = LocalDate.now().atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val a = AppData(days = mapOf(t to Day(t, trimp = 20.0)), workouts = listOf(Workout("k1", "Krafttraining", start, 60.0)))
+        assertTrue(Situ.open(a).any { it.id == "kraft:k1" })
+        assertEquals("ohne Antwort kein Zuschlag", 20.0, Situ.apply(a).day(t).trimpAll!!, 0.01)
+        assertEquals("hart: 60 min × 1,4", 104.0, Situ.answer(a, "kraft:k1", "hart").day(t).trimpAll!!, 0.01)
+        assertEquals("leicht: 60 min × 0,3", 38.0, Situ.answer(a, "kraft:k1", "leicht").day(t).trimpAll!!, 0.01)
+        assertEquals("Pulswert bleibt unverändert", 20.0, Situ.answer(a, "kraft:k1", "hart").day(t).trimp!!, 0.01)
+    }
+
+    @Test fun fremdePersonAufDerWaage() {
+        val days = (1L..5L).associate { n -> dateMinus(t, n).let { it to Day(it, weight = 80.0) } } + (t to Day(t, weight = 95.0))
+        val a = AppData(days = days)
+        assertTrue(Situ.open(a).any { it.id == "gewicht:$t" })
+        assertEquals(95.0, Eff(a.settings, a).weight(a.day(t))!!, 0.01)
+        val no = Situ.answer(a, "gewicht:$t", "nein")
+        assertNull("fällt aus dem Verlauf", Eff(no.settings, no).weight(no.day(t)))
+        val yes = Situ.answer(a, "gewicht:$t", "ja")
+        assertEquals(95.0, Eff(yes.settings, yes).weight(yes.day(t))!!, 0.01)
+        // kleine Schwankung: keine Frage
+        assertFalse(Situ.open(a.copy(days = days + (t to Day(t, weight = 81.5)))).any { it.id.startsWith("gewicht") })
+    }
+
+    @Test fun krankeTageNichtInDenNormalwerten() {
+        val days = (1L..10L).associate { n -> dateMinus(t, n).let { it to Day(it, restingHr = if (n <= 3) 70.0 else 55.0) } }
+        val a = AppData(days = days)
+        assertEquals(59.5, Scores.baseline(a, t) { it.restingHr }.average(), 0.01)
+        val sick = a.copy(journal = (1L..3L).associate { dateMinus(t, it) to listOf("Krank") })
+        assertEquals("ohne die drei kranken Tage", 55.0, Scores.baseline(sick, t) { it.restingHr }.average(), 0.01)
+    }
+}

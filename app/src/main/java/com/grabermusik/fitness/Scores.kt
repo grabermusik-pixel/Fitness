@@ -139,7 +139,9 @@ object Scores {
             val debt = ((Daily.sleepDebt(data, y)?.second ?: 0.0) / 30).coerceAtMost(20.0)
             val cap = (before - 30 - debt).roundToInt().coerceIn(10, 50)
             f += Contrib("Nacht durchgemacht", 0, cap, "Gestern $before · −30 für die Nacht" + (if (debt >= 1) " · −${debt.roundToInt()} für Schlafdefizit" else ""))
-            minOf(form0 ?: cap, cap)
+            // Ohne Nacht gibt es keine Nachtwerte – die übrigen Bausteine (allein „Gesamtschlaf 0“) würden die Tagesform auf fast 0 drücken.
+            // Darum gilt hier allein die Rechnung aus Vortag und Abzügen.
+            cap
         } else form0
 
         val s = mutableListOf<Contrib>()
