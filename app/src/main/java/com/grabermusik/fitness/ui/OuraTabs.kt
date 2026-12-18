@@ -167,8 +167,9 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 T("⚙", 13, color = Color.White.copy(alpha = 0.8f)); Spacer(Modifier.width(8.dp))
                 T("Einrichtung: $open ${if (open == 1) "Punkt" else "Punkte"} offen", 13, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f)); T("›", 14, color = Color.White)
             }
+            // Ein Hauptthema: ein offener Hinweis geht vor, sonst die Erklärung des Tages
             HomeHints(d, nav)
-            BrainCard(vm, d, nav)
+            if (openHints(d).isEmpty()) BrainCard(vm, d, nav)
             DetectedCards(vm, d)
             QuickTags(vm, d)
             // Aktiver Kalorienverbrauch
@@ -204,14 +205,20 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
 }
 
 /** Offene Hinweise des Coachs auf der Startseite. Ältere als 4 Stunden (Check-ins: vom Vortag) verschwinden von selbst. */
+/** Offene Hinweise, neuester zuerst. Die Startseite zeigt immer nur ein Hauptthema. */
+private fun openHints(d: AppData): List<HomeHint> {
+    val now = System.currentTimeMillis()
+    return d.hints.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
+        .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
+        .sortedByDescending { it.at }
+}
+
 @Composable private fun HomeHints(d: AppData, nav: Nav) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val now = System.currentTimeMillis()
-    val open = d.hints.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
-        .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
-        .sortedByDescending { it.at }.take(2)
+    val all = openHints(d); val open = all.take(1)
     if (open.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (all.size > 1) T("Danach noch ${all.size - 1} ${if (all.size == 2) "Hinweis" else "Hinweise"}", 12, color = Color.White.copy(alpha = 0.7f))
         open.forEach { h ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.38f))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp)).clickable { nav.go(h.route) }.padding(16.dp)) {

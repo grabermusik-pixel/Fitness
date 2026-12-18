@@ -191,7 +191,7 @@ object WearSync {
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
             favorites = (d.settings.favorites + d.workouts.take(30).map { it.sport }).distinct().filter { sportDef(it) != null }.take(10),
             runToday = RunCoach.today(d), bestDist = d.workouts.groupBy { it.sport }.mapValues { e -> e.value.maxOf { it.distanceKm ?: 0.0 } }, voice = d.settings.voice,
-            strain = Insights.strain(t.trimp), strainLow = Insights.strainTarget(t.form).low, strainHigh = Insights.strainTarget(t.form).high,
+            strain = Insights.strain(t.trimp), strainLow = Insights.strainTarget(d, t.form).low, strainHigh = Insights.strainTarget(d, t.form).high,
             stressMin = t.stressMin, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
             plan = try { Coach.dayPlan(d).map { "${Insights.clock(it.hour)} ${it.title}" } } catch (e: Exception) { emptyList() },
             energyNote = try { Scores.compute(d, today()).energyParts.filter { it.value.startsWith("−") }.maxByOrNull { it.score }?.let { "Größter Verbrauch: ${it.name}" } } catch (e: Exception) { null },

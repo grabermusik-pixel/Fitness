@@ -132,7 +132,7 @@ object Coach {
         val out = mutableListOf<Rec>()
         val t = data.day(today())
         val st = Insights.status(data)
-        val tg = Insights.strainTarget(t.form)
+        val tg = Insights.strainTarget(data, t.form)
         val model = train(data)
         // Training
         when (st.name) {
@@ -205,7 +205,7 @@ object Coach {
 
         val goal = Daily.goal(d, "Schritte")
         val steps = (t.steps ?: 0).toDouble()
-        val tg = Insights.strainTarget(t.form)
+        val tg = Insights.strainTarget(d, t.form)
         val strain = Insights.strain(t.trimp) ?: 0.0
         val bed = Insights.bedtime(d)
         val run = RunCoach.today(d)
@@ -264,7 +264,7 @@ object Coach {
         val bed = Insights.bedtime(d)
         val bedH = (bed?.from ?: usualBed).let { if (it < 12) it + 24 else it }
         val form = t.form
-        val tg = Insights.strainTarget(form)
+        val tg = Insights.strainTarget(d, form)
         val run = RunCoach.today(d)
         val rest = java.time.LocalDate.now().dayOfWeek.value == d.settings.restDay
         val prof = Rhythm.profileFor(d)
@@ -305,7 +305,7 @@ object Coach {
         t.energy?.let { out += "Energie $it Prozent." }
         val g = Daily.goal(d, "Schritte")
         t.steps?.let { s -> out += if (s >= g) "Schrittziel erreicht: ${s.toInt().de()}." else "${s.toInt().de()} Schritte, es fehlen ${(g - s).roundToInt().de()}." }
-        Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(t.form)
+        Insights.strain(t.trimp)?.let { s -> val tg = Insights.strainTarget(d, t.form)
             out += "Belastung ${s.de(1)}, Ziel ${tg.low.roundToInt()} bis ${tg.high.roundToInt()}" + (if (s > tg.high + 1) " – genug für heute." else if (s < tg.low) " – da geht noch etwas." else " – im Ziel.") }
         t.stressMin?.let { if (it > 60) out += "${it.roundToInt()} Minuten Stress, ${(t.recoveryMin ?: 0.0).roundToInt()} Minuten Erholung." }
         try { dayPlan(d).firstOrNull { it.hour >= h }?.let { out += "Als Nächstes um ${Insights.clock(it.hour)}: ${it.title}." } } catch (e: Exception) { }

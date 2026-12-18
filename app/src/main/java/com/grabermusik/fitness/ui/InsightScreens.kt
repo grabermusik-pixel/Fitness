@@ -38,7 +38,7 @@ fun StrainCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val t = d.day(today())
     val s = Insights.strain(t.trimp) ?: return
-    val tg = Insights.strainTarget(t.form)
+    val tg = Insights.strainTarget(d, t.form)
     val open = LocalOpen.current
     CardBox(modifier, onClick = { open("Belastung") }, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {

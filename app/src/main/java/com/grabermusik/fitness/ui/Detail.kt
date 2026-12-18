@@ -69,7 +69,7 @@ fun metricDefs(): Map<String, MetricDef> {
         MetricDef("Distanz", "km", 1, true, { LocalPal.current.blue }, sum = true, explain = "Zurückgelegte Strecke.", value = { _, d -> d.distanceM?.div(1000) }),
         MetricDef("Belastung", "", 1, null, { LocalPal.current.blue }, explain = "Herz-Kreislauf-Belastung des Tages von 0 bis 21 – aus der Zeit in den Pulszonen.", route = "belastung",
             value = { _, d -> Insights.strain(d.trimp) }, parts = { a, d ->
-                val z = d.zoneMin; val tg = Insights.strainTarget(d.form)
+                val z = d.zoneMin; val tg = Insights.strainTarget(a, d.form, d.date)
                 listOf("Ziel heute" to "${tg.low.roundToInt()}–${tg.high.roundToInt()}") +
                     (if (z.size == 5) z.mapIndexed { i, m -> "Zone ${i + 1}" to "${m.roundToInt()} min" }.filter { !it.second.startsWith("0 ") } else emptyList()) +
                     wsOn(a, d.date).map { it.sport to hm(it.durationMin) + " Std." }

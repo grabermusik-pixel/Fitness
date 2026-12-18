@@ -307,6 +307,28 @@ class TodayTile : TileService() {
         Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
 }
 
+/** Tile „Morgen“: die Nacht und der Start in den Tag auf einen Blick. */
+class MorningTile : TileService() {
+    override fun onTileRequest(req: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val s = Link.load(this); val acc = s.accent.toInt()
+        val sl = s.sleepMin.toInt().let { if (it > 0) "${it / 60}:${"%02d".format(it % 60)} Std. geschlafen" else "Noch kein Schlaf übertragen" }
+        val row = LayoutElementBuilders.Row.Builder()
+            .addContent(tileCell(this, "mschlaf", "info:schlaf", s.sleepScore?.toString() ?: "–", "Schlaf", acc))
+            .addContent(tileCell(this, "mform", "info:form", s.form?.toString() ?: "–", "Form", acc))
+            .addContent(tileCell(this, "mpuls", "info:form", s.restingHr?.let { Math.round(it).toString() } ?: "–", "Ruhepuls", acc)).build()
+        fun line(t: String, c: Int) = Text.Builder(this, t).setTypography(Typography.TYPOGRAPHY_CAPTION2).setColor(argb(c)).build()
+        fun gap(h: Float) = LayoutElementBuilders.Spacer.Builder().setHeight(dp(h)).build()
+        val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .addContent(Text.Builder(this, "Guten Morgen").setTypography(Typography.TYPOGRAPHY_CAPTION1).setColor(argb(acc)).build())
+            .addContent(gap(6f)).addContent(row).addContent(gap(6f))
+            .addContent(line(sl, 0xFFFFFFFF.toInt())).addContent(gap(2f))
+            .addContent(line("Belastung heute ${Math.round(s.strainLow)}–${Math.round(s.strainHigh)}", GREY)).build()
+        return simpleTile(LayoutElementBuilders.Box.Builder().setWidth(expand()).setHeight(expand()).addContent(col).build())
+    }
+    override fun onTileResourcesRequest(req: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
+        Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
+}
+
 /** Tile „Schnell“: Atmen, Tagebuch/Tags, Gewicht und Coach fragen – je ein Tipp. */
 class QuickTile : TileService() {
     override fun onTileRequest(req: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {

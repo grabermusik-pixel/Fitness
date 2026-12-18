@@ -271,6 +271,17 @@ fun StressScreen(d: AppData, nav: Nav) {
                 Tile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
             }
             if ((t.stressAfterMin ?: 0.0) >= 1) { Spacer(Modifier.height(12.dp)); Tile("Erhöht nach Aktivität", "${t.stressAfterMin!!.roundToInt()} Min.", Modifier.fillMaxWidth()) }
+            remember(d.days) { Daily.longStress(d) }?.let { ls ->
+                val col = listOf(Color(0xFF8CC7B8), Color(0xFFE8C36A), Color(0xFFE58A6B))[ls.level]
+                Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.card).padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { T("Langzeit-Stress · 4 Wochen", 13, FontWeight.SemiBold, p.muted, Modifier.weight(1f)); T(ls.label, 16, FontWeight.SemiBold, col) }
+                    Spacer(Modifier.height(6.dp)); T(ls.text, 14, lh = 1.35f)
+                    Spacer(Modifier.height(10.dp))
+                    ls.parts.forEach { (a, b) -> Row(Modifier.padding(vertical = 3.dp)) { T(a, 13, color = p.muted, modifier = Modifier.weight(1f)); T(b, 13) } }
+                    Spacer(Modifier.height(6.dp)); T("Wird jeden Montag neu berechnet.", 12, color = p.muted)
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cream).clickable { nav.go("atem:" + if ((StressLogic.now(d)?.first ?: 0) >= 2) "Entspannen" else "Fokus") }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 T("Atemübung starten", 16, FontWeight.SemiBold, Color(0xFF1A1A1A)) }

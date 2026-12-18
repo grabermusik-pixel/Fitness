@@ -195,6 +195,10 @@ object Brain {
             out += Finding("Der Stress von gestern steckt im Schlaf", "Gestern gab es deutlich mehr Stress als üblich, die Nacht war unruhiger. Eine Atemübung am Abend hilft beim Herunterfahren.",
                 listOfNotNull(y.stressMin?.let { "Stress gestern ${it.roundToInt()} Min." }, "Schlafwert ${t.sleepScore}"), 1, "atem")
 
+        // 5b) Langzeit-Stress über vier Wochen
+        if (date == today()) Daily.longStress(a)?.takeIf { it.level == 2 }?.let { ls ->
+            out += Finding("Stress sammelt sich an", ls.text, ls.parts.map { it.first + ": " + it.second }, 1, "stress") }
+
         // 6) Schlafdefizit über mehrere Tage
         Daily.sleepDebt(a, date)?.let { (label, min, _) -> if (min >= 120)
             out += Finding("Schlaf fehlt seit Tagen", "Über die letzten zwei Wochen fehlen dir ${hm(min)} Std. Schlaf ($label). Das zieht Tagesform und Energie nach unten.", listOf("Schlafdefizit ${hm(min)} Std."), 1, "schlaf") }

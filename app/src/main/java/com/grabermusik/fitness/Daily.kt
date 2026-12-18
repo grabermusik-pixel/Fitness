@@ -168,6 +168,42 @@ object Daily {
         return Triple(when { s < 0.5 -> "Optimal"; s < 0.8 -> "Gut"; s < 1.2 -> "Mittelmäßig"; else -> "Luft nach oben" }, score, beds)
     }
     /** Schlafdefizit der letzten 14 Tage gegen dein Schlafziel; Nickerchen zählen mit */
+    /** Langzeit-Stress: die letzten 4 Wochen gegen deine 4 Wochen davor. Stichtag ist der letzte Montag – der Wert ändert sich also nur wöchentlich. */
+    class LongStress(val level: Int, val label: String, val text: String, val parts: List<Pair<String, String>>, val weeks: List<Double>)
+    fun longStress(d: AppData): LongStress? {
+        val e = Eff(d.settings, d)
+        val anchor = LocalDate.now().let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }.toString()
+        fun span(a: Long, b: Long, f: (Day) -> Double?) = (a..b).mapNotNull { f(d.day(dateMinus(anchor, it))) }
+        // nur Tage mit Tagespuls: ohne Uhr gibt es keine Stressmessung
+        val st = span(1, 28) { x -> x.stressMin?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
+        if (st.size < 10) return null
+        val stOld = span(29, 56) { x -> x.stressMin?.takeIf { x.stressCurve.count { q -> q >= 0 } >= 24 } }
+        var pts = 0.0; val parts = mutableListOf<Pair<String, String>>()
+        val avg = st.average()
+        pts += when { avg >= 150 -> 2.0; avg >= 80 -> 1.0; else -> 0.0 }
+        parts += "Stress am Tag" to "Ø ${avg.roundToInt()} Min." + (if (stOld.size >= 10) " · davor ${stOld.average().roundToInt()}" else "")
+        if (stOld.size >= 10 && avg > stOld.average() * 1.3 && avg - stOld.average() >= 20) pts += 0.5
+        val hv = span(1, 28) { e.hrv(it) }; val hvOld = span(29, 84) { e.hrv(it) }
+        if (hv.size >= 10 && hvOld.size >= 14) { val ch = (hv.average() - hvOld.average()) / hvOld.average() * 100
+            pts += when { ch <= -10 -> 1.5; ch <= -5 -> 0.75; else -> 0.0 }
+            parts += "HRV nachts" to "${hv.average().roundToInt()} ms · ${if (ch >= 0) "+" else ""}${ch.roundToInt()} % zu vorher" }
+        val rh = span(1, 28) { e.rhr(it) }; val rhOld = span(29, 84) { e.rhr(it) }
+        if (rh.size >= 10 && rhOld.size >= 14) { val ch = rh.average() - rhOld.average()
+            pts += when { ch >= 3 -> 1.0; ch >= 1.5 -> 0.5; else -> 0.0 }
+            parts += "Ruhepuls nachts" to "${rh.average().roundToInt()} bpm · ${if (ch >= 0) "+" else ""}${n1(ch)} zu vorher" }
+        val sl = span(1, 28) { it.sleepScore?.toDouble() }
+        if (sl.size >= 10) { val low = sl.count { it < 70 } * 100 / sl.size
+            pts += when { low >= 50 -> 1.0; low >= 30 -> 0.5; else -> 0.0 }
+            parts += "Nächte mit schwachem Schlaf" to "$low %" }
+        val level = when { pts >= 3.0 -> 2; pts >= 1.5 -> 1; else -> 0 }
+        val weeks = (0..3).map { w -> span(1L + w * 7, 7L + w * 7) { it.stressMin }.let { if (it.isEmpty()) 0.0 else it.average() } }.reversed()
+        return LongStress(level, listOf("Niedrig", "Mittel", "Hoch")[level], when (level) {
+            2 -> "Über vier Wochen sammelt sich Stress an: viel Anspannung am Tag und die Nacht gleicht es nicht mehr aus. Plane bewusst ruhige Tage und frühere Bettzeiten ein."
+            1 -> "Dein Körper trägt etwas mehr Last als sonst. Noch kein Grund zur Sorge – achte auf Pausen und regelmäßigen Schlaf."
+            else -> "Stress und Erholung halten sich über die letzten vier Wochen die Waage." }, parts, weeks)
+    }
+    private fun n1(v: Double) = String.format(java.util.Locale.GERMANY, "%.1f", v)
+
     fun sleepDebt(d: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
         val e = Eff(d.settings, d); val goal = d.settings.goals["Schlaf"] ?: 480.0
         val per = (13L downTo 0L).map { dd(d, date, it) }.mapNotNull { x -> e.sleep(x)?.let { it + napTotal(d, x.date) } }
