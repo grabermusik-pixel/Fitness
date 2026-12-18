@@ -269,7 +269,8 @@ object Daily {
             if (k in out || "!$k" in out || t.sleepMin != null || t.oSleepMin != null) continue
             if (n == 0L && java.time.LocalTime.now().hour < 9) continue
             val awakeHours = (1..5).count { h -> t.hourSteps.getOrElse(h) { 0 } >= 60 || (base != null && t.hourHr.getOrElse(h) { 0.0 } >= base + 15) }
-            if (awakeHours >= 3) out = out + k
+            // Uhr (Schritte, Puls) oder Ring (Pulswerte als „wach“ gekennzeichnet) – eines von beiden genügt
+            if (awakeHours >= 3 || (t.oAwakeNightH ?: 0) >= 3) out = out + k
         }
         // erledigte Einträge aufräumen: sobald Schlaf für den Tag da ist, braucht es die Markierung nicht mehr
         out = out.filter { x -> a.days[x.removePrefix("!")]?.let { it.sleepMin == null && it.oSleepMin == null } ?: false }.takeLast(60)

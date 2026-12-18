@@ -157,6 +157,20 @@ object Oura {
                     "travel" in code -> "Reise"; "sick" in code || "ill" in code -> "Krank"; "screen" in code -> "Bildschirm im Bett"; "stress" in code -> "Stress bei der Arbeit"; else -> null }
                 if (h != null) ouraTags.getOrPut(o.optString("start_day")) { mutableSetOf() } += h
             }
+            // Wach in der Nacht? Der Ring kennzeichnet jeden Pulswert mit „wach“ oder „Schlaf“. Damit erkennt die App eine
+            // durchgemachte Nacht auch dann, wenn du die Uhr nicht trägst.
+            for (n in 0L..1L) try {
+                val day = LocalDate.now().minusDays(n); val zone = java.time.ZoneId.systemDefault()
+                if (n == 0L && java.time.LocalTime.now().hour < 6) continue
+                val a = day.atTime(1, 0).atZone(zone).toOffsetDateTime(); val b = day.atTime(6, 0).atZone(zone).toOffsetDateTime()
+                val arr = get("$base/heartrate?start_datetime=${enc(a.toString())}&end_datetime=${enc(b.toString())}", t).optJSONArray("data") ?: continue
+                val perHour = IntArray(24)
+                for (i in 0 until arr.length()) { val o = arr.getJSONObject(i)
+                    if (o.optString("source") in setOf("awake", "workout", "session", "live"))
+                        try { perHour[java.time.OffsetDateTime.parse(o.getString("timestamp")).atZoneSameInstant(zone).hour]++ } catch (_: Exception) { } }
+                val hrs = (1..5).count { perHour[it] >= 3 }
+                add(day.toString()) { it.copy(oAwakeNightH = hrs) }
+            } catch (_: Exception) { }
             // Ouras Aktivitätswert
             opt("daily_activity") { o -> val sc = o.optInt("score", -1).takeIf { it >= 0 }; val ak = o.num("active_calories")
                 // höchster Wert zählt: liegt Oura über Uhr/Ring aus Health Connect, gilt Ouras Wert
