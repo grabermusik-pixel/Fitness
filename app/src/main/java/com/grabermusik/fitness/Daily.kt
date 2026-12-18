@@ -122,8 +122,7 @@ object Daily {
         parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
         val w = listOf(25, 15, 15, 15, 20, 10)
         val score = parts.mapIndexed { i, p -> p.score * (w.getOrElse(i) { 10 }) }.sum() / parts.indices.sumOf { w.getOrElse(it) { 10 } }
-        // Mit Oura-Verbindung zählt Ouras Aktivitätswert; die Faktoren bleiben zur Erklärung
-        return (d.day(date).oActivity ?: score) to parts
+        return score to parts
     }
 
     /** Cardio-Anstrengung heute: Stufe 0–4 aus den Zonenminuten */

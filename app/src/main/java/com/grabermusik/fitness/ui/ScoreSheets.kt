@@ -204,34 +204,41 @@ private fun OuraCompare(key: String, d: AppData) {
         }
         info?.let { c -> T("Angeglichen aus ${c.n} Tagen · Abweichung ${c.before.roundToInt()} → ${c.after.roundToInt()} Punkte", 12, color = p.muted.copy(alpha = 0.7f)) }
             ?: T("Ab 14 Tagen mit Oura-Wert gleicht sich die App an.", 12, color = p.muted.copy(alpha = 0.7f))
-         if (form) {
-            OuraWhy(d)
-            TempEntry(vm, d)
-        }
+        OuraWhy(d, form, info?.n ?: 0)
+        if (form) TempEntry(vm, d)
     }
 }
 
-/** Erklärt, warum die Tagesform dauerhaft von Oura abweicht – aus den Tagen, an denen Ouras Wert eingetragen ist. */
+/** Erklärt nachvollziehbar, warum die eigene Berechnung (Ring + Uhr) heute von Ouras Zahl abweicht.
+ *  Ouras Zahl wird nie übernommen – nur die Messwerte fließen ein. */
 @Composable
-private fun OuraWhy(d: AppData) {
+private fun OuraWhy(d: AppData, form: Boolean, calN: Int) {
     val p = LocalPal.current
-    val pairs = (0L..13L).mapNotNull { n -> d.days[dateMinus(today(), n)]?.let { x -> x.ouraReadiness?.let { o -> x.form?.let { f -> Triple(f - o, x.tempDev == null, x) } } } }
-    if (pairs.isEmpty()) return
-    val diff = pairs.map { it.first }.average()
-    val noTemp = pairs.count { it.second }
-    val today = d.day(today())
+    val k = today(); val t = d.day(k)
+    val oura = (if (form) t.ouraReadiness else t.ouraSleep) ?: return
+    val own = (if (form) t.form else t.sleepScore) ?: return
+    val diff = own - oura
+    val up = diff > 0
     val reasons = buildList {
-        if (today.tempDev == null && today.ouraReadiness != null && (today.form ?: 0) - today.ouraReadiness >= 6)
-            add("Heute fehlt die Körpertemperatur – Oura bewertet sie mit. Trag Ouras Wert unten ein.")
-        if (pairs.size >= 3 && kotlin.math.abs(diff) >= 6) {
-            add("Im Schnitt liegt die App ${if (diff > 0) "${diff.roundToInt()} Punkte über" else "${(-diff).roundToInt()} Punkte unter"} Oura (${pairs.size} Tage).")
-            if (noTemp * 2 >= pairs.size) add("In $noTemp von ${pairs.size} Nächten hatte die App keine Temperatur – das ist der häufigste Grund.")
-            if (pairs.size < 14) add("Ab 14 Tagen mit Oura-Wert gleicht die App den Unterschied selbst aus.")
+        if (kotlin.math.abs(diff) < 3) { add("Praktisch gleich – die eigene Rechnung trifft Oura."); return@buildList }
+        if (form) {
+            // Schlaf fließt in die Tagesform ein: bewertet die App den Schlaf anders, wirkt das hier weiter
+            val sDiff = (t.sleepScore ?: 0) - (t.ouraSleep ?: t.sleepScore ?: 0)
+            if (kotlin.math.abs(sDiff) >= 4) add("Die App bewertet den Schlaf ${if (sDiff > 0) "höher" else "tiefer"} (${t.sleepScore} statt ${t.ouraSleep}) – der Schlaf zählt in die Tagesform.")
+            if (t.tempDev == null) add("Für heute fehlt noch die Körpertemperatur, Oura rechnet sie mit.")
+            else if (t.tempDev >= 0.3) add("Erhöhte Temperatur (${if (t.tempDev >= 0) "+" else ""}${t.tempDev.de(1)} °C) begrenzt die Tagesform – Oura gewichtet das ${if (up) "stärker" else "schwächer"}.")
+            if (t.hourHr.any { it > 0 }) add("Für Puls und Erholung rechnet die App auch mit den Werten der Uhr vom Vortag, Oura nur mit dem Ring.")
+        } else {
+            val nap = Daily.napTotal(d, k)
+            if (nap >= 10 && up) add("Tagschlaf (${nap.roundToInt()} Min.) zählt bei der App mit, bei Oura nicht.")
+            if ((t.sleepSrc ?: "").contains("+")) add("Die App mittelt den Schlaf von ${t.sleepSrc} – Oura sieht nur den Ring.")
+            add("Schlafphasen kommen über Health Connect etwas gröber an als in Ouras App.")
         }
+        if (calN < 14) add("Die Angleichung an Ouras Skala lernt noch ($calN von 14 Tagen).")
+        if (size == 0) add("Die App rechnet mit Ring und Uhr, Oura nur mit dem Ring – daraus entstehen kleine Unterschiede.")
     }
-    if (reasons.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(p.text.copy(alpha = 0.06f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        T("Warum weicht die App von Oura ab?", 13, FontWeight.SemiBold)
+        T(if (kotlin.math.abs(diff) < 3) "App $own · Oura $oura" else "App $own · Oura $oura – warum ${if (up) "höher" else "tiefer"}?", 13, FontWeight.SemiBold)
         reasons.forEach { T("• $it", 13, color = p.muted) }
     }
 }

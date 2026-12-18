@@ -114,9 +114,7 @@ object Oura {
             fun JSONObject.num(k: String) = if (isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
             // Stress und Erholung tagsüber (Sekunden)
             opt("daily_stress") { o -> val sh = o.num("stress_high"); val rh = o.num("recovery_high")
-                add(o.getString("day")) { it.copy(oStressMin = sh?.div(60), oRecMin = rh?.div(60),
-                    // Ouras Minuten (mit HRV gemessen) ersetzen die eigene Schätzung; die Tageskurve bleibt aus dem Puls
-                    stressMin = sh?.div(60) ?: it.stressMin, recoveryMin = rh?.div(60) ?: it.recoveryMin) } }
+                add(o.getString("day")) { it.copy(oStressMin = sh?.div(60), oRecMin = rh?.div(60)) } }   // nur zum Vergleich
             // Resilienz-Stufe
             opt("daily_resilience") { o -> val lv = when (o.optString("level")) { "limited" -> 0; "adequate" -> 1; "solid" -> 2; "strong" -> 3; "exceptional" -> 4; else -> null }
                 add(o.getString("day")) { it.copy(oResilience = lv) } }
