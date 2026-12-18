@@ -114,8 +114,11 @@ object Daily {
         if (days.none { it.steps != null || it.activeKcal != null }) return null
         val parts = mutableListOf<Part>()
         // Tagesziele erreichen
-        val hit = (0L..6L).map { i -> val x = dd(d, date, i); ((x.activeKcal ?: 0.0) / kcalTarget(d, x.date)).coerceAtMost(1.0) }
-        parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "${hit.count { it >= 1.0 }} von 7 Tagen")
+        // Der laufende Tag wird an dem gemessen, was um diese Uhrzeit üblich wäre – sonst zieht jeder Morgen den Wert nach unten
+        val nowShare = if (date == today()) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 11.0); ((n.hour + n.minute / 60.0 - w) / (22.0 - w)).coerceIn(0.1, 1.0) } else 1.0
+        val hit = (0L..6L).map { i -> val x = dd(d, date, i); ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
+        val full = (0L..6L).count { i -> val x = dd(d, date, i); (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
+        parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von 7 Tagen")
         // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr
         val hourly = days.mapNotNull { Activity.hourly(it) }.takeIf { it.isNotEmpty() }
         hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), "${h.first().done} von ${h.first().of} Stunden bisher") }

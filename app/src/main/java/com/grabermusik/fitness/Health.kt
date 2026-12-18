@@ -130,6 +130,16 @@ class HealthRepo(private val ctx: Context) {
             val arr = out.getOrPut(z.toLocalDate().toString()) { IntArray(24) }
             arr[z.hour] += (b.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
         }
+        // Stunden ohne Uhr füllt der Ring (wie bei den Tagessummen) – sonst gelten abgelegte Stunden als „still gesessen“
+        val ringPk = (known["Schritte"].orEmpty() + known["Kalorien"].orEmpty()).firstOrNull { it.contains("ouraring", true) }
+        if (ringPk != null && (s.sources["Schritte"] ?: "auto") == "auto") try {
+            client.aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL),
+                TimeRangeFilter.between(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant()), Duration.ofHours(1), setOf(DataOrigin(ringPk)))).forEach { b ->
+                val z = b.startTime.atZone(zone); val v = (b.result[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
+                val arr = out.getOrPut(z.toLocalDate().toString()) { IntArray(24) }
+                if (arr[z.hour] == 0 && v >= 50 && z.hour in 7..22) arr[z.hour] = v
+            }
+        } catch (_: Exception) { }
         return out.mapValues { it.value.toList() }
     }
 
