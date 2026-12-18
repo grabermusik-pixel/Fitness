@@ -81,7 +81,8 @@ object Situ {
         if (now >= 11 && td.sleepMin == null && td.oSleepMin == null && t !in a.noSleep)
             out += Q("schlaf:$t", "Kein Schlaf von letzter Nacht", "Vom Ring ist nichts angekommen. Was war los?", listOf("Ring nicht getragen" to "ringlos", "Nicht geschlafen" to "wach", "Kommt noch" to "spaeter"))
         // Auffällige Werte: gab es einen harmlosen Grund?
-        if (Scores.monitor(a, t).level >= 1 && listOf("Alkohol", "Sauna", "Krank").none { has(a, y, it) || has(a, t, it) })
+        // Wer sich krank gemeldet hat, wird drei Tage lang nicht jeden Morgen wieder gefragt
+        if (Scores.monitor(a, t).level >= 1 && listOf("Alkohol", "Sauna").none { has(a, y, it) || has(a, t, it) } && (0L..3L).none { has(a, dateMinus(t, it), "Krank") })
             out += Q("grund:$t", "Deine Werte sind heute auffällig", "Ruhepuls, HRV oder Temperatur weichen ab. Gab es gestern einen Grund dafür?", listOf("Alkohol" to "alkohol", "Sauna / heißes Bad" to "sauna", "Ich bin krank" to "krank", "Nichts davon" to "nein"))
         // Langer erhöhter Puls am Abend bei wenig Bewegung: Auftritt oder Stress?
         val hrs = (20..23).map { yd.hourStress.getOrElse(it) { 0.0 } } + (0..5).map { td.hourStress.getOrElse(it) { 0.0 } }

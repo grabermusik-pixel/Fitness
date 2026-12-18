@@ -66,7 +66,9 @@ object Nudges {
 
         // Zeigt das Health Radar deutliche Belastung, treibt die App nicht zu mehr Schritten an
         val radar = Scores.monitor(d, today()).level
-        val push = worn && radar < 2
+        // … und während eines markierten Auftritts (ab 19 Uhr) gibt es keine Bewegungs- oder Atempausen-Hinweise
+        val gigNow = Situ.has(d, today(), Situ.GIG) && h >= 19
+        val push = worn && radar < 2 && !gigNow
         data class C(val type: String, val title: String, val text: String, val route: String, val prio: Double)
         val c = mutableListOf<C>()
         if (steps >= goal && !sentToday("geschafft")) c += C("geschafft", "Schrittziel geschafft", "${steps.de()} Schritte – stark! Jeder weitere Schritt ist ein Bonus.", "tagesziele", 2.0)
@@ -89,7 +91,7 @@ object Nudges {
         }
         if (radar == 0 && h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
             c += C("training", "Gutes Trainingsfenster", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}.", "training", 1.1)
-        if ((t.stressNet ?: 0.0) > 90 && (t.stressNet ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
+        if (!gigNow && (t.stressNet ?: 0.0) > 90 && (t.stressNet ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
             c += C("stress", "Kurze Atempause?", "Schon ${t.stressNet!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)
         if (push && h == 20 && steps < goal * 0.85 && steps > goal * 0.5 && !sentToday("abend")) c += C("abend", "Abendrunde?", "Dir fehlen ${(goal - steps).roundToInt().de()} Schritte. Ein Spaziergang nach dem Essen hilft auch beim Schlafen.", "tagesziele", 0.9)
 
@@ -127,7 +129,7 @@ object Nudges {
             val wornToday = Brain.watchWorn(t)
             val move = if (!wornToday) "Heute liegen noch keine Bewegungsdaten der Uhr vor." else if (exp != null) (if (steps >= exp) "Du liegst ${(steps - exp).roundToInt().de()} Schritte vor deinem üblichen Stand." else "Dir fehlen ${(exp - steps).roundToInt().de()} Schritte zu deinem üblichen Stand.") else "${steps.toInt().de()} Schritte bisher."
             once("ci-mittag", "Zwischenstand: Energie ${t.energy ?: "–"} %", "$move Belastung ${s.de(1)} von ${tg.low.roundToInt()}–${tg.high.roundToInt()}." + if ((t.stressNet ?: 0.0) > 60) " Schon ${t.stressNet!!.roundToInt()} min Stress – plane eine Pause ein." else "", "health")
-        } else if (bed != null && h >= ((if (bed.from < 12) bed.from + 24 else bed.from) - 2.2).toInt() && h >= 19) {
+        } else if (bed != null && h >= ((if (bed.from < 12) bed.from + 24 else bed.from) - 2.2).toInt() && h >= 19 && !Situ.has(d, today(), Situ.GIG)) {
             val s = Insights.strain(t.trimpAll) ?: 0.0
             val verdict = when { !Brain.watchWorn(t) && s < tg.low -> "Für heute fehlen Bewegungsdaten der Uhr."; s > tg.high + 1 -> "Viel geleistet – heute zählt die Erholung."; s >= tg.low -> "Belastungsziel erreicht."; else -> "Ruhiger Tag bei der Belastung." }
             once("ci-abend", "Abend-Check-in", "$verdict" + if (d.journal[today()] == null) " Tippe, um kurz dein Tagebuch auszufüllen – so lerne ich dazu." else "", if (d.journal[today()] == null) "tagebuch" else "schlaf")

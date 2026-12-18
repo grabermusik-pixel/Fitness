@@ -134,4 +134,19 @@ class SituTest {
         assertEquals(2, Scores.monitor(hot, t).level)
         assertEquals("nach Alkohol eine Stufe milder, aber nicht weg", 1, Scores.monitor(hot.copy(journal = mapOf(y to listOf("Alkohol"))), t).level)
     }
+
+    @Test fun aktivitaetOhneWidersprueche() {
+        val zone = ZoneId.systemDefault()
+        // vier Tage je 40 Minuten Gehen (vom Ring erkannt), keine Pulszonen der Uhr
+        val w = (1L..4L).map { n -> Workout("oura-$n", "Gehen", LocalDate.now().minusDays(n).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), 40.0) }
+        val days = (0L..6L).associate { n -> dateMinus(t, n).let { it to Day(it, steps = 8000, activeKcal = 400.0, hourSteps = steps(8..20 to 300)) } }
+        val parts = Daily.activityScore(AppData(days = days, workouts = w), y)!!.second.associateBy { it.name }
+        assertTrue("Umfang zählt die Trainings: " + parts["Trainingsumfang"]!!.value, parts["Trainingsumfang"]!!.value.startsWith("160 "))
+        assertTrue(parts["Trainingshäufigkeit"]!!.value.startsWith("4 Tage"))
+        assertEquals("jede Stunde bewegt", 100, parts["Regelmäßig bewegen"]!!.score)
+        // sechs ruhige Stunden: 4 frei, 2 × 9 Punkte Abzug
+        val calm = days + (y to days[y]!!.copy(hourSteps = steps(8..16 to 300), wakeH = 7.0))
+        val p2 = Daily.activityScore(AppData(days = calm, workouts = w), y)!!.second.associateBy { it.name }
+        assertEquals(p2["Aktiv bleiben"]!!.value, 82, p2["Aktiv bleiben"]!!.score)
+    }
 }

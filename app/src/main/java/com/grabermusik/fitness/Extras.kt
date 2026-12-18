@@ -29,6 +29,8 @@ class BedtimeReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val d = Store.get(ctx).value
         val b = Insights.bedtime(d) ?: return
+        // Auftritt oder lange Nacht für heute markiert: keine Erinnerung ans Bett, die du ohnehin nicht einhalten kannst
+        if (Situ.has(d, today(), Situ.GIG)) return
         // erscheint auch auf der Uhr; Antippen startet die 4-7-8-Atemübung
         Engine.notify(ctx, 4711, "Bald Schlafenszeit (${Insights.clock(b.from)})", "Ideal ins Bett zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} – für ${hm(b.need)} Std. Schlaf. Licht dimmen, Bildschirm weg – tippe für eine kurze Atemübung zum Abschalten.", "atem:Einschlafen")
     }
