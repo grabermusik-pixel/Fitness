@@ -257,11 +257,30 @@ object Daily {
     }
 
     // ---------------- Datenlücken: kurz sagen, warum Werte fehlen oder ungewöhnlich sind
+    /**
+     * Durchgemachte Nacht selbst erkennen: kein Schlaf aufgezeichnet, aber zwischen 1 und 6 Uhr in mindestens drei Stunden
+     * Schritte oder ein Puls wie am Tag. Gilt für heute (ab 9 Uhr) und gestern. „!Datum“ heißt: du hast widersprochen.
+     */
+    fun detectNoSleep(a: AppData): AppData {
+        val e = Eff(a.settings, a); var out = a.noSleep
+        val base = (1L..30L).mapNotNull { e.rhr(a.day(dateMinus(today(), it))) }.takeIf { it.size >= 3 }?.average()
+        for (n in 0L..1L) {
+            val k = dateMinus(today(), n); val t = a.days[k] ?: continue
+            if (k in out || "!$k" in out || t.sleepMin != null || t.oSleepMin != null) continue
+            if (n == 0L && java.time.LocalTime.now().hour < 9) continue
+            val awakeHours = (1..5).count { h -> t.hourSteps.getOrElse(h) { 0 } >= 60 || (base != null && t.hourHr.getOrElse(h) { 0.0 } >= base + 15) }
+            if (awakeHours >= 3) out = out + k
+        }
+        // erledigte Einträge aufräumen: sobald Schlaf für den Tag da ist, braucht es die Markierung nicht mehr
+        out = out.filter { x -> a.days[x.removePrefix("!")]?.let { it.sleepMin == null && it.oSleepMin == null } ?: false }.takeLast(60)
+        return if (out == a.noSleep) a else a.copy(noSleep = out)
+    }
+
     data class Gap(val text: String, val route: String?, val action: String? = null)
     fun gaps(d: AppData, now: java.time.LocalTime = java.time.LocalTime.now()): List<Gap> {
         val t = d.day(today()); val out = mutableListOf<Gap>()
         val hourNow = now.hour
-        if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht – Schlaf zählt heute als 0", null, "geschlafen")
+        if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht erkannt – Schlaf zählt heute als 0", null, "geschlafen")
         else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen", if (hourNow >= 11) "durchgemacht" else null)
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out

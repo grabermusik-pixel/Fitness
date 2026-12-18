@@ -67,6 +67,7 @@ object Engine {
         oErr?.let { errs += it }
         if (Oura.connected(store.value.settings)) store.update { Model.update(Calibrate.fit(it)) }
         // Erster Lauf rechnet alles, danach reichen die 30 abgeglichenen Tage
+        store.update { Daily.detectNoSleep(it) }
         store.update { (if (backfill || (ouraFirst && oErr == null) || it.days.values.none { d -> d.form != null }) Scores.recomputeAll(it) else Scores.recomputeRecent(it, 31)).copy(lastError = errs.firstOrNull()) }
         if (ouraFirst && oErr == null) store.update { it.copy(settings = it.settings.copy(ouraFull = true)) }
         // Analyse: Vorhersage für morgen festhalten (wird später mit dem echten Wert verglichen)
@@ -94,7 +95,7 @@ object Engine {
         if (Oura.connected(store.value.settings) && System.currentTimeMillis() - store.value.settings.ouraSyncedAt > 10 * 60_000L) {
             Oura.sync(store, 3)?.let { errs += it }
         }
-        store.update { Scores.recomputeRecent(it, 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
+        store.update { Scores.recomputeRecent(Daily.detectNoSleep(it), 3).let { n -> if (errs.isNotEmpty()) n.copy(lastError = errs.firstOrNull()) else n } }
         WearSync.push(ctx)
         askNap(ctx, store)
         try { BedtimeReminder.schedule(ctx) } catch (_: Exception) { }

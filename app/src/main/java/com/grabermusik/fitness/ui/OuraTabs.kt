@@ -160,7 +160,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     // Kein Schlaf ist etwas anderes als fehlende Daten: hier sagst du es der App
                     g.action?.let { act -> Spacer(Modifier.width(8.dp))
                         Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.16f)).clickable {
-                            vm.update { a -> Scores.recomputeRecent(a.copy(noSleep = if (act == "durchgemacht") (a.noSleep + today()).distinct().takeLast(60) else a.noSleep - today()), 1) } }
+                            vm.update { a -> Scores.recomputeRecent(a.copy(noSleep = if (act == "durchgemacht") (a.noSleep - "!${today()}" + today()).distinct().takeLast(60) else a.noSleep - today() + "!${today()}"), 1) } }
                             .padding(horizontal = 10.dp, vertical = 6.dp)) { T(if (act == "durchgemacht") "Nicht geschlafen" else "Doch geschlafen", 12, FontWeight.Medium, Color.White) } }
                 }
             }
