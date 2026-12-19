@@ -1,0 +1,310 @@
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:14: Warning: Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details. [OldTargetApi]
+        targetSdk = 35
+        ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "OldTargetApi":
+   When your application or sdk runs on a version of Android that is more
+   recent than your targetSdkVersion specifies that it has been tested with,
+   various compatibility modes kick in. This ensures that your application
+   continues to work, but it may look out of place. For example, if the
+   targetSdkVersion is less than 14, your app may get an option button in the
+   UI.
+
+   To fix this issue, set the targetSdkVersion to the highest available value.
+   Then test your app to make sure everything works correctly. You may want to
+   consult the compatibility notes to see what changes apply to each version
+   you are adding support for:
+   https://developer.android.com/reference/android/os/Build.VERSION_CODES.html
+   as well as follow this guide:
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.
+   html
+
+   https://developer.android.com/distribute/best-practices/develop/target-sdk.html
+
+/home/runner/work/Fitness/Fitness/app/src/main/res/xml/widget_info.xml:5: Warning: Attribute targetCellHeight is only used in API level 31 and higher (current min is 28) [UnusedAttribute]
+    android:targetCellWidth="2" android:targetCellHeight="1"
+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/res/xml/widget_info.xml:5: Warning: Attribute targetCellWidth is only used in API level 31 and higher (current min is 28) [UnusedAttribute]
+    android:targetCellWidth="2" android:targetCellHeight="1"
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedAttribute":
+   This check finds attributes set in XML files that were introduced in a
+   version newer than the oldest version targeted by your application (with
+   the minSdkVersion attribute).
+
+   This is not an error; the application will simply ignore the attribute.
+   However, if the attribute is important to the appearance or functionality
+   of your application, you should consider finding an alternative way to
+   achieve the same result with only available attributes, and then you can
+   optionally create a copy of the layout in a layout-vNN folder which will be
+   used on API NN or higher where you can take advantage of the newer
+   attribute.
+
+   Note: This check does not only apply to attributes. For example, some tags
+   can be unused too, such as the new <tag> element in layouts introduced in
+   API 21.
+
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/TodayExtras.kt:142: Warning: Use of REQUEST_IGNORE_BATTERY_OPTIMIZATIONS violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html [BatteryLife]
+            try { c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "BatteryLife":
+   This issue flags code that either
+   * negatively affects battery life, or
+   * uses APIs that have recently changed behavior to prevent background tasks
+   from consuming memory and battery excessively.
+
+   Generally, you should be using WorkManager instead.
+
+   For more details on how to update your code, please see
+   https://developer.android.com/topic/performance/background-optimization
+
+
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:37: Warning: A newer version of androidx.compose:compose-bom than 2025.02.00 is available: 2026.12.00 [GradleDependency]
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:41: Warning: A newer version of androidx.activity:activity-compose than 1.10.0 is available: 1.13.1 [GradleDependency]
+    implementation("androidx.activity:activity-compose:1.10.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:44: Warning: A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.8.7 is available: 2.11.1 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:45: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.8.7 is available: 2.11.1 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:46: Warning: A newer version of androidx.health.connect:connect-client than 1.1.0-alpha11 is available: 1.1.0 [GradleDependency]
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:47: Warning: A newer version of androidx.work:work-runtime-ktx than 2.10.0 is available: 2.12.0 [GradleDependency]
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:48: Warning: A newer version of androidx.fragment:fragment-ktx than 1.8.5 is available: 1.9.2 [GradleDependency]
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:49: Warning: A newer version of androidx.glance:glance-appwidget than 1.1.1 is available: 1.2.0 [GradleDependency]
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:50: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.20.0 [GradleDependency]
+    implementation("androidx.core:core-ktx:1.15.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/build.gradle.kts:51: Warning: A newer version of com.google.android.gms:play-services-wearable than 19.0.0 is available: 20.0.1 [GradleDependency]
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+/home/runner/work/Fitness/Fitness/app/src/main/res/mipmap-anydpi-v26: Warning: This folder configuration (v26) is unnecessary; minSdkVersion is 28. Merge all the resources in this folder into mipmap-anydpi. [ObsoleteSdkInt]
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Data.kt:327: Warning: Do not place Android context classes in static fields (static reference to Store which has field ctx pointing to Context); this is a memory leak [StaticFieldLeak]
+        @Volatile private var inst: Store? = null
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "StaticFieldLeak":
+   A static field will leak contexts.
+
+   Non-static inner classes have an implicit reference to their outer class.
+   If that outer class is for example a Fragment or Activity, then this
+   reference means that the long-running handler/loader/task will hold a
+   reference to the activity which prevents it from getting garbage
+   collected.
+
+   Similarly, direct field references to activities and fragments from these
+   longer running instances can cause leaks.
+
+   ViewModel classes should never point to Views or non-application Contexts.
+
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachScreens.kt:170: Information: Prefer mutableLongStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var off by remember { mutableStateOf(0L) }
+                          ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachUi.kt:262: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var dayIdx by remember { mutableStateOf(1) }   // 0 = heute, 1 = gestern
+                             ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachUi.kt:263: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var from by remember { mutableStateOf(14 * 60) }
+                           ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachUi.kt:264: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var to by remember { mutableStateOf(15 * 60) }
+                         ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachUi.kt:312: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var from by remember(k) { mutableStateOf(g0 ?: 14 * 60) }
+                              ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/CoachUi.kt:313: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var to by remember(k) { mutableStateOf(g1 ?: 15 * 60) }
+                            ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/Detail.kt:97: Information: Prefer mutableLongStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+            var range by remember { mutableStateOf(7L) }
+                                    ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/InsightScreens.kt:149: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var minutes by remember { mutableStateOf(3) }
+                              ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/InsightScreens.kt:152: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var left by remember { mutableStateOf(0) }
+                           ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/ScoreSheets.kt:155: Information: Prefer mutableLongStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+            var range by remember { mutableStateOf(7L) }
+                                    ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/ScoreSheets.kt:266: Information: Prefer mutableDoubleStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var v by remember(t.tempManual) { mutableStateOf(t.tempManual ?: 0.0) }
+                                      ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/Scrub.kt:44: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var w by remember { mutableStateOf(1) }
+                        ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/StressScreens.kt:179: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var bw by remember { mutableStateOf(1) }
+                         ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/StressScreens.kt:306: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var tab by remember { mutableStateOf(0) }
+                          ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/TodayExtras.kt:76: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var min by remember { mutableStateOf(x.durationMin.roundToInt()) }
+                          ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/TodayExtras.kt:152: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var tick by remember { mutableStateOf(0) }
+                           ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AutoboxingStateCreation":
+   Calling mutableStateOf<T>() when T is either backed by a primitive type on
+   the JVM or is a value class results in a state implementation that requires
+   all state values to be boxed. This usually causes an additional allocation
+   for each state write, and adds some additional work to auto-unbox values
+   when reading the value of the state. Instead, prefer to use a specialized
+   primitive state implementation for Int, Long, Float, and Double when the
+   state does not need to track null values and does not override the default
+   SnapshotMutationPolicy. See mutableIntStateOf(), mutableLongStateOf(),
+   mutableFloatStateOf(), and mutableDoubleStateOf() for more information.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.runtime
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+/home/runner/work/Fitness/Fitness/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:2: Warning: The application adaptive icon is missing a monochrome tag [MonochromeLauncherIcon]
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+^
+
+   Explanation for issues of type "MonochromeLauncherIcon":
+   If android:roundIcon and android:icon are both in your manifest, you must
+   either remove the reference to android:roundIcon if it is not needed; or,
+   supply the monochrome icon in the drawable defined by the android:roundIcon
+   and android:icon attribute.
+
+   For example, if android:roundIcon and android:icon are both in the
+   manifest, a launcher might choose to use android:roundIcon over
+   android:icon to display the adaptive app icon. Therefore, your themed
+   application iconwill not show if your monochrome attribute is not also
+   specified in android:roundIcon.
+
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Backup.kt:16: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            val tree = Uri.parse(d.settings.backupUri)
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:43: Warning: Use the KTX function createBitmap instead? [UseKtx]
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:45: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#101412"), Color.parseColor("#1D2420"), Shader.TileMode.CLAMP) })
+                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:45: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#101412"), Color.parseColor("#1D2420"), Shader.TileMode.CLAMP) })
+                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:45: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#101412"), Color.parseColor("#1D2420"), Shader.TileMode.CLAMP) })
+                                                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:45: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#101412"), Color.parseColor("#1D2420"), Shader.TileMode.CLAMP) })
+                                                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:54: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawText(unit, 90f + bp.measureText(big), y, p(70f, Color.parseColor("#9AA39E"), true)); y += 140
+                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:59: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+                c.drawText(k, x, y, p(36f, Color.parseColor("#9AA39E")))
+                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Extras.kt:64: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+        c.drawText("Fitness · ${java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMANY))}", 80f, h - 80f, p(34f, Color.parseColor("#6E7772")))
+                                                                                                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Health.kt:42: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
+                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Health.kt:172: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            prefs.edit().putString("token", token).apply()
+            ~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/MainActivity.kt:175: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: Exception) { vm.toast = "Kein Browser gefunden" }
+                                                       ~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Sync.kt:150: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        ctx.getSharedPreferences("coach", Context.MODE_PRIVATE).edit().putString("title", title).putString("text", text).putLong("t", System.currentTimeMillis()).apply()
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/ui/TodayExtras.kt:142: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            try { c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                                                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/app/src/main/java/com/grabermusik/fitness/Widget.kt:51: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            .setData(android.net.Uri.parse("fitness://widget/$r")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+0 errors, 32 warnings

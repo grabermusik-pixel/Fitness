@@ -1,0 +1,276 @@
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:35: Warning: This argument is a new instance so stopService will not remove anything [ImplicitSamInstance]
+        fun stop(c: Context) { active = false; try { c.stopService(Intent(c, WorkoutService::class.java)) } catch (_: Exception) { } }
+                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ImplicitSamInstance":
+   Kotlin's support for SAM (single abstract method) interfaces lets you pass
+   a lambda to the interface. This will create a new instance on the fly even
+   though there is no explicit constructor call. If you pass one of these
+   lambdas or method references into a method which (for example) stores or
+   compares the object identity, unexpected results may happen.
+
+   In particular, passing a lambda variable in as a listener, and then later
+   attempting to remove the listener will not work because a different
+   instance is passed in.
+
+   https://kotlinlang.org/docs/fun-interfaces.html#sam-conversions
+
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearActivity.kt:150: Warning: Field requires API level 33 (current min is 30): android.Manifest.permission#POST_NOTIFICATIONS [InlinedApi]
+            try { requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.POST_NOTIFICATIONS), 1) } catch (_: Exception) { }
+                                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:29: Warning: Field requires API level 34 (current min is 30): android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_HEALTH [InlinedApi]
+        try { startForeground(78, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH) } catch (e: Exception) { stopSelf() }
+                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "InlinedApi":
+   This check scans through all the Android API field references in the
+   application and flags certain constants, such as static final integers and
+   Strings, which were introduced in later versions. These will actually be
+   copied into the class files rather than being referenced, which means that
+   the value is available even when running on older devices. In some cases
+   that's fine, and in other cases it can result in a runtime crash or
+   incorrect behavior. It depends on the context, so consider the code
+   carefully and decide whether it's safe and can be suppressed or whether the
+   code needs to be guarded.
+
+   If you really want to use this API and don't need to support older devices
+   just set the minSdkVersion in your build.gradle or AndroidManifest.xml
+   files.
+
+   If your code is deliberately accessing newer APIs, and you have ensured
+   (e.g. with conditional execution) that this code will only ever be called
+   on a supported platform, then you can annotate your class or method with
+   the @TargetApi annotation specifying the local minimum SDK to apply, such
+   as @TargetApi(11), such that this check considers 11 rather than your
+   manifest file's minimum SDK as the required API level.
+
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:43: Warning: A newer version of androidx.compose:compose-bom than 2025.02.00 is available: 2026.12.00 [GradleDependency]
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:47: Warning: A newer version of androidx.activity:activity-compose than 1.10.0 is available: 1.13.1 [GradleDependency]
+    implementation("androidx.activity:activity-compose:1.10.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:48: Warning: A newer version of androidx.wear.compose:compose-material than 1.4.1 is available: 1.7.2 [GradleDependency]
+    implementation("androidx.wear.compose:compose-material:1.4.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:49: Warning: A newer version of androidx.wear.compose:compose-foundation than 1.4.1 is available: 1.7.2 [GradleDependency]
+    implementation("androidx.wear.compose:compose-foundation:1.4.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:50: Warning: A newer version of androidx.health:health-services-client than 1.1.0-alpha05 is available: 1.1.0 [GradleDependency]
+    implementation("androidx.health:health-services-client:1.1.0-alpha05")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:52: Warning: A newer version of com.google.android.gms:play-services-wearable than 19.0.0 is available: 20.0.1 [GradleDependency]
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:55: Warning: A newer version of androidx.wear.tiles:tiles than 1.4.1 is available: 1.6.2 [GradleDependency]
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:56: Warning: A newer version of androidx.wear.protolayout:protolayout than 1.2.1 is available: 1.4.2 [GradleDependency]
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:57: Warning: A newer version of androidx.wear.protolayout:protolayout-material than 1.2.1 is available: 1.4.2 [GradleDependency]
+    implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:58: Warning: A newer version of androidx.wear.watchface:watchface-complications-data-source-ktx than 1.2.1 is available: 1.3.0 [GradleDependency]
+    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:63: Warning: A newer version of com.android.tools.build:apksig than 9.2.1 is available: 9.5.3 [GradleDependency]
+    implementation("com.android.tools.build:apksig:9.2.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+/home/runner/work/Fitness/Fitness/wear/build.gradle.kts:17: Warning: Missing x86_64 ABI support for ChromeOS [ChromeOsAbiSupport]
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // Wear OS läuft oft mit 32-Bit-Programmen
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ChromeOsAbiSupport":
+   To properly support ChromeOS, your Android application should have an x86
+   and/or x86_64 binary as part of the build configuration. To fix the issue,
+   ensure your files are properly optimized for ARM; the binary translator
+   will then ensure compatibility with x86. Alternatively, add an abiSplit for
+   x86 within your build.gradle file and create the required x86
+   dependencies.
+
+   https://developer.android.com/ndk/guides/abis
+
+/home/runner/.gradle/caches/modules-2/files-2.1/org.bouncycastle/bcpkix-jdk18on/1.84/dab889a3259e27caec6e6c2f3bde94af036b2fcc/bcpkix-jdk18on-1.84.jar: Warning: checkServerTrusted is empty, which could cause insecure network traffic due to trusting arbitrary TLS/SSL certificates presented by peers [TrustAllX509TrustManager]
+
+   Explanation for issues of type "TrustAllX509TrustManager":
+   This check looks for X509TrustManager implementations whose
+   checkServerTrusted or checkClientTrusted methods do nothing (thus trusting
+   any certificate chain) which could result in insecure network traffic
+   caused by trusting arbitrary TLS/SSL certificates presented by peers.
+
+   https://goo.gle/TrustAllX509TrustManager
+
+/home/runner/work/Fitness/Fitness/wear/src/main/res/mipmap-anydpi-v26: Warning: This folder configuration (v26) is unnecessary; minSdkVersion is 30. Merge all the resources in this folder into mipmap-anydpi. [ObsoleteSdkInt]
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearActivity.kt:240: Information: Prefer mutableFloatStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var crownAcc by androidx.compose.runtime.remember { mutableStateOf(0f) }
+                                                        ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearExtras.kt:83: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var mode by remember { mutableStateOf(0) }
+                           ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearExtras.kt:199: Information: Prefer mutableFloatStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var rate by remember { mutableStateOf(Speech.rate(ctx)) }
+                           ~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearExtras.kt:200: Information: Prefer mutableFloatStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+    var pitch by remember { mutableStateOf(Speech.pitch(ctx)) }
+                            ~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AutoboxingStateCreation":
+   Calling mutableStateOf<T>() when T is either backed by a primitive type on
+   the JVM or is a value class results in a state implementation that requires
+   all state values to be boxed. This usually causes an additional allocation
+   for each state write, and adds some additional work to auto-unbox values
+   when reading the value of the state. Instead, prefer to use a specialized
+   primitive state implementation for Int, Long, Float, and Double when the
+   state does not need to track null values and does not override the default
+   SnapshotMutationPolicy. See mutableIntStateOf(), mutableLongStateOf(),
+   mutableFloatStateOf(), and mutableDoubleStateOf() for more information.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.runtime
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+/home/runner/work/Fitness/Fitness/wear/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:2: Warning: The application adaptive icon is missing a monochrome tag [MonochromeLauncherIcon]
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+^
+
+   Explanation for issues of type "MonochromeLauncherIcon":
+   If android:roundIcon and android:icon are both in your manifest, you must
+   either remove the reference to android:roundIcon if it is not needed; or,
+   supply the monochrome icon in the drawable defined by the android:roundIcon
+   and android:icon attribute.
+
+   For example, if android:roundIcon and android:icon are both in the
+   manifest, a launcher might choose to use android:roundIcon over
+   android:icon to display the adaptive app icon. Therefore, your themed
+   application iconwill not show if your monochrome attribute is not also
+   specified in android:roundIcon.
+
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/Tiles.kt:199: Warning: Avoid using FLAG_ACTIVITY_NEW_TASK and FLAG_ACTIVITY_CLEAR_TOP [WearRecents]
+        val tap = PendingIntent.getActivity(this, 7, Intent(this, WearActivity::class.java).putExtra("summary", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                                                                                                                                      ~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/Tiles.kt:266: Warning: Avoid using FLAG_ACTIVITY_NEW_TASK and FLAG_ACTIVITY_CLEAR_TOP [WearRecents]
+    val i = Intent(c, WearActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                                                ~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/Tiles.kt:266: Warning: Avoid using FLAG_ACTIVITY_NEW_TASK and FLAG_ACTIVITY_CLEAR_TOP [WearRecents]
+    val i = Intent(c, WearActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                                                                                                                    ~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:96: Warning: Avoid using FLAG_ACTIVITY_NEW_TASK and FLAG_ACTIVITY_CLEAR_TOP [WearRecents]
+        val pi = android.app.PendingIntent.getActivity(c, id, android.content.Intent(c, WearActivity::class.java).putExtra("screen", screen).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                                                                                                                                                                             ~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "WearRecents":
+   In recents, correctly represent your app's activities, consistent with
+   device implementation.
+
+   https://developer.android.com/training/wearables/apps/launcher
+
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/FaceScreens.kt:24: Warning: Use the KTX extension function String.toColorInt instead? [UseKtx]
+private fun hex(s: String) = Color(android.graphics.Color.parseColor(s))
+                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/faces/Faces.kt:38: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+    fun save(c: Context, id: String, cfg: FaceConfig) = prefs(c).edit().putString(id, J.encodeToString(FaceConfig.serializer(), cfg)).apply()
+                                                        ~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/faces/Faces.kt:150: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            prefs(c).edit().putString("_aktiv", f.id).apply()
+            ~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/Tiles.kt:267: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        .putExtra("screen", target.removePrefix("bildschirm:")).setData(android.net.Uri.parse("fitness://open/$target"))
+                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearActivity.kt:110: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+    fun save(c: Context, json: String) { prefs(c).edit().putString("state", json).apply(); Surfaces.refresh(c) }
+                                         ~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearActivity.kt:112: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+    fun setFlag(c: Context, k: String) = prefs(c).edit().putBoolean(k, true).apply()
+                                         ~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearActivity.kt:128: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        p.edit().putStringSet("queue", queue).apply()
+        ~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearCoach.kt:74: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+    fun save(c: android.content.Context, name: String? = chosen(c), rate: Float = rate(c), pitch: Float = pitch(c)) = prefs(c).edit().putString("name", name).putFloat("rate", rate).putFloat("pitch", pitch).apply()
+                                                                                                                      ~~~~~~~~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:44: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val e = p.edit()
+                ~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:66: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        a.edit().putLong("asked", now).apply()
+        ~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:117: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                p.edit().putString("bat_last", body).putLong("bat_t", System.currentTimeMillis()).apply()
+                ~~~~~~~~
+/home/runner/work/Fitness/Fitness/wear/src/main/java/com/grabermusik/fitness/WearServices.kt:135: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                    "/answer" -> getSharedPreferences("fitness", Context.MODE_PRIVATE).edit().putString("answer", m.getString("a")).putString("answer_q", m.getString("q")).putLong("answer_t", System.currentTimeMillis()).apply()
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+0 errors, 34 warnings
