@@ -127,13 +127,20 @@ object Scores {
         // Tagschlaf: aus Health Connect, oder aus dem Puls erkannt und von dir bestätigt
         val nap = Daily.napTotal(data, date)
         val napNote = if (nap > 0) " inkl. ${hm(nap)} Tagschlaf" else ""
-        sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v + nap).roundToInt(), hm(v + nap) + " Std." + napNote) }
+        // Tagesform bewertet die Nacht wie Oura: Tagschlaf zählt hier nicht mit (nur im Schlafwert und bei der Energie)
+        sl?.let { v -> f += Contrib("Gesamtschlaf", 15, sleepTotalScore(v).roundToInt(), hm(v) + " Std. in der Nacht") }
         if (sl != null && e.deep(d) != null && e.rem(d) != null) {
             val r = (e.deep(d)!! + e.rem(d)!!) / max(1.0, sl)
             f += Contrib("Erholsamer Schlaf", 10, clamp(r / 0.45 * 100).roundToInt(), hm(e.deep(d)!! + e.rem(d)!!) + " Std. Tief + REM")
         }
         e.awake(d)?.let { v -> f += Contrib("Wachzeit", 8, clamp(100 - max(0.0, v - 30) * 0.9).roundToInt(), "${v.roundToInt()} min") }
-        d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 7, restScore(v).roundToInt(), "$v in der Nacht") }
+        d.wakeUps?.let { v -> f += Contrib("Unterbrechungen", 5, restScore(v).roundToInt(), "$v in der Nacht") }
+        // Schlaffragmentierung: wie oft die Schlafphase wechselt, je Stunde – gemessen an deinen eigenen Nächten
+        frag(d)?.let { x ->
+            val own = (1L..30L).mapNotNull { data.days[dateMinus(date, it)]?.let { o -> frag(o) } }
+            val sc = if (own.size >= 7) { val m = own.sorted()[own.size / 2]; clamp(85 - (x - m) * 12) } else clamp(100 - max(0.0, x - 4) * 12)
+            f += Contrib("Schlaffragmentierung", 5, sc.roundToInt(), String.format(java.util.Locale.GERMANY, "%.1f Wechsel je Std.", x))
+        }
         e.resp(d)?.let { v ->
             val b = baseline(data, date) { e.resp(it) }.mean()
             f += Contrib("Atemfrequenz", 8, (if (b == null) 90.0 else clamp(100 - abs(v - b) * 25)).roundToInt(), v.de(1) + " pro min")
@@ -256,6 +263,14 @@ object Scores {
     private fun effScore(eff: Double) = clamp(when { eff >= 95 -> 100.0; eff >= 85 -> 85 + 1.5 * (eff - 85); else -> 85 - 3 * (85 - eff) })
     private fun restScore(ups: Int) = clamp(100.0 - ups * 5.5)
 
+    /** Phasenwechsel je Schlafstunde aus dem Hypnogramm (eine Stelle je 5 Min.), ohne Einschlafen und Aufwachen am Rand. */
+    fun frag(d: Day): Double? {
+        val h = d.hyp ?: return null; val a = h.indexOfFirst { it != 'W' }; val b = h.indexOfLast { it != 'W' }
+        if (a < 0 || b - a < 24) return null
+        val core = h.substring(a, b + 1); val changes = (1 until core.length).count { core[it] != core[it - 1] }
+        return changes / (core.count { it != 'W' } * 5 / 60.0)
+    }
+
     /** Nur die letzten Tage neu rechnen – ältere Werte ändern sich nicht mehr. */
     fun recomputeRecent(data: AppData, n: Long = 3): AppData {
         val days = data.days.toMutableMap()
@@ -311,6 +326,8 @@ object Scores {
         // Erhöhte Temperatur ist das deutlichste Einzelsignal: ab +0,4 °C leichte, ab +0,6 °C (oder +0,3 °C mit einem weiteren Signal) starke Anzeichen
         val t = d.tempDev ?: 0.0
         var tempLevel = when { t >= 0.6 || (t >= 0.3 && bad >= 2) -> 2; t >= 0.4 -> 1; else -> 0 }
+        // Drei Nächte in Folge mindestens +0,4 °C: starke Anzeichen (wie Oura, das mehrere Tage zusammen betrachtet)
+        if (t >= 0.4 && (1L..2L).all { (data.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }) tempLevel = 2
         // Heute noch keine Temperatur (Oura hat noch nicht abgeglichen)? Dann gilt der gestrige Befund weiter – „weiterhin“ wie bei Oura
         if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y -> tempLevel = maxOf(tempLevel, when { y >= 0.6 -> 2; y >= 0.4 -> 1; else -> 0 }) }
         // Alkohol oder Sauna am Vorabend ändern die Stufe nicht – erhöht ist erhöht. Sie stehen nur als möglicher Grund dabei.

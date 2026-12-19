@@ -203,4 +203,23 @@ class SituTest {
         // zweimal angewendet ändert nichts
         assertEquals(9400L, Situ.lateView(Situ.lateView(a, 1), 1).day(t).steps)
     }
+
+    @Test fun tagesformOhneTagschlafMitFragmentierungUndRadarDreiNaechte() {
+        // Tagschlaf zählt im Schlafwert, aber nicht beim Gesamtschlaf der Tagesform
+        val a = AppData(days = mapOf(t to Day(t, sleepMin = 418.0, napMin = 156.0)))
+        val r = Scores.compute(a, t, raw = true)
+        assertTrue(r.formParts.single { it.name == "Gesamtschlaf" }.value.startsWith("6:58"))
+        assertTrue(r.sleepParts.single { it.name == "Gesamtschlaf" }.value.contains("Tagschlaf"))
+        // Fragmentierung aus dem Hypnogramm: ruhige Nacht besser als unruhige
+        val calm = "W" + "L".repeat(20) + "D".repeat(20) + "L".repeat(20) + "R".repeat(20) + "W"
+        val busy = "W" + "LDLRLDLRLW".repeat(8) + "W"
+        assertTrue(Scores.frag(Day(t, hyp = busy))!! > Scores.frag(Day(t, hyp = calm))!!)
+        fun fs(h: String) = Scores.compute(AppData(days = mapOf(t to Day(t, sleepMin = 400.0, hyp = h))), t, raw = true).formParts.single { it.name == "Schlaffragmentierung" }.score
+        assertTrue(fs(calm) > fs(busy))
+        // drei Nächte in Folge +0,4 °C: starke Anzeichen; nur heute: leichte
+        val base = (3L..12L).associate { n -> dateMinus(t, n).let { it to Day(it, restingHr = 55.0, hrv = 60.0, resp = 14.0) } }
+        fun lvl(vararg temps: Double) = Scores.monitor(AppData(days = base + temps.withIndex().associate { (i, v) -> dateMinus(t, i.toLong()).let { it to Day(it, restingHr = 55.0, hrv = 60.0, resp = 14.0, tempDev = v) } }), t).level
+        assertEquals(2, lvl(0.45, 0.42, 0.41))
+        assertEquals(1, lvl(0.45, 0.1, 0.42))
+    }
 }
