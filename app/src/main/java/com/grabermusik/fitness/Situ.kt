@@ -128,6 +128,18 @@ object Situ {
         return Scores.recomputeRecent(apply(a), 3)
     }
 
+    /**
+     * Die Nacht steht noch aus: Nach Mitternacht liegt für den neuen Tag höchstens ein kurzes Stück Schlaf vor (auf dem Sofa
+     * eingenickt, unter 3 Std., vor 5 Uhr zu Ende). Das ist nicht „die Nacht“ – Schlafwert, Tagesform und Health Radar
+     * warten, bis der richtige Schlaf da ist. Ab 12 Uhr gilt, was gemessen wurde.
+     */
+    fun nightPending(a: AppData, date: String, hour: Int = LocalTime.now().hour): Boolean {
+        if (date != today() || hour >= 12 || date in a.noSleep) return false
+        val d = a.days[date] ?: return false
+        val sl = d.sleepMin ?: d.oSleepMin ?: return false
+        return sl < 180 && (d.wakeH?.let { it < 5.0 } ?: (hour < 6))
+    }
+
     /** Erklärung zum Tag aus deinen Angaben – ändert keine Bewertung. */
     fun note(a: AppData, date: String): String? = when {
         (0L..2L).any { has(a, dateMinus(date, it), "Reise") } -> "auf Reise"

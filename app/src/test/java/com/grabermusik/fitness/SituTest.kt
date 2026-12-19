@@ -150,4 +150,21 @@ class SituTest {
         val p2 = Daily.activityScore(AppData(days = calm, workouts = w), y)!!.second.associateBy { it.name }
         assertEquals(p2["Aktiv bleiben"]!!.value, 82, p2["Aktiv bleiben"]!!.score)
     }
+
+    @Test fun eingenicktIstNichtDieNacht() {
+        // 23:30–0:20 auf dem Sofa eingenickt, um 1 Uhr noch wach
+        val doze = AppData(days = mapOf(t to Day(t, sleepMin = 45.0, wakeH = 0.3, restingHr = 67.0), y to Day(y, energy = 70)))
+        assertTrue(Situ.nightPending(doze, t, 1))
+        assertFalse("ab Mittag gilt, was gemessen wurde", Situ.nightPending(doze, t, 12))
+        // richtige Nacht, auch eine kurze, die erst am Morgen endet
+        assertFalse(Situ.nightPending(AppData(days = mapOf(t to Day(t, sleepMin = 400.0, wakeH = 7.0))), t, 8))
+        assertFalse(Situ.nightPending(AppData(days = mapOf(t to Day(t, sleepMin = 150.0, wakeH = 6.5))), t, 8))
+        assertFalse("noch gar kein Schlaf", Situ.nightPending(AppData(days = mapOf(t to Day(t))), t, 1))
+        if (java.time.LocalTime.now().hour < 12) {
+            val r = Scores.compute(doze, t)
+            assertNull(r.form); assertNull(r.sleep)
+            assertTrue("Energie läuft vom Vorabend weiter: " + r.energy, r.energy!! in 40..70)
+            assertEquals(0, Scores.monitor(doze, t).level)
+        }
+    }
 }

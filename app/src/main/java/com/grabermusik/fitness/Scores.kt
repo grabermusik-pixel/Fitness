@@ -77,6 +77,19 @@ object Scores {
         fun cal(key: String, v: Int?): Int? = if (raw || v == null) v else data.settings.calib[key]?.takeIf { it.size >= 2 }?.let { (it[0] + it[1] * v).roundToInt().coerceIn(0, 100) } ?: v
         val e = Eff(data.settings, data)
         val d = data.day(date)
+        if (Situ.nightPending(data, date)) {
+            // Nach Mitternacht, die Nacht kommt erst noch: keine Werte aus einem kurzen Schlafstück. Die Energie läuft vom Vorabend weiter.
+            val en0 = mutableListOf<Contrib>(); var energy0: Int? = null
+            data.days[dateMinus(date, 1)]?.energy?.let { y ->
+                val now = LocalTime.now(); var drain = 0.0
+                for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
+                    drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+                energy0 = clamp(y - drain).roundToInt()
+                en0 += Contrib("Stand gestern Abend", 0, y, "$y %")
+                en0 += Contrib("Seit Mitternacht wach", 0, drain.roundToInt().coerceIn(0, 100), "−${drain.roundToInt()}")
+            }
+            return ScoreResult(null, null, energy0, emptyList(), emptyList(), en0)
+        }
         val f = mutableListOf<Contrib>()
         e.rhr(d)?.let { v ->
             val b = longBase(data, date, 60) { e.rhr(it) } ?: baseline(data, date) { e.rhr(it) }.mean()
@@ -270,7 +283,8 @@ object Scores {
     }
     private fun monitorCalc(data: AppData, date: String): Monitor {
         val e = Eff(data.settings, data)
-        val d = data.day(date)
+        // Steht die Nacht noch aus, gibt es keine Nachtwerte zu beurteilen – ein eingenickter Abend ist kein erhöhter Ruhepuls
+        val d = data.day(date).let { if (Situ.nightPending(data, date)) Day(it.date) else it }
         val sig = mutableListOf<Signal>()
         fun z(name: String, v: Double?, f: (Day) -> Double?, badSign: Int, unit: String, minSd: Double) {
             if (v == null) return
