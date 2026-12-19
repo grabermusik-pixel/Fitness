@@ -179,8 +179,8 @@ class SituTest {
         assertTrue("leerer Vorabend → niedrigerer Start ($low < $high)", low < high)
         assertTrue("ohne Vortag wie bisher aus Tagesform und Schlaf ($none)", none in 50..100)
         // spät ins Bett kostet zusätzlich
-        fun late(bed: Double) = Scores.compute(AppData(days = mapOf(y to Day(y, energy = 50),
+        fun late(bed: Double) = Scores.compute(AppData(days = mapOf(y to Day(y, energy = 20),
             t to Day(t, sleepMin = 450.0, bedH = bed, wakeH = 11.0, sleepMid = 3.2, restingHr = 55.0, hrv = 60.0))), t, raw = true).energyParts.first { it.name == "Start am Morgen" }.score
-        assertTrue(late(28.0) < late(23.5))
+        assertTrue("4 Uhr statt 23:30: ${late(28.0)} < ${late(23.5)}", late(28.0) < late(23.5))
     }
 }

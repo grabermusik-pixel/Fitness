@@ -196,13 +196,13 @@ object Scores {
             if (nap > 0) en += Contrib("Nickerchen", 0, napGain.roundToInt(), "+${napGain.roundToInt()}")
         } else if (form != null || sleep != null) {
             // Energie ist ein Konto, das weiterläuft: Stand vom Vorabend, minus die Zeit, die du nach Mitternacht noch wach warst,
-            // plus das, was der Schlaf aufgeladen hat (rund 11 Punkte je Stunde bei sehr gutem Schlaf). Damit sich über Wochen
+            // plus das, was der Schlaf aufgeladen hat (rund 9 Punkte je Stunde bei sehr gutem Schlaf). Damit sich über Wochen
             // kein Fehler aufschaukelt, wird das zur Hälfte mit dem Wert aus Tagesform und Schlafwert verrechnet.
             val startScores = min(100.0, 0.6 * (form ?: sleep!!) + 0.4 * (sleep ?: form!!) + 5)
             val sleepH = (e.sleep(d) ?: 0.0) / 60
             val carried = data.days[dateMinus(date, 1)]?.energy?.takeIf { sleepH > 0 }?.let { prev ->
                 val lateH = d.bedH?.let { if (it >= 24) it - 24 else 0.0 } ?: 0.0
-                clamp(prev - 1.3 * lateH + sleepH * 11 * ((sleep ?: form ?: 70) / 100.0)) }
+                clamp(prev - 1.3 * lateH + sleepH * 9 * ((sleep ?: form ?: 70) / 100.0)) }
             val start = if (carried != null) (startScores + carried) / 2 else startScores
             val act = (d.activeKcal ?: 0.0) / 30 + (d.activeMin ?: 0.0) * 0.15
             val wake = d.wakeH ?: 7.0
