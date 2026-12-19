@@ -59,6 +59,8 @@ data class Day(
     val oActivity: Int? = null,         // Ouras Aktivitätswert
     val oActiveKcal: Double? = null,    // Ouras aktive Kalorien des Tages
     val carry: Boolean = false,         // nur in der Anzeige: der Vortag läuft nach Mitternacht weiter (wird nie gespeichert)
+    val stressThr: Double? = null,      // ab diesem Puls (im Sitzen) zählt es als Stress
+    val hrUsual: Double? = null,        // dein üblicher Puls im Sitzen tagsüber (Median der letzten 14 Tage)
     val stressGigMin: Double? = null,   // Stressminuten während eines Auftritts – zählen nicht als Stress
     val trimpExtra: Double? = null,     // Zusatzbelastung für Krafttraining nach deiner Einschätzung
     val oAwakeNightH: Int? = null,      // Stunden zwischen 1 und 6 Uhr, in denen der Ring dich wach gemessen hat

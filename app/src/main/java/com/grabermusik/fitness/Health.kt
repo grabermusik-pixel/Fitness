@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 9  // 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 10  // 10: Stress an deinem üblichen Puls im Sitzen gemessen · 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -528,7 +528,11 @@ class HealthRepo(private val ctx: Context) {
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
                 var hMin = Double.MAX_VALUE; var hMax = 0.0; val hSum = DoubleArray(24); val hCnt = IntArray(24)
                 val qSum = DoubleArray(96); val qCnt = IntArray(96); val qAfter = IntArray(96); var after = 0.0
-                val thr = rhr + maxOf(15.0, 0.22 * (hrMax - rhr))
+                // Stress gemessen an dir selbst (wie Oura): nicht nur am Ruhepuls, sondern an deinem üblichen Puls im Sitzen
+                // der letzten 14 Tage. Liegt der heute den ganzen Tag höher (müde, warm, kurze Nacht), ist nicht jede Minute „Stress“.
+                val usual = (1L..14L).mapNotNull { (days[dateMinus(k, it)] ?: store.value.days[dateMinus(k, it)])?.hrDay }.filter { it in 40.0..120.0 }
+                    .takeIf { it.size >= 5 }?.sorted()?.let { it[it.size / 2] }
+                val thr = maxOf(rhr + maxOf(15.0, 0.22 * (hrMax - rhr)), (usual ?: 0.0) + 12)
                 // Minuten mit Bewegung oder Training: der Puls danach zählt als „Stress nach Aktivität“
                 fun recentlyActive(t: Instant): Boolean { val m = t.epochSecond / 60; return (1L..20L).any { (m - it) in moving } || sessions.any { !t.isBefore(it.second) && Duration.between(it.second, t).toMinutes() < 30 } }
                 val hLoad = DoubleArray(24); val hStress = DoubleArray(24); val hRec = DoubleArray(24)
@@ -610,7 +614,8 @@ class HealthRepo(private val ctx: Context) {
                     upd(k) { it.copy(hrLast = recent.map { r -> r.beatsPerMinute.toDouble() }.average(), hrLastAt = last.time.toEpochMilli()) } }
                 upd(k) { it.copy(hrMin = hMin.takeIf { it < 300 }, hrMax = hMax.takeIf { it > 0 }, hourHr = (0..23).map { i -> if (hCnt[i] > 0) hSum[i] / hCnt[i] else 0.0 }) }
                 upd(k) { it.copy(hourLoad = hLoad.toList(), hourStress = hStress.toList(), hourRec = hRec.toList(), trimp = trimp, zoneMin = z.toList(), azm = azm, stressMin = stress, recoveryMin = rec,
-                    hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null) }
+                    hrDay = if (dayN >= 30) daySum / dayN else null, hrNight = if (nightN >= 30) nightSum / nightN else null,
+                    stressThr = thr, hrUsual = usual) }
             }
         }
         // Quellen sichtbar machen (eine Woche reicht)

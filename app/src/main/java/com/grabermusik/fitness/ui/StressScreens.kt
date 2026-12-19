@@ -270,6 +270,10 @@ fun StressScreen(d: AppData, nav: Nav) {
                 Tile("Stress", "${(t.stressNet ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
                 Tile("Ruhe", "${(t.recoveryMin ?: 0.0).roundToInt()} Min.", Modifier.weight(1f))
             }
+            // Woher die Einstufung kommt: die Grenze in Zahlen, damit sie nachvollziehbar ist
+            t.stressThr?.let { th -> Spacer(Modifier.height(10.dp))
+                T("Stress ab ${th.roundToInt()} bpm im Sitzen" + (t.hrUsual?.let { u -> " · dein üblicher Puls im Sitzen ${u.roundToInt()} bpm" } ?: "") +
+                    (t.hrDay?.let { h -> " · heute ${h.roundToInt()} bpm" } ?: ""), 12, color = p.muted, lh = 1.3f) }
             if ((t.stressAfterMin ?: 0.0) >= 1) { Spacer(Modifier.height(12.dp)); Tile("Erhöht nach Aktivität", "${t.stressAfterMin!!.roundToInt()} Min.", Modifier.fillMaxWidth()) }
             t.stressGigMin?.takeIf { it >= 1 }?.let { Spacer(Modifier.height(12.dp)); Tile("Auftritt – nicht als Stress gezählt", "${it.roundToInt()} Min.", Modifier.fillMaxWidth()) }
             remember(d.days) { Daily.longStress(d) }?.let { ls ->
