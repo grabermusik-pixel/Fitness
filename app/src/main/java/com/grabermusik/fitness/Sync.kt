@@ -171,7 +171,8 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
 }
 
 object WearSync {
-    fun state(d: AppData): WatchState {
+    fun state(d0: AppData): WatchState {
+        val d = Situ.lateView(d0)
         val t = d.day(today()); val g = d.settings.goals; val e = Eff(d.settings, d)
         val q = Scores.pendingQuestion(d)
         val plan = d.goal?.let { Plan.week(it, d) }.orEmpty()

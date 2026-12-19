@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 class FitnessWidget : GlanceAppWidget() {
     override val sizeMode = androidx.glance.appwidget.SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = Store.get(context).value
+        val d = Situ.lateView(Store.get(context).value)
         // Farben folgen dem Farbschema des Handys (Material You / One-UI-Farbpalette)
         provideContent { GlanceTheme { Content(d) } }
     }

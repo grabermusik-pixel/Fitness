@@ -43,7 +43,9 @@ class Nav(val go: (String) -> Unit, val back: () -> Unit, val tab: (String) -> U
 
 @Composable
 fun FitnessApp(vm: MainVm, act: Actions) {
-    val data by vm.store.data.collectAsState()
+    val stored by vm.store.data.collectAsState()
+    // Nach Mitternacht läuft der Tag in der Anzeige weiter, bis du schläfst (spätestens 4 Uhr)
+    val data = androidx.compose.runtime.remember(stored) { Situ.lateView(stored) }
     val dark = when (data.settings.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
     val acc by animateColorAsState(Color(com.grabermusik.fitness.accentFor(data)), tween(1200), label = "akzent")
     val pal = palette(dark, acc.toArgb().toLong() and 0xFFFFFFFFL)

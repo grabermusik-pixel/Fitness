@@ -65,7 +65,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     fun update(f: (AppData) -> AppData) {
         // Alles neu rechnen nur, wenn sich Einstellungen oder Messwerte ändern – sonst reichen die letzten Tage
-        store.update { old -> val n = f(old); if (n.settings != old.settings || n.measures != old.measures || n.days.size != old.days.size) Scores.recomputeAll(n) else Scores.recomputeRecent(n, 3) }
+        // Sicherung: die Anzeige „Tag läuft weiter“ darf nie gespeichert werden
+        store.update { old -> val n0 = f(old); val n = if (n0.days.values.any { it.carry }) n0.copy(days = n0.days.mapValues { (k, v) -> if (v.carry) old.days[k] ?: Day(k) else v }) else n0; if (n.settings != old.settings || n.measures != old.measures || n.days.size != old.days.size) Scores.recomputeAll(n) else Scores.recomputeRecent(n, 3) }
         WearSync.push(getApplication())
     }
 

@@ -183,4 +183,24 @@ class SituTest {
             t to Day(t, sleepMin = 450.0, bedH = bed, wakeH = 11.0, sleepMid = 3.2, restingHr = 55.0, hrv = 60.0))), t, raw = true).energyParts.first { it.name == "Start am Morgen" }.score
         assertTrue("4 Uhr statt 23:30: ${late(28.0)} < ${late(23.5)}", late(28.0) < late(23.5))
     }
+
+    @Test fun tagLaeuftNachMitternachtWeiter() {
+        val yd = Day(y, steps = 9000, activeKcal = 600.0, form = 75, sleepScore = 84, sleepMin = 430.0, stressMin = 40.0, energy = 35, wakeH = 7.0)
+        val a = AppData(days = mapOf(y to yd, t to Day(t, steps = 400, activeKcal = 25.0, stressMin = 5.0, energy = 31, hrLast = 72.0)))
+        val v = Situ.lateView(a, 1).day(t)
+        assertTrue(v.carry)
+        assertEquals("Schritte laufen weiter", 9400L, v.steps); assertEquals(625.0, v.activeKcal!!, 0.01); assertEquals(45.0, v.stressMin!!, 0.01)
+        assertEquals("Tagesform und Schlaf vom laufenden Tag", 75, v.form); assertEquals(84, v.sleepScore)
+        assertEquals("Energie und Puls sind die aktuellen", 31, v.energy); assertEquals(72.0, v.hrLast!!, 0.01)
+        // gespeicherte Daten bleiben unberührt, ab 4 Uhr beginnt der neue Tag
+        assertEquals(400L, a.day(t).steps); assertEquals(400L, Situ.lateView(a, 4).day(t).steps)
+        // früh ins Bett und um 3 Uhr wieder auf: der neue Tag hat schon begonnen
+        val slept = a.copy(days = a.days + (t to Day(t, steps = 50, sleepMin = 300.0, wakeH = 3.0)))
+        assertFalse(Situ.lateView(slept, 3).day(t).carry)
+        // nur eingenickt: Tag läuft weiter
+        val doze = a.copy(days = a.days + (t to Day(t, steps = 50, sleepMin = 40.0, wakeH = 0.4)))
+        assertTrue(Situ.lateView(doze, 1).day(t).carry)
+        // zweimal angewendet ändert nichts
+        assertEquals(9400L, Situ.lateView(Situ.lateView(a, 1), 1).day(t).steps)
+    }
 }

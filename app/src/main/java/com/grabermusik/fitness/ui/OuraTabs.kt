@@ -134,7 +134,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("☰", 26, color = Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("einstellungen") }.padding(6.dp))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(dateText(), 14, color = Color.White.copy(alpha = 0.85f)); SyncLine(vm, d) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(dateText(d.day(today()).carry), 14, color = Color.White.copy(alpha = 0.85f)); SyncLine(vm, d) }
                 WatchBattery(d)
                 T("+", 28, FontWeight.Light, Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("nachtragen:Messwert") }.padding(horizontal = 10.dp))
             }

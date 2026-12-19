@@ -78,7 +78,8 @@ object Daily {
         val t = d.day(date); val target = kcalTarget(d, date); val k = t.activeKcal ?: 0.0
         // Überschrift nach Tageszeit und Tempo: Wo stehst du im Vergleich zu dem, was um diese Uhrzeit üblich wäre?
         val isToday = date == today()
-        val nowH = if (isToday) java.time.LocalTime.now().let { it.hour + it.minute / 60.0 } else 23.0
+        // läuft der Tag nach Mitternacht weiter, ist es „25 Uhr“ – nicht der Morgen eines neuen Tages
+        val nowH = if (isToday) java.time.LocalTime.now().let { it.hour + it.minute / 60.0 + (if (t.carry) 24 else 0) } else 23.0
         // Nach einer langen Nacht beginnt der Tag später: bis 15 Uhr gilt die echte Aufwachzeit, der Tag endet dann entsprechend später
         val wake = (t.wakeH ?: 7.0).coerceIn(4.0, 15.0)
         val expected = ((nowH - wake) / (maxOf(22.0, wake + 12).coerceAtMost(24.0) - wake)).coerceIn(0.05, 1.0)       // Anteil des Ziels, der jetzt geschafft sein sollte
@@ -116,7 +117,7 @@ object Daily {
         val parts = mutableListOf<Part>()
         // Tagesziele erreichen
         // Der laufende Tag wird an dem gemessen, was um diese Uhrzeit üblich wäre – sonst zieht jeder Morgen den Wert nach unten
-        val nowShare = if (date == today()) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 11.0); ((n.hour + n.minute / 60.0 - w) / (22.0 - w)).coerceIn(0.1, 1.0) } else 1.0
+        val nowShare = if (date == today() && !d.day(date).carry) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 11.0); ((n.hour + n.minute / 60.0 - w) / (22.0 - w)).coerceIn(0.1, 1.0) } else 1.0
         val hit = (0L..6L).map { i -> val x = dd(d, date, i); ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
         val full = (0L..6L).count { i -> val x = dd(d, date, i); (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
         parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von 7 Tagen")
@@ -126,7 +127,7 @@ object Daily {
         // Aktiv bleiben: lange Sitzphasen
         val t = d.day(date)
         if (t.hourSteps.size == 24) {
-            val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today()) java.time.LocalTime.now().hour else 22
+            val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today() && !t.carry) java.time.LocalTime.now().hour else 22
             val idle = (wake + 1..minOf(now, 22)).count { t.hourSteps[it] < 100 }
             // Wie bei Oura: einige ruhige Stunden gehören zu jedem Tag. Bis 4 Std. volle Punkte, danach 9 je weitere Stunde.
             parts += Part("Aktiv bleiben", (100 - (idle - 4).coerceAtLeast(0) * 9).coerceIn(0, 100), "$idle Std. ruhig")

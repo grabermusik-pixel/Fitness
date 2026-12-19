@@ -42,7 +42,7 @@ fun goalVals(d: AppData, date: String): List<GoalVal> {
     return all
 }
 
-fun dateText(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY))
+fun dateText(carry: Boolean = false): String = LocalDate.now().minusDays(if (carry) 1 else 0).format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)) + if (carry) " · läuft weiter" else ""
 fun verdict(f: Int?): String = when { f == null -> "Noch keine Daten"; f >= 85 -> "Optimal erholt"; f >= 70 -> "Gut erholt"; else -> "Schone dich heute" }
 
 @Composable

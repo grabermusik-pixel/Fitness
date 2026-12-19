@@ -30,7 +30,7 @@ object Activity {
     data class Hourly(val done: Int, val of: Int, val hours: List<Boolean?>)
     fun hourly(d: Day): Hourly? {
         if (d.hourSteps.size != 24) return null
-        val now = if (d.date == today()) java.time.LocalTime.now().hour else 24
+        val now = if (d.date == today() && !d.carry) java.time.LocalTime.now().hour else 24
         // Nur Stunden, die schon vorbei sind oder gerade laufen, zählen mit
         if (d.hourSteps.sum() == 0) return null       // Tag ohne Schrittdaten ist unbekannt, nicht „nie bewegt“
         val hs = (9..17).map { h -> if (h > now) null else d.hourSteps[h] >= 100 }

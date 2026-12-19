@@ -140,6 +140,29 @@ object Situ {
         return sl < 180 && (d.wakeH?.let { it < 5.0 } ?: (hour < 6))
     }
 
+    /**
+     * Dein Tag endet erst mit dem Schlafen, spätestens um 4 Uhr. Bist du nach Mitternacht noch wach, zeigt die App weiter den
+     * laufenden Tag: die Werte von gestern, dazu alles, was seit Mitternacht gemessen wurde. Gespeichert wird weiter je Kalendertag –
+     * das hier ist nur die Sicht für Startseite, Widget und Uhr.
+     */
+    fun lateView(a: AppData, hour: Int = LocalTime.now().hour): AppData {
+        if (hour >= 4) return a
+        val t = today(); val yd = a.days[dateMinus(t, 1)] ?: return a
+        val td = a.days[t] ?: Day(t)
+        if (td.carry) return a
+        // schon richtig geschlafen (früh ins Bett, früh wieder auf): der neue Tag hat begonnen
+        if ((td.sleepMin ?: td.oSleepMin) != null && !nightPending(a, t, hour)) return a
+        fun sum(x: Double?, y: Double?) = if (x == null && y == null) null else (x ?: 0.0) + (y ?: 0.0)
+        val m = yd.copy(date = t, carry = true,
+            steps = if (yd.steps == null && td.steps == null) null else (yd.steps ?: 0) + (td.steps ?: 0),
+            activeKcal = sum(yd.activeKcal, td.activeKcal), distanceM = sum(yd.distanceM, td.distanceM), floors = sum(yd.floors, td.floors),
+            activeMin = sum(yd.activeMin, td.activeMin), azm = sum(yd.azm, td.azm), trimp = sum(yd.trimp, td.trimp),
+            stressMin = sum(yd.stressMin, td.stressMin), recoveryMin = sum(yd.recoveryMin, td.recoveryMin),
+            zoneMin = if (yd.zoneMin.size == 5 && td.zoneMin.size == 5) yd.zoneMin.zip(td.zoneMin) { p, q -> p + q } else yd.zoneMin,
+            energy = td.energy ?: yd.energy, hrLast = td.hrLast ?: yd.hrLast, hrLastAt = td.hrLastAt ?: yd.hrLastAt)
+        return a.copy(days = a.days + (t to m))
+    }
+
     /** Erklärung zum Tag aus deinen Angaben – ändert keine Bewertung. */
     fun note(a: AppData, date: String): String? = when {
         (0L..2L).any { has(a, dateMinus(date, it), "Reise") } -> "auf Reise"
