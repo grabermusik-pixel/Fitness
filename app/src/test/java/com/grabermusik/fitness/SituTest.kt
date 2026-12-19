@@ -167,4 +167,20 @@ class SituTest {
             assertEquals(0, Scores.monitor(doze, t).level)
         }
     }
+
+    @Test fun energieLaeuftVomVortagWeiter() {
+        // gleiche Nacht, gleicher Schlafwert – nur der Vorabend unterscheidet sich
+        fun startOf(prev: Int?): Int {
+            val days = mapOf(t to Day(t, sleepMin = 450.0, bedH = 23.5, wakeH = 7.0, sleepMid = 3.2, restingHr = 55.0, hrv = 60.0)) +
+                (if (prev != null) mapOf(y to Day(y, energy = prev)) else emptyMap())
+            return Scores.compute(AppData(days = days), t, raw = true).energyParts.first { it.name == "Start am Morgen" }.score
+        }
+        val low = startOf(10); val high = startOf(60); val none = startOf(null)
+        assertTrue("leerer Vorabend → niedrigerer Start ($low < $high)", low < high)
+        assertTrue("ohne Vortag wie bisher aus Tagesform und Schlaf ($none)", none in 50..100)
+        // spät ins Bett kostet zusätzlich
+        fun late(bed: Double) = Scores.compute(AppData(days = mapOf(y to Day(y, energy = 50),
+            t to Day(t, sleepMin = 450.0, bedH = bed, wakeH = 11.0, sleepMid = 3.2, restingHr = 55.0, hrv = 60.0))), t, raw = true).energyParts.first { it.name == "Start am Morgen" }.score
+        assertTrue(late(28.0) < late(23.5))
+    }
 }
