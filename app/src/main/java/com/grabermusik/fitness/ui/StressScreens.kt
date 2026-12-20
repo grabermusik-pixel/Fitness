@@ -124,7 +124,10 @@ private val Cream = Color(0xFFF3EEEA)
 @Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier, afterQ: List<Int> = emptyList()) {
     val afterC = androidx.compose.ui.graphics.Color(0xFF8CC7B8); val aq = afterQ.toSet()
     val p = LocalPal.current
-    val startH = (wakeH ?: curve.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / 4.0 } ?: 7.0).toInt().coerceIn(0, 20)
+    // Beginnt bei der ersten Messung im Wachzustand – warst du nach Mitternacht noch unterwegs, sind diese Stunden dabei,
+    // sonst bei der Aufwachzeit. Die Schlafzeit dazwischen bleibt leer.
+    val first = curve.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / 4.0 }
+    val startH = listOfNotNull(wakeH, first).minOrNull()?.toInt()?.coerceIn(0, 20) ?: 7
     val q0 = startH * 4; val n = 96 - q0
     val pts = curve.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
     Column(modifier) {
@@ -137,6 +140,7 @@ private val Cream = Color(0xFFF3EEEA)
                 fun y(l: Int) = lane * (3 - l) + lane / 2
                 for (k in 1 until pts.size) {
                     val (i0, l0) = pts[k - 1]; val (i1, l1) = pts[k]
+                    if (i1 - i0 > 8) continue          // über 2 Std. ohne Messung (Schlaf): nicht verbinden
                     val gap = i1 - i0 > 2
                     drawLine(Cream.copy(alpha = if (gap) 0.7f else 0.95f), Offset(x(i0), y(l0)), Offset(x(i1), y(l1)), 2.dp.toPx(), StrokeCap.Round,
                         if (gap) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null)
