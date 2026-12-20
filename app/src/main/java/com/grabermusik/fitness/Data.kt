@@ -224,6 +224,9 @@ data class AppData(
     val nudges: List<NudgeLog> = emptyList(),
     val hints: List<HomeHint> = emptyList(),
     val brainLog: Map<String, Int> = emptyMap(),
+    val machines: List<Machine> = emptyList(),            // deine Geräte im Studio (mit Foto)
+    val gymLog: List<GymEntry> = emptyList(),             // Sätze je Gerät/Übung
+    val gymPlan: GymPlan? = null,                         // laufendes Studio-Training
     val asked: Map<String, String> = emptyMap(),          // beantwortete Rückfragen: Kennung → Antwort
     val zone: String = "",                                // zuletzt bekannte Zeitzone
     val weightIgnore: List<String> = emptyList(),         // Tage, an denen jemand anderes auf der Waage stand

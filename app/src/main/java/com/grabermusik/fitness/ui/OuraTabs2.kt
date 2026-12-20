@@ -83,7 +83,7 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val p = LocalPal.current; val open = LocalOpen.current
     val t = d.day(today())
     val s = Insights.strain(t.trimpAll) ?: 0.0
-    val tg = Insights.strainTarget(t.form)
+    val tg = remember(d) { Insights.strainTarget(d, t.form) }
     val st = remember(d) { Insights.status(d) }
     val cardio = remember(d) { Activity.cardioWeek(d) }
     val (td, tdGoal) = remember(d) { Activity.trainingDays(d) }
@@ -102,6 +102,13 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
                 (s / 21).toFloat(), "21", "BELASTUNG HEUTE", s.de(1), head,
                 "Dein Zielbereich heute: ${tg.low.de(0)} bis ${tg.high.de(0)}. ${tg.text}", "Training starten", { nav.go("training") }, Glyph.RUN)
             Sheet {
+                // Studio: Geräte fotografieren, Muskelgruppe wählen, Anleitung bekommen
+                CardBox(pad = 16.dp, border = p.accent, onClick = { nav.go(if (d.gymPlan != null) "studioplan" else "studio") }) {
+                    T(if (d.gymPlan != null) "Studio-Training läuft" else "Im Studio trainieren", 17, FontWeight.SemiBold)
+                    Lbl(if (d.gymPlan != null) "${d.gymPlan.items.count { it.done.size >= it.sets }} von ${d.gymPlan.items.size} Übungen erledigt – weiter"
+                        else "Muskelgruppe wählen, Plan mit deinen Geräten bekommen · ${d.machines.size} Geräte gespeichert")
+                }
+                Spacer(Modifier.height(12.dp))
                 Section(Glyph.FLAME, "Training")
                 Grid(
                     "Belastung" to @Composable { mod: Modifier -> VTile("Belastung", "Ziel ${tg.low.de(0)}–${tg.high.de(0)}", if (s in tg.low..tg.high) green else p.text, s.de(1), modifier = mod, onClick = { open("Belastung") }) {
