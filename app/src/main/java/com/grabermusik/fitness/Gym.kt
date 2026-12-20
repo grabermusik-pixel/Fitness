@@ -4,7 +4,9 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 /** Ein Gerät aus deinem Studio: Foto, Art (aus dem Katalog) und deine Einstellungen (Sitzhöhe, Polster …). */
-@Serializable data class Machine(val id: String, val kind: String, val name: String, val photo: String? = null, val setting: String = "")
+@Serializable data class Machine(val id: String, val kind: String, val name: String, val photo: String? = null, val setting: String = "",
+    // aus der Erkennung, wenn das Gerät nicht im Katalog steht (kind = "frei")
+    val groups: List<String> = emptyList(), val big: Boolean = false, val how: List<String> = emptyList())
 
 /** Ein erledigter Satz. */
 @Serializable data class GymSet(val kg: Double, val reps: Int)
@@ -26,6 +28,10 @@ object Gym {
                     val setup: List<String>, val how: List<String>, val avoid: List<String>)
 
     val GROUPS = listOf("Brust", "Rücken", "Schultern", "Arme", "Beine", "Po", "Bauch")
+    /** Sammelbegriffe, wie man sie im Studio sagt */
+    val AREAS = mapOf("Oberkörper" to listOf("Brust", "Rücken", "Schultern", "Arme"), "Unterkörper" to listOf("Beine", "Po"),
+        "Ganzkörper" to GROUPS)
+    fun expand(sel: Collection<String>) = sel.flatMap { AREAS[it] ?: listOf(it) }.distinct()
     val GOALS = listOf("Muskelaufbau", "Kraft", "Kraftausdauer")
     val TIMES = listOf(30, 45, 60)
 
@@ -121,6 +127,10 @@ object Gym {
             listOf("Oberkörper aufdrehen")),
     )
     fun kind(k: String) = KINDS.firstOrNull { it.key == k }
+    /** Katalog-Eintrag für ein Gerät – bei erkannten Geräten außerhalb des Katalogs aus der Erkennung gebaut. */
+    fun kindOf(m: Machine): Kind? = if (m.kind == "frei") Kind("frei", m.name, m.groups, "Gerät", m.big, 5.0,
+        listOf("Sitz und Polster so einstellen, dass die Gelenke auf Höhe der Drehpunkte sind"), m.how.ifEmpty { listOf("Kontrolliert drücken bzw. ziehen", "Langsam zurück") },
+        listOf("Schwung holen", "Gelenke ganz durchdrücken")) else kind(m.kind)?.let { k -> if (m.groups.isNotEmpty()) k.copy(groups = m.groups) else k }
 
     /** Sätze und Wiederholungen je Ziel (übliche Empfehlungen). */
     private fun scheme(goal: String, big: Boolean) = when (goal) {
@@ -148,17 +158,17 @@ object Gym {
         val form = d.day(today()).form; val radar = Scores.monitor(d, today()).level
         val easy = (form != null && form < 55) || radar >= 1
         val count = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
-        val gs = groups.ifEmpty { GROUPS }
+        val gs = expand(groups).ifEmpty { GROUPS }
         // Kandidaten: eigene Geräte, dann freie Übungen; je Gruppe abwechselnd, große Übungen zuerst
         data class C(val key: String, val kind: Kind, val title: String, val own: Boolean)
-        val own = d.machines.mapNotNull { m -> kind(m.kind)?.let { C("m:" + m.id, it, m.name, true) } }
+        val own = d.machines.mapNotNull { m -> kindOf(m)?.let { C("m:" + m.id, it, m.name, true) } }
         val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" }.map { C("k:" + it.key, it, it.name, false) }
         val pool = (own + free)
         val picked = mutableListOf<C>()
         // erst je Gruppe die beste große Übung, dann auffüllen
         for (pass in 0..3) for (g in gs) {
             if (picked.size >= count) break
-            val c = pool.filter { g in it.kind.groups && it !in picked && picked.none { p -> p.kind.key == it.kind.key } }
+            val c = pool.filter { g in it.kind.groups && it !in picked && picked.none { p -> p.kind.key == it.kind.key && it.kind.key != "frei" } }
                 .sortedWith(compareByDescending<C> { it.own }.thenByDescending { if (pass == 0) it.kind.big else !it.kind.big }.thenBy { it.kind.groups.indexOf(g) })
                 .firstOrNull() ?: continue
             picked += c
@@ -175,7 +185,7 @@ object Gym {
             items.size < count -> "Für diese Muskelgruppen hast du noch wenige Geräte gespeichert."
             else -> null
         }
-        return GymPlan(System.currentTimeMillis(), goal, gs, items, note)
+        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items, note)
     }
 
     /** Training abschließen: Sätze ins Protokoll, Training in den Verlauf, Anstrengung als Einschätzung fürs Krafttraining. */
@@ -193,4 +203,31 @@ object Gym {
     }
 
     fun volume(sets: List<GymSet>) = sets.sumOf { it.kg * it.reps }.roundToInt()
+}
+
+/** Auswertung des Studio-Protokolls: Fortschritt je Übung und insgesamt. */
+object GymStats {
+    /** Geschätztes Maximalgewicht für 1 Wiederholung (Epley). Ohne Gewicht zählen die Wiederholungen. */
+    fun e1rm(s: GymSet) = if (s.kg <= 0) s.reps.toDouble() else s.kg * (1 + s.reps / 30.0)
+    data class Session(val date: String, val sets: List<GymSet>, val best: Double, val topKg: Double, val volume: Int)
+    fun sessions(d: AppData, key: String) = d.gymLog.filter { it.key == key && it.sets.isNotEmpty() }.groupBy { it.date }
+        .map { (dt, l) -> val s = l.flatMap { it.sets }; Session(dt, s, s.maxOf { e1rm(it) }, s.maxOf { it.kg }, Gym.volume(s)) }.sortedBy { it.date }
+    fun name(d: AppData, key: String) = if (key.startsWith("m:")) d.machines.firstOrNull { "m:" + it.id == key }?.name ?: "Gerät (gelöscht)"
+        else Gym.kind(key.removePrefix("k:"))?.name ?: key
+    fun keys(d: AppData) = d.gymLog.map { it.key }.distinct()
+
+    /** Veränderung zur letzten Einheit davor in Prozent (geschätztes Maximum) */
+    fun change(l: List<Session>): Double? = if (l.size < 2) null else (l.last().best / l[l.size - 2].best - 1) * 100
+
+    data class Trend(val pct: Double, val up: Int, val down: Int, val same: Int, val text: String)
+    /** Letzte 4 Wochen: neueste Einheit gegen die erste Einheit im Zeitraum, gemittelt über alle Übungen mit mindestens 2 Einheiten. */
+    fun trend(d: AppData): Trend? {
+        val from = dateMinus(today(), 28)
+        val ch = keys(d).mapNotNull { k -> val l = sessions(d, k).filter { it.date >= from }; if (l.size < 2) null else (l.last().best / l.first().best - 1) * 100 }
+        if (ch.isEmpty()) return null
+        val up = ch.count { it > 1 }; val down = ch.count { it < -1 }; val same = ch.size - up - down
+        val avg = ch.average()
+        val text = when { up > down -> "Seit 4 Wochen stärker bei $up von ${ch.size} Übungen"; down > up -> "Seit 4 Wochen schwächer bei $down von ${ch.size} Übungen"; else -> "Seit 4 Wochen etwa gleich stark" }
+        return Trend(avg, up, down, same, text)
+    }
 }

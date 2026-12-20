@@ -141,6 +141,8 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "studio" -> StudioScreen(vm, d, nav)
         "geraet" -> MachineScreen(vm, d, nav, arg)
         "studioplan" -> StudioSession(vm, d, nav)
+        "studioverlauf" -> StudioHistory(d, nav)
+        "uebung" -> ExerciseHistory(d, nav, arg)
         "workout" -> WorkoutDetail(vm, d, arg, nav)
         "verlauf" -> HistoryScreen(d, nav)
         "nachtragen" -> AddEntry(vm, d, arg.ifBlank { "Training" }, nav)

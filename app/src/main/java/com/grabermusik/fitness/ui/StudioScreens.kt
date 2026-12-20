@@ -27,6 +27,7 @@ import androidx.core.content.FileProvider
 import com.grabermusik.fitness.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -64,8 +65,11 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
         CardBox(pad = 18.dp) {
             T("Was möchtest du heute trainieren?", 17, FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            Pills(Gym.GROUPS + "Ganzkörper", { if (it == "Ganzkörper") groups.isEmpty() else it in groups }) { g ->
+            Pills(listOf("Oberkörper", "Unterkörper", "Ganzkörper"), { if (it == "Ganzkörper") groups.isEmpty() else it in groups }) { g ->
                 groups = if (g == "Ganzkörper") emptySet() else if (g in groups) groups - g else groups + g }
+            Spacer(Modifier.height(8.dp)); Lbl("oder gezielt")
+            Spacer(Modifier.height(6.dp))
+            Pills(Gym.GROUPS, { it in groups }) { g -> groups = if (g in groups) groups - g else groups + g }
             Spacer(Modifier.height(14.dp)); Lbl("Ziel")
             Spacer(Modifier.height(6.dp)); Pills(Gym.GOALS, { it == goal }) { goal = it }
             Lbl(when (goal) { "Kraft" -> "Schwer, wenige Wiederholungen (4–8), lange Pausen"; "Kraftausdauer" -> "Leichter, viele Wiederholungen (15–20), kurze Pausen"; else -> "Mittelschwer, 8–12 Wiederholungen" })
@@ -76,6 +80,13 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
                 vm.update { it.copy(gymPlan = Gym.plan(it, groups.toList(), goal, time)) }; nav.go("studioplan")
             }
         }
+        if (d.gymLog.isNotEmpty()) CardBox(pad = 16.dp, onClick = { nav.go("studioverlauf") }) {
+            val tr = remember(d.gymLog) { GymStats.trend(d) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { T("Verlauf und Fortschritt", 16, FontWeight.SemiBold); Lbl(tr?.text ?: "Deine Gewichte je Gerät") }
+                tr?.let { T((if (it.pct >= 0) "+" else "−") + kotlin.math.abs(it.pct).roundToInt() + " %", 20, FontWeight.SemiBold, if (it.pct > 1) Good else if (it.pct < -1) Low else p.muted) }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Meine Geräte", 20, FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(p.accent).clickable { nav.go("geraet:neu") }.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -83,7 +94,7 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
         }
         if (d.machines.isEmpty()) Lbl("Fotografiere die Geräte in deinem Studio und wähle aus, was es für ein Gerät ist. Danach plant die App mit genau diesen Geräten, zeigt das Foto im Training und merkt sich deine Gewichte.")
         d.machines.forEach { m ->
-            val k = Gym.kind(m.kind); val l = Gym.last(d, "m:" + m.id)
+            val k = Gym.kindOf(m); val l = Gym.last(d, "m:" + m.id)
             CardBox(pad = 12.dp, onClick = { nav.go("geraet:" + m.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MachinePhoto(m.photo, 64.dp)
@@ -99,7 +110,7 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
     }
 }
 
-/** Gerät anlegen oder ändern: Foto, Art, Name, Einstellungen. */
+/** Gerät anlegen oder ändern: Foto, Erkennung, Name, Muskelgruppen, Einstellungen. */
 @Composable
 fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     val p = LocalPal.current; val ctx = LocalContext.current
@@ -109,9 +120,28 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     var name by remember { mutableStateOf(old?.name ?: "") }
     var setting by remember { mutableStateOf(old?.setting ?: "") }
     var photo by remember { mutableStateOf(old?.photo) }
+    var groups by remember { mutableStateOf(old?.let { Gym.kindOf(it)?.groups } ?: emptyList()) }
+    var big by remember { mutableStateOf(old?.big ?: false) }
+    var how by remember { mutableStateOf(old?.how ?: emptyList()) }
     var ver by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var key by remember { mutableStateOf(d.settings.geminiKey) }
+    val scope = rememberCoroutineScope()
     val target = remember { photoFile(ctx, "$mid.jpg") }
-    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) { photo = "$mid.jpg"; ver++ } }
+    fun recognize() {
+        if (d.settings.geminiKey.isBlank() || photo == null) return
+        busy = true; info = null
+        scope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { Vision.recognize(target, d.settings.geminiKey) }
+                kind = r.kind ?: "frei"; name = r.name; groups = r.groups; big = r.kind?.let { k -> Gym.kind(k)?.big } ?: r.big; how = r.how
+                info = (if (r.sure < 0.6) "Nicht ganz sicher – bitte prüfen. " else "Erkannt. ") + (r.note ?: "")
+            } catch (e: Exception) { info = e.message ?: "Erkennung fehlgeschlagen" }
+            busy = false
+        }
+    }
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) { photo = "$mid.jpg"; ver++; recognize() } }
     fun shoot() { val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", target); try { cam.launch(uri) } catch (_: Exception) { vm.toast = "Kamera nicht verfügbar" } }
     LaunchedEffect(Unit) { if (old == null) shoot() }
     Page {
@@ -119,17 +149,35 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
         Headline(if (old == null) "Neues Gerät" else old.name, 30)
         Box(Modifier.fillMaxWidth().clickable { shoot() }) { MachinePhoto(photo, 220.dp, Modifier.fillMaxWidth(), ver) }
         Lbl(if (photo == null) "Tippe auf das Feld, um das Gerät zu fotografieren." else "Tippe auf das Foto, um es neu aufzunehmen.")
-        CardBox(pad = 16.dp) {
-            T("Was für ein Gerät ist das?", 16, FontWeight.SemiBold)
-            Lbl("Die App erkennt Geräte nicht selbst auf dem Foto – wähle die passende Art, dann stimmen Muskelgruppen und Anleitung.")
-            Spacer(Modifier.height(10.dp))
-            Pills(Gym.KINDS.filter { it.type == "Gerät" || it.type == "Kabel" }.map { it.name }, { n -> Gym.KINDS.firstOrNull { it.key == kind }?.name == n }) { n ->
-                val k = Gym.KINDS.first { it.name == n }; if (name.isBlank() || Gym.KINDS.any { it.name == name }) name = k.name; kind = k.key }
+        if (d.settings.geminiKey.isBlank()) CardBox(pad = 16.dp, border = p.accent) {
+            T("Geräte automatisch erkennen", 16, FontWeight.SemiBold)
+            Lbl("Dafür nutzt die App Google Gemini. Hol dir einmal einen kostenlosen Schlüssel unter aistudio.google.com/apikey und füge ihn hier ein. Das Foto wird zur Erkennung verkleinert an Google geschickt, der Schlüssel bleibt auf deinem Handy.")
+            Spacer(Modifier.height(8.dp))
+            Field("Gemini-Schlüssel", key, { key = it.trim() })
+            Spacer(Modifier.height(8.dp))
+            BigButton("Speichern und erkennen", enabled = key.length > 20) {
+                vm.update { a -> a.copy(settings = a.settings.copy(geminiKey = key)) }
+                scope.launch { delay(300); recognize() }
+            }
+        } else if (photo != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            T(when { busy -> "Erkenne Gerät …"; info != null -> info!!; else -> "" }, 14, modifier = Modifier.weight(1f), color = if (info?.startsWith("Erkannt") == true) Good else p.text)
+            if (!busy) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { recognize() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Erneut erkennen", 12) }
         }
-        Field("Name (z. B. „Beinpresse hinten links“)", name, { name = it })
+        Field("Name", name, { name = it })
+        CardBox(pad = 16.dp) {
+            T("Trainiert", 16, FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Pills(Gym.GROUPS, { it in groups }) { g -> groups = if (g in groups) groups - g else groups + g }
+            Spacer(Modifier.height(12.dp))
+            T("Art des Geräts", 14, FontWeight.SemiBold)
+            Lbl(if (kind == "frei") "Nicht im Katalog – die Anleitung kommt aus der Erkennung." else "Bestimmt die Anleitung. Bei Bedarf ändern.")
+            Spacer(Modifier.height(8.dp))
+            Pills(Gym.KINDS.filter { it.type == "Gerät" || it.type == "Kabel" }.map { it.name }, { n -> Gym.kind(kind ?: "")?.name == n }) { n ->
+                val k = Gym.KINDS.first { it.name == n }; if (name.isBlank()) name = k.name; kind = k.key; groups = k.groups; big = k.big }
+        }
         Field("Deine Einstellung (Sitz 4, Polster 2 …)", setting, { setting = it })
-        BigButton(if (old == null) "Gerät speichern" else "Änderungen speichern", enabled = kind != null && name.isNotBlank()) {
-            val m = Machine(mid, kind!!, name.trim(), photo, setting.trim())
+        BigButton(if (old == null) "Gerät speichern" else "Änderungen speichern", enabled = kind != null && name.isNotBlank() && groups.isNotEmpty() && !busy) {
+            val m = Machine(mid, kind!!, name.trim(), photo, setting.trim(), groups, big, how)
             vm.update { a -> a.copy(machines = a.machines.filter { it.id != mid } + m) }; nav.back()
         }
         if (old != null) OutlineButton("Gerät löschen") {
@@ -150,7 +198,7 @@ fun StudioSession(vm: MainVm, d: AppData, nav: Nav) {
     fun setItem(i: Int, f: (GymItem) -> GymItem) = vm.update { a -> a.gymPlan?.let { gp -> a.copy(gymPlan = gp.copy(items = gp.items.mapIndexed { j, x -> if (j == i) f(x) else x })) } ?: a }
     Page {
         BackRow("Studio", nav.back)
-        Headline("${plan.goal} · ${if (plan.groups.size == Gym.GROUPS.size) "Ganzkörper" else plan.groups.joinToString(", ")}", 26)
+        Headline("${plan.goal} · ${plan.groups.joinToString(", ")}", 26)
         val total = plan.items.sumOf { it.sets }; val done = plan.items.sumOf { minOf(it.done.size, it.sets) }
         Bar(done / total.coerceAtLeast(1).toFloat(), height = 8.dp)
         Lbl("$done von $total Sätzen")
@@ -185,7 +233,7 @@ fun StudioSession(vm: MainVm, d: AppData, nav: Nav) {
 @Composable
 private fun ExerciseCard(d: AppData, it: GymItem, expanded: Boolean, toggle: () -> Unit, add: (GymSet) -> Unit, undo: () -> Unit) {
     val p = LocalPal.current
-    val k = Gym.kind(it.kind); val m = d.machines.firstOrNull { x -> "m:" + x.id == it.key }
+    val m = d.machines.firstOrNull { x -> "m:" + x.id == it.key }; val k = m?.let { Gym.kindOf(it) } ?: Gym.kind(it.kind)
     val complete = it.done.size >= it.sets
     var kg by remember(it.key, it.done.size) { mutableStateOf((it.done.lastOrNull()?.kg ?: it.kg)?.let { v -> if (v % 1.0 == 0.0) v.roundToInt().toString() else v.de(1) } ?: "") }
     var reps by remember(it.key, it.done.size) { mutableStateOf(it.repHigh.toString()) }
@@ -224,6 +272,77 @@ private fun ExerciseCard(d: AppData, it: GymItem, expanded: Boolean, toggle: () 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Lbl(it.done.joinToString(" · ") { s -> "${s.kg.de(1)} × ${s.reps}" }, modifier = Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { undo() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Rückgängig", 12) }
+                }
+            }
+        }
+    }
+}
+
+/** Verlauf: alle Übungen mit Fortschritt. */
+@Composable
+fun StudioHistory(d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    val tr = remember(d.gymLog) { GymStats.trend(d) }
+    val keys = remember(d.gymLog) { GymStats.keys(d).sortedByDescending { k -> GymStats.sessions(d, k).lastOrNull()?.date } }
+    Page {
+        BackRow("Studio", nav.back)
+        Headline("Fortschritt", 34)
+        tr?.let { t ->
+            CardBox(pad = 18.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { T(t.text, 16, FontWeight.SemiBold); Lbl("gemessen am geschätzten Maximalgewicht je Übung") }
+                    T((if (t.pct >= 0) "+" else "−") + kotlin.math.abs(t.pct).de(1) + " %", 24, FontWeight.SemiBold, if (t.pct > 1) Good else if (t.pct < -1) Low else p.muted)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { Lbl("↑ ${t.up} stärker", Good); Lbl("→ ${t.same} gleich"); Lbl("↓ ${t.down} schwächer", Low) }
+            }
+        } ?: Lbl("Ab der zweiten Einheit an einem Gerät siehst du hier, ob du stärker wirst.")
+        keys.forEach { k ->
+            val l = GymStats.sessions(d, k); val last = l.last(); val ch = GymStats.change(l)
+            val m = d.machines.firstOrNull { "m:" + it.id == k }
+            CardBox(pad = 12.dp, onClick = { nav.go("uebung:$k") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (m != null) { MachinePhoto(m.photo, 52.dp); Spacer(Modifier.width(12.dp)) }
+                    Column(Modifier.weight(1f)) {
+                        T(GymStats.name(d, k), 15, FontWeight.SemiBold)
+                        Lbl("${last.date.substring(8, 10)}.${last.date.substring(5, 7)}. · ${last.topKg.de(1)} kg · ${last.sets.size} Sätze · ${l.size}× trainiert")
+                    }
+                    ch?.let { c -> T(if (c > 1) "↑" else if (c < -1) "↓" else "→", 22, FontWeight.SemiBold, if (c > 1) Good else if (c < -1) Low else p.muted) }
+                }
+            }
+        }
+    }
+}
+
+/** Eine Übung im Verlauf: Kurve und jede Einheit mit mehr/weniger als davor. */
+@Composable
+fun ExerciseHistory(d: AppData, nav: Nav, key: String) {
+    val p = LocalPal.current
+    val l = remember(d.gymLog, key) { GymStats.sessions(d, key) }
+    Page {
+        BackRow("Fortschritt", nav.back)
+        Headline(GymStats.name(d, key), 30)
+        if (l.size >= 2) CardBox(pad = 14.dp) {
+            Lbl("Geschätztes Maximalgewicht (1 Wiederholung)")
+            TrendChart(l.map { it.best }, l.map { "${it.date.substring(8, 10)}.${it.date.substring(5, 7)}." }, p.accent, Modifier.fillMaxWidth(), 160.dp) { it.de(0) }
+            val first = l.first().best; val now = l.last().best
+            Lbl("Seit ${l.first().date.substring(8, 10)}.${l.first().date.substring(5, 7)}.: " + (if (now >= first) "+" else "−") + kotlin.math.abs((now / first - 1) * 100).de(1) + " %")
+        }
+        l.reversed().forEachIndexed { i, s ->
+            val prev = l.getOrNull(l.size - 2 - i)
+            CardBox(pad = 14.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        T("${s.date.substring(8, 10)}.${s.date.substring(5, 7)}.${s.date.substring(0, 4)}", 15, FontWeight.SemiBold)
+                        Lbl(s.sets.joinToString(" · ") { x -> (if (x.kg > 0) "${x.kg.de(1)} kg × " else "") + "${x.reps}" })
+                        Lbl("Volumen ${s.volume.de()} kg")
+                    }
+                    prev?.let { pv ->
+                        val dk = s.topKg - pv.topKg; val db = s.best - pv.best
+                        val (txt, col) = when { db > pv.best * 0.01 -> (if (dk > 0) "+${dk.de(1)} kg" else "mehr Wdh.") to Good
+                            db < -pv.best * 0.01 -> (if (dk < 0) "−${(-dk).de(1)} kg" else "weniger Wdh.") to Low; else -> "gleich" to p.muted }
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(col.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 4.dp)) { T(txt, 12, FontWeight.SemiBold, col) }
+                    }
                 }
             }
         }

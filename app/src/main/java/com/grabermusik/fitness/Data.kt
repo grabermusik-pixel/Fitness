@@ -171,6 +171,7 @@ data class Settings(
     val notif: Map<String, Boolean> = emptyMap(),
     val sources: Map<String, String> = emptyMap(),
     val ouraImported: Long = 0,
+    val geminiKey: String = "",          // eigener Schlüssel für die Geräteerkennung per Foto (bleibt auf dem Handy)
     val ouraClientId: String = "",
     val ouraSecret: String = "",
     val ouraAccess: String = "",
