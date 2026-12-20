@@ -542,7 +542,9 @@ fun RunScreen(s: WatchState, sport: String, session: RunSession? = null, done: (
     }
     LaunchedEffect(Unit) {
         val age = if (s.birthYear > 1900) LocalDate.now().year - s.birthYear else 35
-        tr.maxHrUser = (220 - age).toDouble()
+        // gleiche Formel wie auf dem Handy (Tanaka), und der Ruhepuls als Bezug für die Zonen
+        tr.maxHrUser = 208 - 0.7 * age
+        s.restingHr?.takeIf { it in 35.0..100.0 }?.let { tr.restHr = it }
         WorkoutService.start(ctx)
         tr.start(sport, s.autoPause)
         while (true) { tr.tick(); if (restLeft > 0) { restLeft--; if (restLeft == 0) vibrate(ctx, 400) }; delay(1000) }

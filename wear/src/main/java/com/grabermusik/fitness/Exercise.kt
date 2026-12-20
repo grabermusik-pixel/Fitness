@@ -30,6 +30,7 @@ class Tracker(ctx: Context) {
     var error by mutableStateOf<String?>(null)
     var maxHr = 0.0
     var maxHrUser = 185.0
+    var restHr = 60.0
     private var hrSum = 0.0
     private var hrN = 0
     val zoneMs = LongArray(5)
@@ -38,15 +39,18 @@ class Tracker(ctx: Context) {
     var startedAt = 0L
 
     val avgHr: Double? get() = if (hrN == 0) null else hrSum / hrN
-    fun zone(v: Double): Int = when { v < maxHrUser * 0.6 -> 0; v < maxHrUser * 0.7 -> 1; v < maxHrUser * 0.8 -> 2; v < maxHrUser * 0.9 -> 3; else -> 4 }
+    /** Zonen wie auf dem Handy: Anteil der Herzfrequenzreserve (Puls − Ruhepuls) / (Maximalpuls − Ruhepuls). */
+    fun zone(v: Double): Int { val pct = (v - restHr) / (maxHrUser - restHr).coerceAtLeast(20.0)
+        return when { pct < 0.6 -> 0; pct < 0.7 -> 1; pct < 0.8 -> 2; pct < 0.9 -> 3; else -> 4 } }
 
     private val cb = object : ExerciseUpdateCallback {
         override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
             update.latestMetrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value?.let { v ->
                 if (v > 0) {
                     val now = System.currentTimeMillis()
-                    if (lastT > 0 && !paused && hr > 0) zoneMs[zone(hr)] += now - lastT
-                    lastT = now; hr = v; hrSum += v; hrN++; if (v > maxHr) maxHr = v
+                    // Lücken im Signal (Uhr verrutscht) höchstens mit 30 s anrechnen; in der Pause zählt nichts
+                    if (lastT > 0 && !paused && hr > 0) zoneMs[zone(hr)] += (now - lastT).coerceAtMost(30_000)
+                    lastT = now; hr = v; if (!paused) { hrSum += v; hrN++ }; if (v > maxHr) maxHr = v
                 }
             }
             update.latestMetrics.getData(DataType.DISTANCE_TOTAL)?.total?.let { dist = it }

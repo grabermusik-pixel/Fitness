@@ -143,10 +143,13 @@ object Daily {
         parts += Part("Trainingshäufigkeit", (trainDays / tdGoal * 100).roundToInt().coerceAtMost(100), "$trainDays Tage in 7 Tagen · Ziel ${tdGoal.roundToInt()}")
         parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")
         // Erholungszeit: mindestens ein ruhiger Tag
-        val rest = days.count { (Insights.strain(it.trimpAll) ?: 0.0) < 6 }
+        // Nur Tage mit Messung zählen als ruhig – ein Tag ohne Uhr ist unbekannt, kein Ruhetag. Heute zählt erst am Abend mit.
+        val rest = days.withIndex().count { (i, x) -> (i > 0 || date != today() || java.time.LocalTime.now().hour >= 20) &&
+            x.trimpAll != null && Brain.watchWorn(x) && (Insights.strain(x.trimpAll) ?: 0.0) < 6 && x.date !in wDays }
         parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
-        val w = listOf(25, 15, 15, 15, 20, 10)
-        val score = parts.mapIndexed { i, p -> p.score * (w.getOrElse(i) { 10 }) }.sum() / parts.indices.sumOf { w.getOrElse(it) { 10 } }
+        // Gewichte nach Namen – fehlt ein Baustein (keine Stundenwerte), verrutschen die übrigen sonst
+        val w = mapOf("Tagesziele erreichen" to 25, "Regelmäßig bewegen" to 15, "Aktiv bleiben" to 15, "Trainingshäufigkeit" to 15, "Trainingsumfang" to 20, "Erholungszeit" to 10)
+        val score = parts.sumOf { p -> p.score * (w[p.name] ?: 10) } / parts.sumOf { w[it.name] ?: 10 }
         return score to parts
     }
 
