@@ -173,6 +173,8 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
 object WearSync {
     fun state(d0: AppData): WatchState {
         val d = Situ.lateView(d0)
+        // einmal rechnen statt mehrfach (die Uhr bekommt den Stand oft)
+        val act = Daily.activityScore(d); val tgt = Insights.strainTarget(d, d.day(today()).form); val hrc = Daily.currentHr(d); val bed = Insights.bedtime(d)
         val t = d.day(today()); val g = d.settings.goals; val e = Eff(d.settings, d)
         val q = Scores.pendingQuestion(d)
         val plan = d.goal?.let { Plan.week(it, d) }.orEmpty()
@@ -193,20 +195,21 @@ object WearSync {
             weight = weight, weightGoal = d.goal?.takeIf { it.type == "Gewicht" }?.target,
             favorites = (d.settings.favorites + d.workouts.take(30).map { it.sport }).distinct().filter { sportDef(it) != null }.take(10),
             runToday = RunCoach.today(d), bestDist = d.workouts.groupBy { it.sport }.mapValues { e -> e.value.maxOf { it.distanceKm ?: 0.0 } }, voice = d.settings.voice,
-            strain = Insights.strain(t.trimpAll), strainLow = Insights.strainTarget(d, t.form).low, strainHigh = Insights.strainTarget(d, t.form).high,
-            stressMin = t.stressNet, recMin = t.recoveryMin, bedtime = Insights.bedtime(d)?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
+            strain = Insights.strain(t.trimpAll), strainLow = tgt.low, strainHigh = tgt.high,
+            stressMin = t.stressNet, recMin = t.recoveryMin, bedtime = bed?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
             plan = try { Coach.dayPlan(d).map { "${Insights.clock(it.hour)} ${it.title}" } } catch (e: Exception) { emptyList() },
             energyNote = try { Scores.compute(d, today()).energyParts.filter { it.value.startsWith("−") }.maxByOrNull { it.score }?.let { "Größter Verbrauch: ${it.name}" } } catch (e: Exception) { null },
             habits = Insights.HABITS.take(9), journalToday = d.journal[today()],
-            bedAt = Insights.bedtime(d)?.let { b -> val f = if (b.from < 12) b.from + 24 else b.from
-                java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + (f * 3_600_000).toLong() },
+            // läuft der Tag nach Mitternacht weiter, gehört die Schlafenszeit zum Vortag
+            bedAt = bed?.let { b -> val f = if (b.from < 12) b.from + 24 else b.from
+                java.time.LocalDate.now().minusDays(if (t.carry) 1 else 0).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + (f * 3_600_000).toLong() },
             accent = accentFor(d), mode = d.settings.mode,
             question = q, questionText = q?.let { "${Engine.tagName(it)} war ungewöhnlich" },
             planToday = todayItem?.text, planNext = next?.let { "${Plan.dayName(it.day)}: ${it.text}" },
             planDone = plan.count { d.planDone["$wk-${it.day.value}"] == true }, planTotal = plan.size,
             autoPause = d.settings.autoPause, birthYear = d.settings.birthYear, updated = System.currentTimeMillis(),
-            activityScore = Daily.activityScore(d)?.first, activityParts = Daily.activityScore(d)?.second.orEmpty().map { "${it.name}|${it.value}|${it.score}" },
-            hrNow = Daily.currentHr(d)?.first, hrNowAt = Daily.currentHr(d)?.second, hrDayMin = t.hrMin?.roundToInt(), hrDayMax = t.hrMax?.roundToInt(), kcalTarget = Daily.kcalTarget(d),
+            activityScore = act?.first, activityParts = act?.second.orEmpty().map { "${it.name}|${it.value}|${it.score}" },
+            hrNow = hrc?.first, hrNowAt = hrc?.second, hrDayMin = t.hrMin?.roundToInt(), hrDayMax = t.hrMax?.roundToInt(), kcalTarget = Daily.kcalTarget(d),
         )
     }
 

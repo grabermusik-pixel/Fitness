@@ -191,9 +191,11 @@ object Review {
         val labels = a.map { x -> java.time.LocalDate.parse(x.date).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }
         val zone = java.time.ZoneId.systemDefault()
         fun wk(day: Day) = d.workouts.count { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() == day.date }.toDouble()
-        fun mk(n: String, f: (Day) -> Double?, unit: String, dir: Int, dec: Int, sum: Boolean = false): Line? {
+        // Der laufende Tag ist bei Tageswerten (Schritte) noch nicht fertig: bis 20 Uhr zählt er nicht in den Schnitt, nur als Balken
+        val todayOpen = offsetWeeks == 0L && java.time.LocalTime.now().hour < 20
+        fun mk(n: String, f: (Day) -> Double?, unit: String, dir: Int, dec: Int, sum: Boolean = false, partial: Boolean = false): Line? {
             val da = a.map(f); val db = b.map(f)
-            val va = da.filterNotNull().takeIf { it.isNotEmpty() }?.let { if (sum) it.sum() else it.average() } ?: return null
+            val va = (if (partial && todayOpen) da.dropLast(1) else da).filterNotNull().takeIf { it.isNotEmpty() }?.let { if (sum) it.sum() else it.average() } ?: return null
             val vb = db.filterNotNull().takeIf { it.isNotEmpty() }?.let { if (sum) it.sum() else it.average() }
             return Line(n, va.de(dec), vb?.let { va - it }, unit, dir, dec, da, labels, va, vb, sum)
         }
@@ -201,7 +203,7 @@ object Review {
             mk("Tagesform", { it.form?.toDouble() }, "", 1, 0),
             mk("Schlafwert", { it.sleepScore?.toDouble() }, "", 1, 0),
             mk("Schlaf", { e.sleep(it)?.div(60) }, "Std.", 1, 1),
-            mk("Schritte am Tag", { it.steps?.toDouble() }, "", 1, 0),
+            mk("Schritte am Tag", { it.steps?.toDouble() }, "", 1, 0, partial = true),
             mk("Belastung", { Insights.strain(it.trimpAll) }, "", 0, 0, sum = true),
             mk("Trainings", { x -> wk(x) }, "", 1, 0, sum = true)?.takeIf { it.value > 0 || (it.prev ?: 0.0) > 0 },
             mk("Ruhepuls", { e.rhr(it) }, "bpm", -1, 0),

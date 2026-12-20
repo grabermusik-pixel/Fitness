@@ -81,8 +81,13 @@ class PassiveService : PassiveListenerService() {
             if (p.getString("date", "") != today) return s
             val steps = p.getLong("steps", 0); val dist = p.getFloat("dist", 0f) / 1000.0; val floors = p.getFloat("floors", 0f).toDouble()
             return if (s.date == today) s.copy(steps = maxOf(s.steps, steps), distKm = maxOf(s.distKm, dist), floors = maxOf(s.floors, floors))
-            // neuer Tag, das Handy hat noch nichts geschickt: Tageszähler beginnen mit den Werten der Uhr
-            else s.copy(date = today, steps = steps, distKm = dist, floors = floors, kcal = 0.0, activeMin = 0.0)
+            // Bis 4 Uhr läuft der Tag weiter (wie auf dem Handy) – nichts zurücksetzen
+            else if (java.time.LocalTime.now().hour < 4) s
+            // neuer Tag, das Handy hat noch nichts geschickt: Tageszähler beginnen mit den Werten der Uhr, und Werte von gestern
+            // (Tagesform, Schlaf, Stress, Belastung, Puls) werden nicht als „heute“ gezeigt, bis das Handy die neuen schickt
+            else s.copy(date = today, steps = steps, distKm = dist, floors = floors, kcal = 0.0, activeMin = 0.0,
+                form = null, sleepScore = null, sleepMin = 0.0, strain = null, stressMin = null, recMin = null,
+                activityScore = null, activityParts = emptyList(), hrNow = null, hrNowAt = null, journalToday = null, question = null, questionText = null)
         }
     }
 }
