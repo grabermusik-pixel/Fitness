@@ -142,7 +142,7 @@ object Nudges {
         val d = store.value
         if (now.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 18 && "woche-$wk" !in d.notified && d.settings.notif["Wochenrückblick"] != false) {
             val r = Review.week(d, 0)
-            Engine.notify(ctx, 4800, "Dein Wochenrückblick", r.headline, "woche")
+            Engine.notify(ctx, 4800, "Dein Wochenrückblick", r.headline + " · ${r.better} besser, ${r.worse} schlechter", "woche")
             store.update { it.copy(notified = (it.notified + "woche-$wk").takeLast(50)) }
         }
         if (now.dayOfWeek == DayOfWeek.MONDAY && now.hour >= 6 && "ziele-$wk" !in d.notified) {
@@ -169,42 +169,55 @@ class NudgeWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
 
 /** Wochenrückblick: diese Woche gegen die Woche davor. */
 object Review {
-    data class Line(val name: String, val now: String, val delta: Double?, val unit: String, val higherBetter: Boolean)
-    data class Week(val headline: String, val lines: List<Line>, val learned: String?, val focus: String?, val goalChanges: List<String>)
+    /**
+     * dir: 1 = höher ist besser, −1 = niedriger ist besser, 0 = weder noch (Belastung, Gewicht – hängt von deinem Ziel ab).
+     * daily: die 7 Tageswerte, ältester zuerst. prev: Vergleichswert der Woche davor (Schnitt bzw. Summe). sum: Wochensumme statt Schnitt.
+     */
+    data class Line(val name: String, val now: String, val delta: Double?, val unit: String, val dir: Int, val dec: Int,
+                    val daily: List<Double?>, val labels: List<String>, val value: Double, val prev: Double?, val sum: Boolean) {
+        /** Spürbare Veränderung: mindestens eine Einheit der Anzeige und 2 % des Vorwerts – sonst „gleich geblieben“. */
+        val moved: Int get() { val dl = delta ?: return 0; val step = if (dec == 0) 1.0 else 0.1
+            return if (kotlin.math.abs(dl) < maxOf(step, kotlin.math.abs(prev ?: 0.0) * 0.02)) 0 else if (dl > 0) 1 else -1 }
+        /** 1 besser, −1 schlechter, 0 gleich oder ohne Wertung */
+        val verdict: Int get() = moved * dir
+    }
+    data class Week(val headline: String, val lines: List<Line>, val learned: String?, val focus: String?, val goalChanges: List<String>,
+                    val better: Int, val worse: Int, val same: Int)
 
     fun week(d: AppData, offsetWeeks: Long): Week {
         val e = Eff(d.settings, d)
-        fun days(w: Long) = (0L..6L).map { d.day(dateMinus(today(), it + w * 7)) }
+        fun days(w: Long) = (6L downTo 0L).map { d.day(dateMinus(today(), it + w * 7)) }
         val a = days(offsetWeeks); val b = days(offsetWeeks + 1)
-        fun avg(l: List<Day>, f: (Day) -> Double?) = l.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
-        val since = System.currentTimeMillis() - 7 * 86_400_000L
+        val labels = a.map { x -> java.time.LocalDate.parse(x.date).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }
+        val zone = java.time.ZoneId.systemDefault()
+        fun wk(day: Day) = d.workouts.count { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() == day.date }.toDouble()
+        fun mk(n: String, f: (Day) -> Double?, unit: String, dir: Int, dec: Int, sum: Boolean = false): Line? {
+            val da = a.map(f); val db = b.map(f)
+            val va = da.filterNotNull().takeIf { it.isNotEmpty() }?.let { if (sum) it.sum() else it.average() } ?: return null
+            val vb = db.filterNotNull().takeIf { it.isNotEmpty() }?.let { if (sum) it.sum() else it.average() }
+            return Line(n, va.de(dec), vb?.let { va - it }, unit, dir, dec, da, labels, va, vb, sum)
+        }
         val lines = listOfNotNull(
-            line("Tagesform", avg(a) { it.form?.toDouble() }, avg(b) { it.form?.toDouble() }, "", true, 0),
-            line("Schlafwert", avg(a) { it.sleepScore?.toDouble() }, avg(b) { it.sleepScore?.toDouble() }, "", true, 0),
-            line("Schlaf", avg(a) { e.sleep(it) }?.div(60), avg(b) { e.sleep(it) }?.div(60), "Std.", true, 1),
-            line("Schritte am Tag", avg(a) { it.steps?.toDouble() }, avg(b) { it.steps?.toDouble() }, "", true, 0),
-            line("Belastung gesamt", a.mapNotNull { Insights.strain(it.trimpAll) }.takeIf { it.isNotEmpty() }?.sum(), b.mapNotNull { Insights.strain(it.trimpAll) }.takeIf { it.isNotEmpty() }?.sum(), "", true, 0),
-            line("Trainings", d.workouts.count { it.start >= since }.toDouble().takeIf { it > 0 }, d.workouts.count { it.start in since - 7 * 86_400_000L until since }.toDouble(), "", true, 0),
-            line("Ruhepuls", avg(a) { e.rhr(it) }, avg(b) { e.rhr(it) }, "bpm", false, 0),
-            line("HRV", avg(a) { e.hrv(it) }, avg(b) { e.hrv(it) }, "ms", true, 0),
-            line("Gewicht", avg(a) { e.weight(it) }, avg(b) { e.weight(it) }, "kg", false, 1),
+            mk("Tagesform", { it.form?.toDouble() }, "", 1, 0),
+            mk("Schlafwert", { it.sleepScore?.toDouble() }, "", 1, 0),
+            mk("Schlaf", { e.sleep(it)?.div(60) }, "Std.", 1, 1),
+            mk("Schritte am Tag", { it.steps?.toDouble() }, "", 1, 0),
+            mk("Belastung", { Insights.strain(it.trimpAll) }, "", 0, 0, sum = true),
+            mk("Trainings", { x -> wk(x) }, "", 1, 0, sum = true)?.takeIf { it.value > 0 || (it.prev ?: 0.0) > 0 },
+            mk("Ruhepuls", { e.rhr(it) }, "bpm", -1, 0),
+            mk("HRV", { e.hrv(it) }, "ms", 1, 0),
+            mk("Gewicht", { e.weight(it) }, "kg", 0, 1),
         )
-        val better = lines.count { it.delta != null && (if (it.higherBetter) it.delta > 0 else it.delta < 0) }
-        val worse = lines.count { it.delta != null && (if (it.higherBetter) it.delta < 0 else it.delta > 0) }
+        val better = lines.count { it.verdict > 0 }; val worse = lines.count { it.verdict < 0 }; val same = lines.count { it.dir != 0 && it.prev != null && it.verdict == 0 }
         val headline = when {
             lines.isEmpty() -> "Noch zu wenige Daten für einen Rückblick."
-            better > worse + 1 -> "Starke Woche: $better Werte haben sich verbessert."
-            worse > better + 1 -> "Eine fordernde Woche – $worse Werte sind gesunken. Zeit für Erholung."
-            else -> "Eine ausgeglichene Woche."
+            better > worse + 1 -> "Starke Woche"
+            worse > better + 1 -> "Eine fordernde Woche – Zeit für Erholung"
+            else -> "Eine ausgeglichene Woche"
         }
         val m = Coach.train(d)
         val learned = m?.effects?.firstOrNull()?.let { "${it.name} beeinflusst deine Tagesform am stärksten (${if (it.impact >= 0) "+" else "−"}${kotlin.math.abs(it.impact).roundToInt()} Punkte)." }
         val focus = Coach.recommendations(d).firstOrNull()?.title
-        return Week(headline, lines, learned, focus, d.goalLog.takeLast(6))
-    }
-
-    private fun line(n: String, a: Double?, b: Double?, unit: String, hb: Boolean, dec: Int): Line? {
-        a ?: return null
-        return Line(n, a.de(dec) + if (unit.isNotEmpty()) " $unit" else "", b?.let { a - it }, unit, hb)
+        return Week(headline, lines, learned, focus, d.goalLog.takeLast(6), better, worse, same)
     }
 }
