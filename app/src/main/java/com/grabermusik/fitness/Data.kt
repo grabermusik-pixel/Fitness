@@ -84,6 +84,7 @@ data class Day(
     val hourSteps: List<Int> = emptyList(),
     val ringHours: List<Int> = emptyList(),   // Stunden, deren Schritte nur der Ring gezählt hat
     val spo2: Double? = null,
+    val stressFine: List<Int> = emptyList(),  // je 5 Minuten (288): −1 keine Daten, sonst 0–400 stufenlos (0–100 Ruhe … 300–400 Stress)
     val stressCurve: List<Int> = emptyList(), // je Viertelstunde: -1 keine Daten, 0 Ruhe, 1 entspannt, 2 angespannt, 3 Stress
     val stressAfterMin: Double? = null,
     val stressAfterQ: List<Int> = emptyList(),

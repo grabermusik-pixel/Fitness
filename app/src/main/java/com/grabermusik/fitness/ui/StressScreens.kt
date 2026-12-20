@@ -121,31 +121,40 @@ private val Cream = Color(0xFFF3EEEA)
 }
 
 /** Stresskurve des Tages: Punkte je Viertelstunde, gestrichelt über Lücken, ab dem Aufstehen bis Mitternacht */
-@Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier, afterQ: List<Int> = emptyList()) {
+@Composable fun StressDayChart(curve: List<Int>, wakeH: Double?, modifier: Modifier = Modifier, afterQ: List<Int> = emptyList(), fine: List<Int> = emptyList()) {
     val afterC = androidx.compose.ui.graphics.Color(0xFF8CC7B8); val aq = afterQ.toSet()
     val p = LocalPal.current
+    // Feine Kurve (5 Min., stufenlos 0–400), sonst die Viertelstunden-Stufen als Mitte ihrer Stufe
+    val hasFine = fine.size == 288 && fine.any { it >= 0 }
+    val res = if (hasFine) 12 else 4                       // Punkte je Stunde
+    val vals: List<Int> = if (hasFine) fine else curve.map { if (it < 0) -1 else it * 100 + 50 }
     // Beginnt bei der ersten Messung im Wachzustand – warst du nach Mitternacht noch unterwegs, sind diese Stunden dabei,
     // sonst bei der Aufwachzeit. Die Schlafzeit dazwischen bleibt leer.
-    val first = curve.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / 4.0 }
+    val first = vals.indexOfFirst { it >= 0 }.takeIf { it >= 0 }?.let { it / res.toDouble() }
     val startH = listOfNotNull(wakeH, first).minOrNull()?.toInt()?.coerceIn(0, 20) ?: 7
-    val q0 = startH * 4; val n = 96 - q0
-    val pts = curve.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
+    val q0 = startH * res; val n = 24 * res - q0
+    val pts = vals.withIndex().filter { it.index >= q0 && it.value >= 0 }.map { it.index to it.value }
+    fun isAfter(i: Int) = (i * 4 / res) in aq
+    fun label(v: Int) = StressLogic.LEVELS[(v / 100).coerceIn(0, 3)]
     Column(modifier) {
-        ScrubBox(curve.indices.map { i -> if (i >= q0 && curve[i] >= 0) 0.80f * (i - q0) / n else null },
-            { i -> "%d:%02d–%d:%02d Uhr · %s".format(i / 4, (i % 4) * 15, (i + 1) / 4 % 24, ((i + 1) % 4) * 15, StressLogic.LEVELS[curve[i].coerceIn(0, 3)] + if (i in aq) " (nach Aktivität)" else "") }, Modifier.fillMaxWidth().height(260.dp)) {
+        ScrubBox(vals.indices.map { i -> if (i >= q0 && vals[i] >= 0) 0.80f * (i - q0) / n else null },
+            { i -> val m0 = i * 60 / res; val m1 = (i + 1) * 60 / res
+                "%d:%02d–%d:%02d Uhr · %s".format(m0 / 60, m0 % 60, m1 / 60 % 24, m1 % 60, label(vals[i]) + if (isAfter(i)) " (nach Aktivität)" else "") }, Modifier.fillMaxWidth().height(260.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val lane = size.height / 4; val w = size.width * 0.80f
                 (0..4).forEach { i -> drawLine(p.line2.copy(alpha = 0.5f), Offset(0f, lane * i), Offset(size.width, lane * i), 1.dp.toPx()) }
                 fun x(i: Int) = w * (i - q0) / n
-                fun y(l: Int) = lane * (3 - l) + lane / 2
+                fun y(v: Int) = size.height - (v / 400f) * size.height
+                val maxGap = 2 * res; val dash = res / 2 + 1
                 for (k in 1 until pts.size) {
-                    val (i0, l0) = pts[k - 1]; val (i1, l1) = pts[k]
-                    if (i1 - i0 > 8) continue          // über 2 Std. ohne Messung (Schlaf): nicht verbinden
-                    val gap = i1 - i0 > 2
-                    drawLine(Cream.copy(alpha = if (gap) 0.7f else 0.95f), Offset(x(i0), y(l0)), Offset(x(i1), y(l1)), 2.dp.toPx(), StrokeCap.Round,
+                    val (i0, v0) = pts[k - 1]; val (i1, v1) = pts[k]
+                    if (i1 - i0 > maxGap) continue          // über 2 Std. ohne Messung (Schlaf): nicht verbinden
+                    val gap = i1 - i0 > dash
+                    drawLine(Cream.copy(alpha = if (gap) 0.7f else 0.95f), Offset(x(i0), y(v0)), Offset(x(i1), y(v1)), 2.dp.toPx(), StrokeCap.Round,
                         if (gap) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null)
                 }
-                pts.forEach { (i, l) -> drawCircle(if (i in aq) afterC else Cream, if (i in aq) 5.dp.toPx() else 4.dp.toPx(), Offset(x(i), y(l))) }
+                val r = if (hasFine) 2.6.dp.toPx() else 4.dp.toPx()
+                pts.forEach { (i, v) -> drawCircle(if (isAfter(i)) afterC else Cream, if (isAfter(i)) r * 1.25f else r, Offset(x(i), y(v))) }
             }
             Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
                 StressLogic.LEVELS.reversed().forEach { T(it, 15, color = p.text.copy(alpha = 0.8f)) }
@@ -154,13 +163,13 @@ private val Cream = Color(0xFFF3EEEA)
         // Stundenpunkte wie bei Oura
         Canvas(Modifier.fillMaxWidth().height(14.dp)) {
             val w = size.width * 0.80f
-            (startH + 1..24).forEach { h -> drawCircle(p.text.copy(alpha = 0.6f), 2.dp.toPx(), Offset(w * (h * 4 - q0) / n, size.height / 2)) }
+            (startH + 1..24).forEach { h -> drawCircle(p.text.copy(alpha = 0.6f), 2.dp.toPx(), Offset(w * (h * res - q0) / n, size.height / 2)) }
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             T("%d:00".format(startH), 14, color = p.text.copy(alpha = 0.7f))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val w = maxWidth * 0.80f
-                listOf(12, 18).filter { it > startH }.forEach { h -> T("$h Uhr", 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w * ((h * 4 - q0).toFloat() / n) - 20.dp)) }
+                listOf(12, 18).filter { it > startH }.forEach { h -> T("$h Uhr", 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w * ((h * res - q0).toFloat() / n) - 20.dp)) }
                 T("00 Uhr", 14, color = p.text.copy(alpha = 0.7f), modifier = Modifier.offset(w - 24.dp))
             }
         }
@@ -266,7 +275,7 @@ fun StressScreen(d: AppData, nav: Nav) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             DayTabs(yesterday) { yesterday = it }
             Spacer(Modifier.height(24.dp))
-            if (t.stressCurve.size == 96 && t.stressCurve.any { it >= 0 }) StressDayChart(t.stressCurve, t.wakeH, afterQ = t.stressAfterQ)
+            if (t.stressCurve.size == 96 && t.stressCurve.any { it >= 0 }) StressDayChart(t.stressCurve, t.wakeH, afterQ = t.stressAfterQ, fine = t.stressFine)
             if (t.stressAfterQ.isNotEmpty()) T("● Grüne Punkte: Puls erhöht direkt nach Bewegung – zählt nicht als Alltagsstress", 13, color = androidx.compose.ui.graphics.Color(0xFF8CC7B8), modifier = Modifier.padding(top = 8.dp))
             else T("Für diesen Tag gibt es noch keinen Tagespuls. Trag die Uhr tagsüber, dann erscheint hier deine Kurve.", 15, color = p.muted, lh = 1.4f)
             Spacer(Modifier.height(18.dp))

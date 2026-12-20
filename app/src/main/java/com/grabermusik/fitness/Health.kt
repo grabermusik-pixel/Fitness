@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 11  // 11: Stress in allen wachen Stunden · 10: Stress an deinem üblichen Puls im Sitzen gemessen · 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 12  // 12: Stresskurve stufenlos in 5 Minuten · 11: Stress in allen wachen Stunden · 10: Stress an deinem üblichen Puls im Sitzen gemessen · 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -528,6 +528,7 @@ class HealthRepo(private val ctx: Context) {
                 var daySum = 0.0; var dayN = 0; var nightSum = 0.0; var nightN = 0
                 var hMin = Double.MAX_VALUE; var hMax = 0.0; val hSum = DoubleArray(24); val hCnt = IntArray(24)
                 val qSum = DoubleArray(96); val qCnt = IntArray(96); val qAfter = IntArray(96); var after = 0.0
+                val fSum = DoubleArray(288); val fCnt = IntArray(288)
                 // Stress gemessen an dir selbst (wie Oura): nicht nur am Ruhepuls, sondern an deinem üblichen Puls im Sitzen
                 // der letzten 14 Tage. Liegt der heute den ganzen Tag höher (müde, warm, kurze Nacht), ist nicht jede Minute „Stress“.
                 val usual = (1L..14L).mapNotNull { (days[dateMinus(k, it)] ?: store.value.days[dateMinus(k, it)])?.hrDay }.filter { it in 40.0..120.0 }
@@ -563,6 +564,7 @@ class HealthRepo(private val ctx: Context) {
                     val still = (t.epochSecond / 60).let { it !in moving && it !in light }
                     if (!asleep && !inEx && still) {
                         val q = (t.atZone(zone).hour * 4 + t.atZone(zone).minute / 15).coerceIn(0, 95); qSum[q] += hr; qCnt[q]++
+                        val f5 = (t.atZone(zone).hour * 12 + t.atZone(zone).minute / 5).coerceIn(0, 287); fSum[f5] += hr; fCnt[f5]++
                         if (hr >= rhr + (thr - rhr) * 0.45 && recentlyActive(t)) qAfter[q]++
                     }
                     // Stress und Ruhe zählen in jeder wachen Stunde – auch vor 7 und nach 22 Uhr (die Kurve zeigt diese Zeiten ja auch)
@@ -609,7 +611,16 @@ class HealthRepo(private val ctx: Context) {
                     when { v <= restLimit -> 0; v <= maxOf(restLimit + 1, rhr + (thr - rhr) * 0.45) -> 1; v < thr -> 2; else -> 3 } } }
                 // Viertelstunden, deren erhöhter Puls überwiegend direkt nach Bewegung oder Training kam
                 val afterQ = (0 until 96).filter { q -> curve[q] >= 2 && qAfter[q] * 2 >= qCnt[q] }
-                upd(k) { it.copy(stressCurve = curve, stressAfterMin = after, stressAfterQ = afterQ) }
+                // Stufenlos: innerhalb jeder Stufe zählt, wie nah der Puls an der nächsten Grenze liegt (Grenzen wie oben)
+                val b1 = restLimit; val b2 = maxOf(restLimit + 1, rhr + (thr - rhr) * 0.45); val b3 = maxOf(thr, b2 + 1)
+                fun fine(v: Double): Int = when {
+                    v <= b1 -> 100 * ((v - (b1 - 12)) / 12).coerceIn(0.0, 0.999)
+                    v <= b2 -> 100 + 100 * ((v - b1) / (b2 - b1))
+                    v < b3 -> 200 + 100 * ((v - b2) / (b3 - b2))
+                    else -> 300 + 100 * ((v - b3) / 20).coerceIn(0.0, 1.0)
+                }.roundToInt().coerceIn(0, 400)
+                val fineCurve = (0 until 288).map { i -> if (fCnt[i] == 0) -1 else fine(fSum[i] / fCnt[i]) }
+                upd(k) { it.copy(stressCurve = curve, stressFine = fineCurve, stressAfterMin = after, stressAfterQ = afterQ) }
                 // Aktueller Puls: Mittel der letzten 5 Minuten mit Messung (Uhr und Ring)
                 smp.lastOrNull()?.let { last -> val recent = smp.takeLastWhile { Duration.between(it.time, last.time).toMinutes() < 5 }
                     upd(k) { it.copy(hrLast = recent.map { r -> r.beatsPerMinute.toDouble() }.average(), hrLastAt = last.time.toEpochMilli()) } }
