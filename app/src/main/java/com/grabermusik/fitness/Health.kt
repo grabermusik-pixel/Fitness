@@ -37,7 +37,7 @@ class HealthRepo(private val ctx: Context) {
 
         fun sportOf(t: Int): String = hcSport(t)
         /** Version der Tagespuls-Regeln: steigt sie, wird der Verlauf einmal neu gerechnet */
-        const val TP_VERSION = 10  // 10: Stress an deinem üblichen Puls im Sitzen gemessen · 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
+        const val TP_VERSION = 11  // 11: Stress in allen wachen Stunden · 10: Stress an deinem üblichen Puls im Sitzen gemessen · 9: Tagespuls von der Uhr, Ring füllt Lücken · 3: Ruhepuls nur vom Ring · 4: Ruhe bis 8 über dem Ruhepuls · 5: leichte Bewegung ist kein Stress · 6: HRV/SpO2/Atmung nur aus dem Schlaf
         fun needsBackfill(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).getInt("tp", 0) < TP_VERSION
         fun backfillDone(ctx: Context) = ctx.getSharedPreferences("hc", Context.MODE_PRIVATE).edit().putInt("tp", TP_VERSION).apply()
     }
@@ -565,7 +565,8 @@ class HealthRepo(private val ctx: Context) {
                         val q = (t.atZone(zone).hour * 4 + t.atZone(zone).minute / 15).coerceIn(0, 95); qSum[q] += hr; qCnt[q]++
                         if (hr >= rhr + (thr - rhr) * 0.45 && recentlyActive(t)) qAfter[q]++
                     }
-                    if (h in 7..21 && !asleep && !inEx && still) {
+                    // Stress und Ruhe zählen in jeder wachen Stunde – auch vor 7 und nach 22 Uhr (die Kurve zeigt diese Zeiten ja auch)
+                    if (!asleep && !inEx && still) {
                         if (hr >= thr && pct < 0.6) { if (recentlyActive(t)) after += dt else { stress += dt; hStress[h] += dt } }
                         else if (hr <= restLimit) { rec += dt; hRec[h] += dt }
                     }
