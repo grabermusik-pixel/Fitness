@@ -117,8 +117,12 @@ object Daily {
         val parts = mutableListOf<Part>()
         // Tagesziele erreichen
         // Der laufende Tag wird an dem gemessen, was um diese Uhrzeit üblich wäre – sonst zieht jeder Morgen den Wert nach unten
-        val nowShare = if (date == today() && !d.day(date).carry) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 11.0); ((n.hour + n.minute / 60.0 - w) / (22.0 - w)).coerceIn(0.1, 1.0) } else 1.0
-        val hit = (0L..6L).map { i -> val x = dd(d, date, i); ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
+        // gleiche Tageslänge wie in der Überschrift: Aufwachen bis 15 Uhr zählt, der Tag endet entsprechend später
+        val nowShare = if (date == today() && !d.day(date).carry) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 15.0)
+            ((n.hour + n.minute / 60.0 - w) / (maxOf(22.0, w + 12).coerceAtMost(24.0) - w)).coerceIn(0.1, 1.0) } else 1.0
+        // Tage ohne Messung (keine Kalorien) sind unbekannt und zählen nicht als verfehlt
+        val hit = (0L..6L).mapNotNull { i -> val x = dd(d, date, i); if (x.activeKcal == null && i > 0) null
+            else ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
         val full = (0L..6L).count { i -> val x = dd(d, date, i); (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
         parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von 7 Tagen")
         // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr

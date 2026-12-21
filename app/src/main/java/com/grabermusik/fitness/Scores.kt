@@ -329,7 +329,10 @@ object Scores {
         // Drei Nächte in Folge mindestens +0,4 °C: starke Anzeichen (wie Oura, das mehrere Tage zusammen betrachtet)
         if (t >= 0.4 && (1L..2L).all { (data.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }) tempLevel = 2
         // Heute noch keine Temperatur (Oura hat noch nicht abgeglichen)? Dann gilt der gestrige Befund weiter – „weiterhin“ wie bei Oura
-        if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y -> tempLevel = maxOf(tempLevel, when { y >= 0.6 -> 2; y >= 0.4 -> 1; else -> 0 }) }
+        // (auch die Regel „drei Nächte in Folge“ gilt dann für gestern)
+        if (d.tempDev == null) data.days[dateMinus(date, 1)]?.tempDev?.let { y ->
+            val three = y >= 0.4 && (2L..3L).all { (data.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }
+            tempLevel = maxOf(tempLevel, when { y >= 0.6 || three -> 2; y >= 0.4 -> 1; else -> 0 }) }
         // Alkohol oder Sauna am Vorabend ändern die Stufe nicht – erhöht ist erhöht. Sie stehen nur als möglicher Grund dabei.
         val yTags = data.journal[dateMinus(date, 1)].orEmpty()
         val reason = listOf("Alkohol", "Sauna").filter { it in yTags }.takeIf { it.isNotEmpty() }?.joinToString(" und ")?.let { "Möglicher Grund: $it gestern" }
