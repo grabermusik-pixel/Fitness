@@ -159,7 +159,7 @@ class SituTest {
         // richtige Nacht, auch eine kurze, die erst am Morgen endet
         assertFalse(Situ.nightPending(AppData(days = mapOf(t to Day(t, sleepMin = 400.0, wakeH = 7.0))), t, 8))
         assertFalse(Situ.nightPending(AppData(days = mapOf(t to Day(t, sleepMin = 150.0, wakeH = 6.5))), t, 8))
-        assertFalse("noch gar kein Schlaf", Situ.nightPending(AppData(days = mapOf(t to Day(t))), t, 1))
+        assertTrue("noch gar kein Schlaf: die Nacht steht aus", Situ.nightPending(AppData(days = mapOf(t to Day(t))), t, 1))
         if (java.time.LocalTime.now().hour < 12) {
             val r = Scores.compute(doze, t)
             assertNull(r.form); assertNull(r.sleep)
