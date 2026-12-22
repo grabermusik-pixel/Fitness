@@ -32,7 +32,7 @@ object Timeline {
         }
         // Waage: je Tag ein Eintrag, eigene Eingabe geht vor
         val weights = (d.days.values.filter { inside(it.date) && it.date !in d.weightIgnore }.mapNotNull { x -> x.weight?.let { x.date to it } } + d.measures.filter { inside(it.date) }.mapNotNull { m -> m.weight?.let { m.date to it } }).toMap()
-        weights.forEach { (k, v) -> val before = d.days.keys.filter { it < k }.sortedDescending().take(30).firstNotNullOfOrNull { d.days[it]?.weight }
+        weights.forEach { (k, v) -> val before = d.days.keys.filter { it < k && it !in d.weightIgnore }.sortedDescending().take(30).firstNotNullOfOrNull { d.days[it]?.weight }
             out += Entry(k, 7 * 60, Kind.KOERPER, "Gewogen", before?.let { p -> (v - p).let { df -> if (kotlin.math.abs(df) < 0.05) "unverändert" else "${if (df > 0) "+" else "−"}${kotlin.math.abs(df).de(1)} kg zur letzten Messung" } } ?: "erste Messung", v.de(1), "kg", "koerper") }
         d.labs.filter { inside(it.date) }.forEach { out += Entry(it.date, null, Kind.KOERPER, it.key, "Laborwert", it.value.de(1) + (it.value2?.let { v -> "/${v.de(0)}" } ?: ""), "", "labor") }
         d.journal.filter { inside(it.key) && it.value.isNotEmpty() }.forEach { (k, v) -> out += Entry(k, null, Kind.TAGEBUCH, v.joinToString(", "), "Tagebuch", route = "tagebuch") }

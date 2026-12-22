@@ -118,14 +118,15 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
         newMiles.forEach { m -> CardBox(Modifier.rise(0), pad = 14.dp, border = p.accent) { T("Neuer Meilenstein", 13, FontWeight.SemiBold, p.accentText); T(m.mile.label, 18, FontWeight.Bold) } }
         CardBox(Modifier.rise(1)) {
             val pace = if ((w.distanceKm ?: 0.0) > 0.05) w.durationMin / w.distanceKm!! else null
+            // Nur zeigen, was es gibt: auf dem Heimtrainer sind Strecke und Tempo leer oder ein Messrest
             val cells = listOf(
-                (w.distanceKm?.let { "${it.de(1)} km" } ?: "–") to "Distanz", hm(w.durationMin) to "Zeit",
+                (w.distanceKm?.takeIf { it > 0.05 }?.let { "${it.de(1)} km" } ?: "–") to "Distanz", dur(w.durationMin) to "Dauer",
                 (pace?.let { if (sportDef(w.sport)?.speed == true) "${(60 / it).de(1)} km/h" else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–") to (if (sportDef(w.sport)?.speed == true) "Tempo" else "min/km"),
-                (w.avgHr?.roundToInt()?.toString() ?: "–") to "Ø Puls", (w.maxHr?.roundToInt()?.toString() ?: "–") to "Max. Puls", (w.kcal?.roundToInt()?.de() ?: "–") to "kcal",
-            )
+                (w.avgHr?.roundToInt()?.toString() ?: "–") to "Ø Puls", (w.maxHr?.roundToInt()?.toString() ?: "–") to "Max. Puls", (w.kcal?.roundToInt()?.de() ?: "–") to "aktive kcal",
+            ).filter { it.first != "–" }
             cells.chunked(3).forEachIndexed { i, row ->
                 if (i > 0) Spacer(Modifier.height(12.dp))
-                Row { row.forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 20, FontWeight.SemiBold); Lbl(l) } } }
+                Row { row.forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 20, FontWeight.SemiBold); Lbl(l) } }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } }
             }
             w.sets?.let { Spacer(Modifier.height(10.dp)); Lbl("$it " + when (sportDef(w.sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
         }
@@ -165,7 +166,7 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         BigButton("Als Bild teilen") {
             val pace = if ((w.distanceKm ?: 0.0) > 0.05) w.durationMin / w.distanceKm!! else null
-            val stats = listOfNotNull("Zeit" to hm(w.durationMin) + " Std.", pace?.let { "Tempo" to "%d:%02d /km".format(it.toInt(), ((it % 1) * 60).toInt()) },
+            val stats = listOfNotNull("Zeit" to dur(w.durationMin), pace?.let { "Tempo" to "%d:%02d /km".format(it.toInt(), ((it % 1) * 60).toInt()) },
                 w.avgHr?.let { "Ø Puls" to "${it.roundToInt()} bpm" }, w.kcal?.let { "Kalorien" to "${it.roundToInt()} kcal" })
             val (big, unit) = w.distanceKm?.takeIf { it > 0.05 }?.let { it.de(2) to "km" } ?: (w.durationMin.roundToInt().toString() to "min")
             ShareCard.share(ctx, p.accent.toArgbInt(), newMiles.firstOrNull()?.let { "Neuer Meilenstein · ${it.mile.label}" } ?: dt.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), w.sport, big, unit, stats)

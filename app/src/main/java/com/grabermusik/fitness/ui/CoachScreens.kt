@@ -132,10 +132,10 @@ fun BodyCompCard(d: AppData) {
     }
     rc?.let {
         CardBox(pad = 14.dp, border = if (it.fat < 0 && it.lean >= -0.2) p.accent else null) {
-            Lbl("Veränderung · 4 Wochen")
+            Lbl("Veränderung seit ${fmtDate(it.since)}")
             Row {
-                Column(Modifier.weight(1f)) { Lbl("Fettmasse"); T("${if (it.fat >= 0) "+" else "−"}${abs(it.fat).de(1)} kg", 18, FontWeight.Bold, if (it.fat <= 0) p.accentText else p.warn) }
-                Column(Modifier.weight(1f)) { Lbl("Fettfreie Masse"); T("${if (it.lean >= 0) "+" else "−"}${abs(it.lean).de(1)} kg", 18, FontWeight.Bold, if (it.lean >= 0) p.accentText else p.warn) }
+                Column(Modifier.weight(1f)) { Lbl("Fettmasse"); T("${if (abs(it.fat) < 0.05) "±" else if (it.fat > 0) "+" else "−"}${abs(it.fat).de(1)} kg", 18, FontWeight.Bold, if (abs(it.fat) < 0.05) p.text else if (it.fat < 0) p.accentText else p.warn) }
+                Column(Modifier.weight(1f)) { Lbl("Fettfreie Masse"); T("${if (abs(it.lean) < 0.05) "±" else if (it.lean > 0) "+" else "−"}${abs(it.lean).de(1)} kg", 18, FontWeight.Bold, if (abs(it.lean) < 0.05) p.text else if (it.lean > 0) p.accentText else p.warn) }
             }
             Lbl(it.text)
         }

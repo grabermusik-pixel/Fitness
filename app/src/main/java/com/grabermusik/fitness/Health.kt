@@ -125,9 +125,11 @@ class HealthRepo(private val ctx: Context) {
         return out
     }
 
+    // Fehlende Freigabe ist keine Meldung wert, zählt aber wie ein fehlgeschlagener Abruf: bisherige Werte bleiben stehen
+    private val DENIED = "ohne-freigabe"
     private inline fun <T> safe(errors: MutableList<String>, what: String, f: () -> T): T? = try {
         f()
-    } catch (e: SecurityException) { null } catch (e: Exception) { errors += "$what: ${e.message}"; null }
+    } catch (e: SecurityException) { errors += "$what:$DENIED"; null } catch (e: Exception) { errors += "$what: ${e.message}"; null }
 
     private suspend fun hourly(from: LocalDate, to: LocalDate, zone: ZoneId, s: Settings): Map<String, List<Int>> {
         val r = client.aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(StepsRecord.COUNT_TOTAL),
@@ -717,11 +719,13 @@ class HealthRepo(private val ctx: Context) {
                 if (failed("Kalorien") || failed("Auffüllen")) x = x.copy(activeKcal = listOfNotNull(x.activeKcal, o.activeKcal).maxOrNull())
                 if (failed("Distanz")) x = x.copy(distanceM = o.distanceM)
                 if (failed("Etagen")) x = x.copy(floors = o.floors)
+                if (failed("Kalorien gesamt")) x = x.copy(totalKcal = o.totalKcal)
+                if (listOf("Fettfreie Masse", "Knochenmasse", "Wasser", "Grundumsatz").any { failed(it) }) x = x.copy(comp = o.comp + x.comp)
                 return x }
             val withMin = days.mapValues { (k, v) -> keepOld(k, v).let { x -> val dt = LocalDate.parse(k); x.copy(activeMin = WorkoutMerge.activeMin(merged, dt), activeKcal = WorkoutMerge.dayKcal(x.activeKcal, merged, dt)) } }
             old.copy(days = old.days + withMin, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
         }
-        return errors
+        return errors.filterNot { it.endsWith(":$DENIED") }
     }
 }
 

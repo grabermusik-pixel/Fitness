@@ -142,10 +142,12 @@ object Insights {
         val mids = (offset..offset + 13).mapNotNull { d(data, it).sleepMid }
         if (mids.size >= 5) { val m = mids.average(); val sd = sqrt(mids.sumOf { (it - m) * (it - m) } / mids.size); parts += AgePart("Schlafrhythmus", "±${(sd * 60).roundToInt()} min", when { sd < 0.5 -> -0.6; sd < 0.9 -> 0.0; else -> (sd - 0.9) * 2.0 }.coerceAtMost(2.0)) }
         span { it.steps?.toDouble() }?.let { parts += AgePart("Schritte", it.roundToInt().de() + " am Tag", when { it >= 10000 -> -1.0; it >= 7000 -> -0.5; it >= 5000 -> 0.3; else -> 1.5 }) }
-        val zMin = (offset..offset + 27).sumOf { (Activity.zoneMinutes(d(data, it)) ?: 0).toDouble() } / 4
-        if ((offset..offset + 27).any { d(data, it).zoneMin.size == 5 }) parts += AgePart("Ausdauer", "${zMin.roundToInt()} Aktivzonen-Min. pro Woche", when { zMin >= 150 -> -1.2; zMin >= 75 -> -0.3; else -> 1.0 })
+        // Tage ohne Uhr sind unbekannt, nicht 0 – auf eine Woche hochgerechnet aus den gemessenen Tagen
+        val zs = (offset..offset + 27).mapNotNull { Activity.zoneMinutes(d(data, it))?.toDouble() }; val zMin = if (zs.isEmpty()) 0.0 else zs.average() * 7
+        if (zs.size >= 7) parts += AgePart("Ausdauer", "${zMin.roundToInt()} Aktivzonen-Min. pro Woche", when { zMin >= 150 -> -1.2; zMin >= 75 -> -0.3; else -> 1.0 })
         val since = System.currentTimeMillis() - (offset + 28) * 86_400_000L; val until = System.currentTimeMillis() - offset * 86_400_000L
-        val strength = data.workouts.count { it.start in since..until && (it.sport.contains("Kraft") || it.sport.contains("HIIT") || it.sport.contains("Functional")) } / 4.0
+        // zwei Aufzeichnungen am selben Tag sind ein Krafttraining
+        val strength = data.workouts.filter { it.start in since..until && (it.sport.contains("Kraft") || it.sport.contains("HIIT") || it.sport.contains("Functional")) }.map { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.distinct().size / 4.0
         parts += AgePart("Krafttraining", "${strength.de(1)} pro Woche", when { strength >= 2 -> -0.8; strength >= 1 -> -0.3; else -> 0.5 })
         val w = (offset..offset + 29).firstNotNullOfOrNull { e.weight(d(data, it)) }
         if (w != null && data.settings.heightCm > 0) { val bmi = w / (data.settings.heightCm / 100.0).let { it * it }; parts += AgePart("BMI", bmi.de(1), when { bmi < 18.5 -> 0.8; bmi < 25 -> -0.3; bmi < 30 -> 0.8; else -> 2.0 }) }
@@ -186,10 +188,13 @@ object Insights {
         return HABITS.mapNotNull { h ->
             val yes = answered.filter { data.journal[it]!!.contains(h) }
             val no = answered.filter { !data.journal[it]!!.contains(h) }
-            if (yes.size < 3 || no.size < 3) return@mapNotNull null
+            if (yes.size < 4 || no.size < 4) return@mapNotNull null
             fun next(k: String) = data.day(LocalDate.parse(k).plusDays(1).toString())
-            fun diff(f: (Day) -> Double?): Double? { val a = yes.mapNotNull { f(next(it)) }; val b = no.mapNotNull { f(next(it)) }; return if (a.size >= 2 && b.size >= 2) a.average() - b.average() else null }
-            Effect(h, yes.size, diff { it.sleepScore?.toDouble() }, diff { it.form?.toDouble() }, diff { e.hrv(it) })
+            fun diff(f: (Day) -> Double?): Double? { val a = yes.mapNotNull { f(next(it)) }; val b = no.mapNotNull { f(next(it)) }; if (a.size < 4 || b.size < 4) return null
+                // Nur nennen, was deutlich größer ist als das normale Auf und Ab – aus wenigen Tagen entsteht sonst ein Zusammenhang, den es nicht gibt
+                fun v(x: List<Double>) = x.average().let { m -> x.sumOf { (it - m) * (it - m) } / (x.size - 1) } / x.size
+                val df = a.average() - b.average(); return df.takeIf { abs(it) >= 1.7 * sqrt(v(a) + v(b)) } }
+            Effect(h, yes.size, diff { it.sleepScore?.toDouble() }, diff { it.form?.toDouble() }, diff { e.hrv(it) }).takeIf { it.sleep != null || it.form != null || it.hrv != null }
         }.sortedByDescending { abs(it.form ?: it.sleep ?: 0.0) }
     }
 

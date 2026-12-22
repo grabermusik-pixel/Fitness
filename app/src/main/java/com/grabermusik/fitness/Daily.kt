@@ -353,7 +353,7 @@ object Daily {
     }
     data class Habit(val title: String, val icon: String, val value: String, val unit: String, val text: String, val avg30: Double?, val avg60: Double?, val goal: Double?, val areas: List<String>)
     fun habits(d: AppData): List<Habit> {
-        fun avg(n: Long, f: (Day) -> Double?) = (0L until n).mapNotNull { f(dd(d, today(), it)) }.filter { it > 0 }.takeIf { it.size >= 3 }?.average()
+        fun avg(n: Long, f: (Day) -> Double?) = (1L..n).mapNotNull { f(dd(d, today(), it)) }.filter { it > 0 }   /* der laufende Tag ist noch nicht fertig */ .takeIf { it.size >= 3 }?.average()
         val out = mutableListOf<Habit>()
         val kGoal = base(d, "Aktive Kalorien")
         avg(30) { it.activeKcal }?.let { a -> out += Habit("AKTIVER KALORIENVERBRAUCH", "♨", a.roundToInt().de(), "Kalorien/Tag",

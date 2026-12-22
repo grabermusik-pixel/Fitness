@@ -18,7 +18,7 @@ data class MileState(val mile: Mile, val have: Double, val done: Boolean) {
     val frac get() = (have / mile.v).coerceIn(0.0, 1.0)
     val haveText: String get() = when (mile.kind) {
         'd' -> if (mile.v < 3) "${(have * 1000).roundToInt().de()} von ${(mile.v * 1000).roundToInt().de()} m" else "${have.de(1)} von ${mile.v.de(if (mile.v % 1.0 == 0.0) 0 else 1)} km"
-        't' -> "${hm(have)} von ${hm(mile.v)} Std."
+        't' -> "${dur(have)} von ${dur(mile.v)}"
         's' -> "${have.roundToInt()} von ${mile.v.roundToInt()} Tagen"
         else -> "${have.roundToInt()} von ${mile.v.roundToInt()}"
     }
@@ -111,10 +111,13 @@ object Plan {
         val longText = if (goal.type == "Meilenstein" && goal.sport != null) "${goal.sport} ${longKm.coerceAtMost(goal.target.takeIf { it > 0 } ?: longKm).de(1)} km" else "Radfahren ${(45 * f).roundToInt()} min"
         val intervals = if (phase == "Grundlage") null else "Intervalle ${6 + w.coerceAtMost(6)} × 1 min"
         // Deine Favoriten bestimmen die Sportarten: Ausdauer, Kraft und – wenn vorhanden – ein Spielsport
+        val softBack = Care.active(data).any { it.gentle } && goal.sport != "Laufen"
         val favs = data.settings.favorites.mapNotNull { sportDef(it) }
         val endurance = favs.filter { it.kind in setOf("run", "ride", "walk", "swim", "water", "xc", "skate") }.map { it.name }
-        val main = endurance.firstOrNull() ?: "Laufen"
-        val second = endurance.getOrNull(1) ?: if (main == "Radfahren") "Laufen" else "Radfahren"
+            // Beim Rückenbefund starke Stöße meiden: Rad und Gehen statt Laufen – außer Laufen ist ausdrücklich dein Ziel
+            .filter { !softBack || it !in setOf("Laufen", "Trailrunning", "Laufband") }
+        val main = endurance.firstOrNull() ?: if (softBack) "Radfahren" else "Laufen"
+        val second = endurance.getOrNull(1) ?: if (main == "Radfahren") (if (softBack) "Gehen" else "Laufen") else "Radfahren"
         val strength = favs.firstOrNull { it.kind == "gym" }?.name ?: "Krafttraining"
         val game = favs.firstOrNull { it.kind in setOf("game", "racket", "fight", "climb") }?.name
         val calm = favs.firstOrNull { it.kind == "mind" }?.name

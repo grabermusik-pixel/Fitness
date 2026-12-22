@@ -68,7 +68,7 @@ object Activity {
         data.workouts.filter { (it.distanceKm ?: 0.0) > 0 }.maxByOrNull { it.distanceKm!! }?.let { w ->
             out += Record("Längste Strecke · ${w.sport}", "${w.distanceKm!!.de(1)} km", java.time.Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate().toString()) }
         data.workouts.maxByOrNull { it.durationMin }?.let { w ->
-            out += Record("Längstes Training · ${w.sport}", hm(w.durationMin) + " Std.", java.time.Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate().toString()) }
+            out += Record("Längstes Training · ${w.sport}", dur(w.durationMin), java.time.Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate().toString()) }
         return out
     }
 
@@ -96,7 +96,13 @@ object WorkoutMerge {
     fun dedupe(list: List<Workout>): List<Workout> {
         val out = mutableListOf<Workout>()
         list.sortedWith(compareBy<Workout>({ rank(it) }, { -it.durationMin })).forEach { w ->
-            if (out.none { same(it, w) }) out += w
+            val i = out.indexOfFirst { same(it, w) }
+            if (i < 0) out += w
+            // Gleiche Einheit, aber das andere Gerät hat deutlich länger aufgezeichnet (auf der Uhr zu früh beendet): die ganze Zeit zählt,
+            // Sätze und deine Einschätzung bleiben
+            else out[i].let { o -> if (alike(o.sport, w.sport) && w.durationMin > o.durationMin * 1.5 && o.sport != "Sonstiges" && w.start <= o.start + 600_000)
+                out[i] = o.copy(start = minOf(o.start, w.start), durationMin = (maxOf(end(o), end(w)) - minOf(o.start, w.start)) / 60_000.0, kcal = listOfNotNull(o.kcal, w.kcal).maxOrNull(), distanceKm = listOfNotNull(o.distanceKm, w.distanceKm).maxOrNull(),
+                    avgHr = w.avgHr ?: o.avgHr, maxHr = listOfNotNull(o.maxHr, w.maxHr).maxOrNull(), hr = w.hr, hrStep = w.hrStep, zones = w.zones, zoneLim = w.zoneLim, azm = w.azm, load = w.load, zoneMin = emptyList()) }
         }
         return out.sortedByDescending { it.start }
     }

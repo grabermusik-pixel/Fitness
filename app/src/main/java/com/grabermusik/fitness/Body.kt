@@ -115,7 +115,10 @@ object Body {
             val older = all.mapNotNull { (k, x) -> x[m.key]?.let { k to it } }.filter { it.first < date }; if (older.isEmpty()) continue
             val at = LocalDate.parse(date); fun age(k: String) = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(k), at).toInt()
             val (since, v0) = older.filter { age(it.first) in 21..42 }.minByOrNull { abs(age(it.first) - 28) } ?: older.filter { age(it.first) < 21 }.maxByOrNull { age(it.first) } ?: older.first()
-            val step = if (m.dec == 0) 1.0 else 0.1; val dv = Math.round(v / step) * step - Math.round(v0 / step) * step
+            // Einzelne Messungen schwanken (Wasser, Tageszeit). Bei genug Abstand zählt darum der Schnitt der letzten Woche gegen den Schnitt um den Vergleichstag
+            fun avg(from: Int, to: Int) = all.filter { age(it.first) in from..to }.mapNotNull { it.second[m.key] }.average()
+            val far = age(since) >= 21; val n = if (far) avg(0, 6) else v; val o = if (far) avg(age(since) - 5, age(since) + 5) else v0
+            val step = if (m.dec == 0) 1.0 else 0.1; val dv = Math.round((n - o) / step) * step
             // Abstand zum Ziel: null = keine Wertung möglich
             val (lo, hi) = range(m, data.settings)
             fun off(x: Double): Double? = when {
@@ -127,9 +130,9 @@ object Body {
                 m.better > 0 -> -x
                 lo != null && hi != null -> maxOf(x - hi, 0.0)
                 else -> null }
-            val a = off(v0); val b = off(v)
-            val good = if (abs(dv) < step / 2 || a == null || b == null || (m.better > 0 && lo != null && v < lo && v0 < lo && v == v0)) null
-                else if (m.better > 0) v > v0 else if (abs(a - b) < 1e-6) null else b < a
+            val a = off(o); val b = off(n)
+            val good = if (abs(dv) < step / 2 || a == null || b == null) null
+                else if (m.better > 0) n > o else if (abs(a - b) < 1e-6) null else b < a
             out[m.key] = Trend(if (abs(dv) < step / 2) 0.0 else dv, since, age(since), good)
         }
         return out
@@ -138,15 +141,11 @@ object Body {
     fun fmt(m: M, v: Double) = v.de(m.dec) + if (m.unit.isNotEmpty()) " ${m.unit}" else ""
 
     /** Rekomposition: wie sich Fett und fettfreie Masse über ~30 Tage verändert haben. */
-    data class Recomp(val fat: Double, val lean: Double, val text: String)
+    data class Recomp(val fat: Double, val lean: Double, val text: String, val since: String = "")
     fun recomp(data: AppData): Recomp? {
-        val (date, _) = latest(data, 30)["Fettmasse"] ?: return null
-        // Einzelne Messungen schwanken (Wasser, Tageszeit): Mittel einer Woche gegen das Mittel zwei Wochen rund vier Wochen davor
-        fun avg(key: String, a: Long, b: Long) = (a..b).mapNotNull { on(data, LocalDate.parse(date).minusDays(it).toString())[key] }.takeIf { it.isNotEmpty() }?.average()
-        val fatNow = avg("Fettmasse", 0, 6) ?: return null; val leanNow = avg("Fettfreie Masse", 0, 6) ?: return null
-        val fat0 = avg("Fettmasse", 25, 38) ?: before(data, "Fettmasse", date, 28) ?: return null
-        val lean0 = avg("Fettfreie Masse", 25, 38) ?: before(data, "Fettfreie Masse", date, 28) ?: return null
-        val df = fatNow - fat0; val dl = leanNow - lean0
+        // Dieselben Zahlen wie in der Liste darunter, damit beide nie Verschiedenes sagen. Unter zwei Wochen Abstand ist es meist nur Wasser.
+        val t = trends(data); val f = t["Fettmasse"]?.takeIf { it.days >= 14 } ?: return null; val l = t["Fettfreie Masse"]?.takeIf { it.days >= 14 } ?: return null
+        val df = f.delta; val dl = l.delta
         val text = when {
             df < -0.3 && dl > -0.2 -> "Ideal: Du verlierst Fett und hältst deine Muskeln."
             df < -0.3 && dl < -0.5 -> "Du nimmst ab, verlierst aber auch Muskeln. Mehr Krafttraining und Eiweiß."
@@ -157,6 +156,6 @@ object Body {
             dl < -0.5 -> "Die fettfreie Masse sinkt, das Fett bleibt gleich. Krafttraining und Eiweiß helfen – oder es ist nur weniger Wasser."
             else -> "Stabil."
         }
-        return Recomp(df, dl, text)
+        return Recomp(df, dl, text, f.since)
     }
 }
