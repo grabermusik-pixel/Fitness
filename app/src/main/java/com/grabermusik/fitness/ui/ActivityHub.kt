@@ -77,6 +77,23 @@ fun RecentCard(d: AppData, nav: Nav, n: Int = 3) {
     }
 }
 
+/** Dieselbe Kurzliste auf dem Foto der Startseite, direkt unter dem Hauptthema. */
+@Composable
+fun RecentGlass(d: AppData, nav: Nav) {
+    val list = rememberAsync(d) { Timeline.recent(d, 3) } ?: return
+    if (list.isEmpty()) return
+    val w = Color.White
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp).clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = 0.38f)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { nav.go("verlauf") }, verticalAlignment = Alignment.CenterVertically) { T("Zuletzt gemacht", 16, FontWeight.SemiBold, w, Modifier.weight(1f)); T("Verlauf ›", 13, color = w.copy(alpha = 0.75f)) }
+        list.forEach { e -> val (g, c) = kindLook(e)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(if (e.route != null) Modifier.clickable { nav.go(e.route) } else Modifier).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(g, c, 20.dp); Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) { T(e.title, 15, FontWeight.Medium, w, maxLines = 1); T(Timeline.dayName(e.date) + " · " + e.sub, 13, color = w.copy(alpha = 0.75f), maxLines = 1) }
+                if (e.value.isNotEmpty()) T(e.value + if (e.unit.isNotEmpty()) " ${e.unit}" else "", 14, color = w.copy(alpha = 0.9f), modifier = Modifier.padding(start = 8.dp))
+            } }
+    }
+}
+
 /** Aktivität, Verlauf und Belastung auf einer Seite. */
 @Composable
 fun ActivityHub(d: AppData, nav: Nav, start: String) {
