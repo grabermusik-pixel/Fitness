@@ -42,7 +42,9 @@ object SleepLearn {
             pts.forEach { (xx, y) -> val w = exp(-((xx - c) * (xx - c)) / (2 * bw * bw)); ws += w; s += w * y }
             if (ws < 1.5) null else (s + 2 * mean) / (ws + 2)   // Schrumpfung zum Mittel bei wenig Daten
         }
-        val bi = ys.indices.filter { ys[it] != null }.maxByOrNull { ys[it]!! }
+        // Unterscheiden sich die Nächte kaum, gibt es keine „beste“ Zeit – eine zu nennen wäre geraten
+        val seen = ys.filterNotNull(); val clear = seen.isNotEmpty() && seen.max() - seen.min() >= 2
+        val bi = if (clear) ys.indices.filter { ys[it] != null }.maxByOrNull { ys[it]!! } else null
         return Curve(xs, ys, bi?.let { xs[it] }, bi?.let { ys[it] })
     }
     fun bedCurve(d: AppData) = curve(nights(d), { it.bed }, 21.0, 26.0, 0.25, 0.5)
@@ -95,7 +97,8 @@ object SleepLearn {
             append("Am $dayName stehst du gewöhnlich um ${Insights.clock(wake)} auf. ")
             append(if (learnedDur != null) "Am besten erholst du dich bei ${hm(learnedDur)} Std. Schlaf. " else "Dein Schlafziel sind ${hm(goal)} Std. ")
             if (debt >= 30) append("Dir fehlen gerade ${dur(debt)} Schlaf, heute kannst du ${extra.roundToInt()} min davon nachholen. ")
-            if (learnedBed != null) append("Deine besten Nächte beginnen um ${Insights.clock(learnedBed)}.")
+            if (learnedBed != null) append(if (abs(learnedBed - target) <= 0.75) "Deine besten Nächte beginnen um ${Insights.clock(learnedBed)}."
+                else if (learnedBed > target) "Deine besten Nächte beginnen sonst um ${Insights.clock(learnedBed)}, dafür reicht die Zeit bis zum Aufstehen heute nicht." else "")
         }
         // Mit Oura-Verbindung: Ouras ideale Schlafenszeit übernehmen
         val ob = listOf(d.day(today()), d.day(dateMinus(today(), 1))).firstOrNull { it.oBedFrom != null && it.oBedTo != null }

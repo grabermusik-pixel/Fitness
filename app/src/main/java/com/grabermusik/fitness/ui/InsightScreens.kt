@@ -180,7 +180,9 @@ fun BioAgeCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
             T(b.age.de(1), 30, FontWeight.Bold, if (b.age <= b.real) p.accentText else p.warn)
             T("  Jahre · ${sign(b.age - b.real, 1)} zu deinem Alter", 13, color = p.muted, modifier = Modifier.padding(bottom = 5.dp))
         }
-        b.pace?.let { Lbl("Alterungstempo ${it.de(1)}× – " + when { it < 0.9 -> "du wirst gerade langsamer älter"; it <= 1.1 -> "im normalen Tempo"; else -> "gerade schneller als normal" }) }
+        b.pace?.let {
+            val df = (it - 1) / 2   // Veränderung in Jahren gegenüber den 30 Tagen davor
+            Lbl(if (kotlin.math.abs(df) < 0.3) "In den letzten 30 Tagen unverändert" else if (df < 0) "${kotlin.math.abs(df).de(1)} Jahre jünger als in den 30 Tagen davor" else "${df.de(1)} Jahre älter als in den 30 Tagen davor") }
     }
 }
 
@@ -197,14 +199,6 @@ fun BioAgeScreen(d: AppData, nav: Nav) {
             CardBox(pad = 12.dp) {
                 b.parts.forEachIndexed { i, a ->
                     Row2(a.name, sign(a.years, 1) + " J.", i == b.parts.size - 1, a.value, if (a.years <= 0) p.accentText else p.warn)
-                }
-            }
-            b.pace?.let {
-                CardBox(pad = 14.dp) {
-                    Lbl("Alterungstempo")
-                    T("${it.de(1)}×", 24, FontWeight.Bold)
-                    Bar((it / 3).toFloat(), if (it <= 1) p.accent else p.warn)
-                    Lbl("1,0× heißt: ein Jahr pro Jahr. Vergleicht die letzten 30 Tage mit den 30 Tagen davor.")
                 }
             }
         }
