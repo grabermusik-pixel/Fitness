@@ -38,10 +38,12 @@ class BalanceTest {
     }
 
     @Test fun ruhigerVortagErlaubtMehrAberNurErholt() {
-        val calm = person(15.0, 20.0)
+        fun rested(x: AppData) = x.copy(days = x.days + (t to x.day(t).copy(trimp = 4.0)) + (d(2) to x.day(d(2)).copy(trimp = 30.0)))
+        val calm = rested(person(15.0, 20.0))
+        assertEquals("läuft die Erholung noch, bleibt es beim normalen Ziel", 0, Balance.level(calm.copy(days = calm.days + (t to calm.day(t).copy(trimp = 200.0)))))
         assertEquals("${Balance.state(calm)}", -1, Balance.level(calm)); assertTrue(Daily.factor(calm) > 1.0)
-        assertEquals("bei mäßiger Tagesform nicht mehr", 0, Balance.level(person(15.0, 20.0, form = 60)))
-        assertEquals("krank ist keine Erholung", 0, Balance.level(person(15.0, 20.0, jour = mapOf(d(1) to listOf("Krank")))))
+        assertEquals("bei mäßiger Tagesform nicht mehr", 0, Balance.level(rested(person(15.0, 20.0, form = 60))))
+        assertEquals("krank ist keine Erholung", 0, Balance.level(rested(person(15.0, 20.0, jour = mapOf(d(1) to listOf("Krank"))))))
     }
 
     @Test fun stressZaehltAuchOhneTraining() = assertTrue("${Balance.state(person(80.0, 330.0))}", Balance.level(person(80.0, 330.0)) >= 1)
