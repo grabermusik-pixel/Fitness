@@ -132,22 +132,19 @@ fun PlanScreen(vm: MainVm, d: AppData, nav: Nav) {
         CardBox(pad = 14.dp) {
             Lbl("Diese Woche")
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                java.time.DayOfWeek.values().forEach { dow ->
-                    val item = plan.firstOrNull { x -> x.day == dow }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Lbl(Plan.dayName(dow))
-                        Spacer(Modifier.height(6.dp))
-                        Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (item != null) p.line else Color.Transparent), contentAlignment = Alignment.Center) {
-                            T(item?.sport?.take(5) ?: "–", 10, FontWeight.SemiBold, if (item != null) p.text else p.muted, maxLines = 1)
-                        }
-                    }
+            val now = java.time.LocalDate.now().dayOfWeek
+            java.time.DayOfWeek.values().forEach { dow ->
+                val item = plan.firstOrNull { x -> x.day == dow }; val on = dow == now
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) p.line else Color.Transparent).padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T(Plan.dayName(dow), 14, FontWeight.SemiBold, if (on) p.accentText else p.muted, modifier = Modifier.width(44.dp))
+                    Column(Modifier.weight(1f)) { T(item?.text ?: "frei", 15, if (item != null) FontWeight.SemiBold else FontWeight.Normal, if (item != null) p.text else p.muted); item?.let { Lbl(it.sub) } }
+                    if (on) Lbl("heute", p.accentText)
                 }
             }
         }
         CardBox(pad = 12.dp) {
             Lbl("Der Plan passt sich an")
-            Row2("Tagesform unter 70", "", sub = "Intervalle werden zum lockeren Lauf")
+            Row2("Tagesform unter 70", "", sub = "Intervalle werden zur lockeren Einheit")
             Row2("Monitor meldet Anzeichen", "", sub = "Belastung runter, bis du wieder fit bist")
             Row2("Schneller als geplant", "", true, sub = "Der nächste Meilenstein wird vorgeschlagen")
         }

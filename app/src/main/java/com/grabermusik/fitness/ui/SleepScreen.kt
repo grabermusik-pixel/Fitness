@@ -30,7 +30,7 @@ private fun CurveChart(c: SleepLearn.Curve, label: (Double) -> String) {
         c.best?.let { b -> drawLine(p.accent, Offset(X(b), 0f), Offset(X(b), size.height), 2.dp.toPx()); drawCircle(p.accent, 6.dp.toPx(), Offset(X(b), Y(c.bestY!!))) }
     }
     }
-    Row { listOf(c.xs.first(), (c.xs.first() + c.xs.last()) / 2, c.xs.last()).forEachIndexed { i, x -> Lbl(label(x), modifier = Modifier.weight(1f)) } }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { listOf(c.xs.first(), (c.xs.first() + c.xs.last()) / 2, c.xs.last()).forEach { x -> Lbl(label(x)) } }
 }
 
 @Composable
@@ -43,15 +43,15 @@ fun SleepScreen(d: AppData, nav: Nav, vm: MainVm) {
     val ns = remember(d) { SleepLearn.nights(d) }
     Page {
         BackRow("Zurück", nav.back)
-        NapManualCard(vm, d)
         H1("Schlaf")
-        if (plan == null) { Lbl("Nach ein paar Nächten mit Ring oder Uhr lernt die App deinen Schlaf kennen."); return@Page }
+        if (plan == null) { NapManualCard(vm, d); Lbl("Nach ein paar Nächten mit Ring oder Uhr lernt die App deinen Schlaf kennen."); return@Page }
         CardBox(pad = 16.dp, border = p.blue) {
             Lbl("Heute Nacht")
             T("${Insights.clock(plan.from)} – ${Insights.clock(plan.to)}", 30, FontWeight.Bold, p.blue)
             Lbl("einschlafen · für ${hm(plan.need)} Std. Schlaf bis ${Insights.clock(plan.wake)}")
             Spacer(Modifier.height(8.dp)); T(plan.reason, 14)
         }
+        NapManualCard(vm, d)
         if (bc.best != null && ns.size >= 10) CardBox(pad = 14.dp) {
             Lbl("Wie gut du schläfst, je nach Einschlafzeit")
             T("Am besten um ${Insights.clock(bc.best)}", 16, FontWeight.SemiBold)
