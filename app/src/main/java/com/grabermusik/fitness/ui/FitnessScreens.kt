@@ -139,64 +139,6 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
 }
 
 @Composable
-fun HistoryScreen(d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    var filt by remember { mutableStateOf("Alle") }
-    var month by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
-    val sports = listOf("Alle") + d.workouts.map { it.sport }.distinct().take(5)
-    val list = d.workouts.filter { filt == "Alle" || it.sport == filt }
-    val inMonth = list.filter { workoutDate(it).toLocalDate().withDayOfMonth(1) == month }
-    val col = mapOf("Laufen" to p.accent, "Radfahren" to p.blue, "Krafttraining" to p.warn, "Schwimmen" to p.blue3, "Gehen" to p.blue2)
-    Page {
-        BackRow("Fitness", nav.back)
-        H1("Verlauf")
-        Pills(sports, { it == filt }) { filt = it }
-        CardBox(pad = 10.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundBtn("‹") { month = month.minusMonths(1) }
-                T(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY)), 15, FontWeight.SemiBold, modifier = Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
-                RoundBtn("›") { month = month.plusMonths(1) }
-            }
-            Row(Modifier.padding(vertical = 6.dp)) { listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Lbl(it, modifier = Modifier.weight(1f).wrapContentWidth()) } }
-            val offset = month.dayOfWeek.value - 1
-            val len = month.lengthOfMonth()
-            (0 until ((offset + len + 6) / 7)).forEach { r ->
-                Row {
-                    (0..6).forEach { c ->
-                        val day = r * 7 + c - offset + 1
-                        Column(Modifier.weight(1f).height(42.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            if (day in 1..len) {
-                                val date = month.withDayOfMonth(day)
-                                val w = inMonth.firstOrNull { workoutDate(it).toLocalDate() == date }
-                                Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).border(2.dp, if (date == LocalDate.now()) p.text else Color.Transparent, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                                    T("$day", 13, FontWeight.SemiBold, if (date.isAfter(LocalDate.now())) p.muted else p.text)
-                                }
-                                Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (w != null) col[w.sport] ?: p.accent else Color.Transparent))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        CardBox(pad = 14.dp) {
-            Row {
-                listOf(inMonth.size.toString() to "Trainings", hm(inMonth.sumOf { it.durationMin }) to "Zeit", inMonth.sumOf { it.distanceKm ?: 0.0 }.de(1) + " km" to "Distanz").forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 18, FontWeight.SemiBold); Lbl(l) } }
-            }
-        }
-        CardBox(pad = 12.dp) {
-            Lbl("Bestwerte")
-            val bests = d.workouts.groupBy { it.sport }.mapNotNull { (s, ws) ->
-                val bd = ws.maxByOrNull { it.distanceKm ?: 0.0 }?.distanceKm
-                if (bd != null && bd > 0.1) "$s · längste Strecke" to "${bd.de(1)} km" else ws.maxByOrNull { it.durationMin }?.let { "$s · längste Einheit" to hm(it.durationMin) + " Std." }
-            }
-            if (bests.isEmpty()) Lbl("Noch keine Trainings.")
-            bests.forEachIndexed { i, (a, b) -> Row2(a, b, i == bests.size - 1) }
-        }
-        list.take(30).forEach { w -> CardBox(onClick = { nav.go("workout:${w.id}") }, pad = 14.dp) { T(workoutTitle(w), 15, FontWeight.SemiBold); Lbl(workoutSub(w)) } }
-    }
-}
-
-@Composable
 fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
     var mode by remember { mutableStateOf(start) }
     var sport by remember { mutableStateOf("Laufen") }

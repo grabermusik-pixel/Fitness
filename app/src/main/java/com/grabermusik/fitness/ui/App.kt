@@ -88,7 +88,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
     if (vm.coachOpen) CoachSheet(vm, d, nav, act)
     // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
-    val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "tagesziele", "analyse", "verlauf", "plan")
+    val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "tagesziele", "analyse", "verlauf", "aktivitaet", "plan")
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(p.nav).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,7 +128,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "heute", "health" -> TodayTab(vm, d, nav)
         "vital" -> VitalsTab(vm, d, nav)
         "gesund" -> LongTermTab(vm, d, nav)
-        "aktivitaet" -> ActivityScreen(d, nav)
+        "aktivitaet" -> ActivityHub(d, nav, "Heute")
         "fitness" -> FitnessTabNew(vm, d, nav)
         "ziele" -> GoalsTabNew(vm, d, nav)
         "analyse" -> AnalyseTab(d, nav)
@@ -144,7 +144,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "studioverlauf" -> StudioHistory(d, nav)
         "uebung" -> ExerciseHistory(d, nav, arg)
         "workout" -> WorkoutDetail(vm, d, arg, nav)
-        "verlauf" -> HistoryScreen(d, nav)
+        "verlauf" -> ActivityHub(d, nav, "Verlauf")
         "nachtragen" -> AddEntry(vm, d, arg.ifBlank { "Training" }, nav)
         "zielneu" -> NewGoal(vm, d, nav)
         "plan" -> PlanScreen(vm, d, nav)
@@ -155,7 +155,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "hinweise" -> NotifScreen(vm, d, act, nav)
         "export" -> ExportScreen(d, act, nav, vm)
         "oura" -> OuraScreen(vm, d, act, nav)
-        "belastung" -> StrainScreen(d, nav)
+        "belastung" -> ActivityHub(d, nav, "Belastung")
         "stress" -> StressScreen(d, nav)
         "stressbew" -> StressCopingScreen(d, nav)
         "atem" -> BreathScreen(arg, nav)
@@ -172,6 +172,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "beschwerden" -> SymptomsScreen(vm, d, nav)
         "jetlag" -> JetlagScreen(vm, d, nav)
         "abzeichen" -> BadgesScreen(d, nav)
+        "rekorde" -> Page { BackRow("Fitness", nav.back); Headline("Rekorde", 32); RecordsCard(d) }
         "anpassen" -> CustomizeScreen(vm, d, nav)
         "vitalanpassen" -> VitalsCustomize(vm, d, nav)
         "check" -> SetupCheckScreen(vm, d, nav)

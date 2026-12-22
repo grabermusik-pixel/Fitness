@@ -34,30 +34,6 @@ private fun sign(v: Double, dec: Int = 0) = (if (v >= 0) "+" else "−") + abs(v
 
 // ================= Belastung und Trainingszustand (Fitness)
 @Composable
-fun StrainCard(d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val t = d.day(today())
-    val s = Insights.strain(t.trimpAll) ?: return
-    val tg = Insights.strainTarget(d, t.form)
-    val open = LocalOpen.current
-    CardBox(modifier, onClick = { open("Belastung") }, pad = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Ring(((s ?: 0.0) / 21).toFloat(), p.blue, 96.dp, 10.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { T(s?.de(1) ?: "–", 24, FontWeight.Bold); Lbl("Belastung") }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Lbl("Heutiges Ziel")
-                T("${tg.low.de(0)} bis ${tg.high.de(0)}", 20, FontWeight.Bold, p.accentText)
-                Lbl(tg.text)
-                Spacer(Modifier.height(6.dp))
-                StrainScale(s, tg)
-            }
-        }
-    }
-}
-
-@Composable
 fun StrainScale(s: Double?, tg: Insights.StrainTarget) {
     val p = LocalPal.current
     Canvas(Modifier.fillMaxWidth().height(14.dp)) {
@@ -76,68 +52,6 @@ fun BalanceCard(d: AppData) {
         T("Ausgleich zum Vortag", 16, FontWeight.SemiBold)
         T(x.first ?: if (d.settings.adaptGoals) "Kein Ausgleich nötig – es bleibt beim normalen Tagesziel." else "Aus, weil deine Ziele fest eingestellt sind.", 14, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(6.dp)); Lbl(x.second)
-    }
-}
-
-@Composable
-fun StrainScreen(d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val st = remember(d) { Insights.status(d) }
-    val days = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
-    Page {
-        BackRow("Fitness", nav.back)
-        H1("Belastung")
-        StrainCard(d, nav)
-        BalanceCard(d)
-        if (d.day(today()).trimpAll == null) Lbl("Für heute liegt noch kein Tagespuls vor. Er kommt mit dem nächsten Abgleich von der Uhr.")
-        CardBox(pad = 14.dp) {
-            Lbl("Belastung der letzten 7 Tage (0–21)")
-            Spacer(Modifier.height(8.dp))
-            Bars(days.map { Insights.strain(d.day(it.toString()).trimpAll) }, days.map { if (it == LocalDate.now()) "Heute" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2) }, p.blue, height = 90.dp)
-        }
-        CardBox(pad = 16.dp, border = when (st.name) { "Überlastung", "Angestrengt", "Abbau" -> p.warn; "Produktiv" -> p.accent; else -> null }) {
-            Lbl("Trainingszustand")
-            T(st.name, 24, FontWeight.Bold)
-            T(st.text, 14)
-            Spacer(Modifier.height(10.dp))
-            Row {
-                Column(Modifier.weight(1f)) { Lbl("Akut (7 Tage)"); T(st.acute.roundToInt().de(), 18, FontWeight.SemiBold) }
-                Column(Modifier.weight(1f)) { Lbl("Gewohnt (Woche)"); T(st.chronic.roundToInt().de(), 18, FontWeight.SemiBold) }
-                Column(Modifier.weight(1f)) { Lbl("Verhältnis"); T(st.ratio?.de(2) ?: "–", 18, FontWeight.SemiBold) }
-            }
-            Lbl("Optimal ist ein Verhältnis zwischen 0,85 und 1,3.")
-        }
-        CardBox(pad = 16.dp) {
-            Lbl("Erholungszeit")
-            T(if (st.recoveryH == 0) "Erholt – bereit für hartes Training" else "noch ${st.recoveryH} Std.", 22, FontWeight.Bold, if (st.recoveryH == 0) p.accentText else p.text)
-            Lbl("Aus deiner Belastung der letzten drei Tage und der heutigen Tagesform.")
-        }
-        if (st.focus.isNotEmpty()) CardBox(pad = 16.dp) {
-            Lbl("Belastungsfokus · 4 Wochen")
-            Spacer(Modifier.height(8.dp))
-            listOf(Triple("Niedrig aerob", st.focus[0], 0.70), Triple("Hoch aerob", st.focus[1], 0.22), Triple("Anaerob", st.focus[2], 0.08)).forEachIndexed { i, (n, v, goal) ->
-                Row { T(n, 14, FontWeight.SemiBold, modifier = Modifier.weight(1f)); T("${(v * 100).roundToInt()} %", 14); Lbl("  Ziel ${(goal * 100).roundToInt()} %") }
-                Bar(v.toFloat(), listOf(p.blue2, p.accent, p.warn)[i])
-                Spacer(Modifier.height(8.dp))
-            }
-            val hint = when {
-                st.focus[0] < 0.55 -> "Zu wenig lockere Grundlage – mehr ruhige Einheiten in Zone 2."
-                st.focus[1] < 0.12 -> "Es fehlen zügige Einheiten. Ein Tempolauf pro Woche bringt Fortschritt."
-                st.focus[2] > 0.15 -> "Viel sehr intensives Training – das kostet Erholung."
-                else -> "Gut verteilt."
-            }
-            Lbl(hint)
-        }
-        CardBox(pad = 16.dp) {
-            Lbl("VO₂max" + if (st.vo2Estimated) " · geschätzt aus Ruhepuls und Alter" else "")
-            T(st.vo2?.de(1) ?: "–", 28, FontWeight.Bold)
-            st.vo2?.let { v ->
-                val a = Insights.age(d.settings) ?: 35
-                val norm = (if (d.settings.sex == "Weiblich") 43.0 else 50.0) - 0.35 * (a - 20)
-                Lbl(when { v >= norm + 8 -> "Hervorragend für dein Alter"; v >= norm + 3 -> "Gut für dein Alter"; v >= norm - 3 -> "Durchschnittlich für dein Alter"; else -> "Unter dem Schnitt für dein Alter" })
-            }
-            if (Insights.age(d.settings) == null) Lbl("Trag dein Geburtsjahr in den Einstellungen ein, dann werden Zonen und VO₂max genauer.", p.warn)
-        }
     }
 }
 

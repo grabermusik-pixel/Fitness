@@ -53,6 +53,12 @@ private fun HeroHead(d: AppData, title: String, left: Pair<String, () -> Unit>?,
 
 @Composable private fun Sheet(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(LocalPal.current.bg).padding(horizontal = 14.dp, vertical = 8.dp), content = content)
 
+/** Zeile mit Symbol, Titel und einem Satz – führt zu einer Seite */
+@Composable private fun MenuRow(g: Glyph, title: String, sub: String, onClick: () -> Unit) { val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(p.line), contentAlignment = Alignment.Center) { GlyphIcon(g, p.text, 20.dp) }
+        Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { T(title, 16, FontWeight.SemiBold); T(sub, 13, color = p.muted, maxLines = 2) }; T("›", 20, color = p.muted) } }
+
 /** Listenkarte im gleichen Stil wie die Kacheln */
 @Composable private fun RowCard(title: String, sub: String, value: String = "", onClick: () -> Unit) {
     val p = LocalPal.current
@@ -86,15 +92,10 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val tg = remember(d) { Insights.strainTarget(d, t.form) }
     val st = remember(d) { Insights.status(d) }
     val cardio = remember(d) { Activity.cardioWeek(d) }
-    val (td, tdGoal) = remember(d) { Activity.trainingDays(d) }
     val runKm = remember(d) { Activity.runKmWeek(d) }
     val vo2 = remember(d) { Daily.lastVo2(d) }
-    val since = LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    val week = d.workouts.filter { it.start >= since }
-    val days = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
-    val zones = week.flatMap { it.zoneMin.withIndex() }.groupBy { it.index }.mapValues { e -> e.value.sumOf { it.value } }
     val head = when { s >= tg.high -> "Genug für heute"; s >= tg.low -> "Im Zielbereich"; s >= tg.low * 0.5 -> "Auf dem Weg"; else -> "Bereit für mehr" }
-    val sand = Color(0xFFE2D58A); val green = Color(0xFF6CCFAE); val coral = Color(0xFFE9967A)
+    val green = Color(0xFF6CCFAE)
     Box(Modifier.fillMaxSize()) {
         Scene(t.form, Modifier.align(Alignment.TopCenter), height = 820.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -102,40 +103,30 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
                 (s / 21).toFloat(), "21", "BELASTUNG HEUTE", s.de(1), head,
                 "Dein Zielbereich heute: ${tg.low.de(0)} bis ${tg.high.de(0)}. ${tg.text}", "Training starten", { nav.go("training") }, Glyph.RUN)
             Sheet {
-                // Studio: Geräte fotografieren, Muskelgruppe wählen, Anleitung bekommen
-                CardBox(pad = 16.dp, border = p.accent, onClick = { nav.go(if (d.gymPlan != null) "studioplan" else "studio") }) {
-                    T(if (d.gymPlan != null) "Studio-Training läuft" else "Im Studio trainieren", 17, FontWeight.SemiBold)
-                    Lbl(if (d.gymPlan != null) "${d.gymPlan.items.count { it.done.size >= it.sets }} von ${d.gymPlan.items.size} Übungen erledigt – weiter"
-                        else "Muskelgruppe wählen, Plan mit deinen Geräten bekommen · ${d.machines.size} Geräte gespeichert")
-                }
-                Spacer(Modifier.height(12.dp))
-                Section(Glyph.FLAME, "Training")
-                Grid(
-                    "Belastung" to @Composable { mod: Modifier -> VTile("Belastung", "Ziel ${tg.low.de(0)}–${tg.high.de(0)}", if (s in tg.low..tg.high) green else p.text, s.de(1), modifier = mod, onClick = { open("Belastung") }) {
-                        Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) { StrainScale(s, tg) } } },
-                    "Cardio" to @Composable { mod: Modifier -> VTile("Cardio diese Woche", "${cardio.minutes} / ${cardio.goal} Min.", if (cardio.minutes >= cardio.goal) green else p.text, "${(cardio.minutes * 100 / cardio.goal.coerceAtLeast(1))}", "%", modifier = mod, onClick = { nav.go("belastung") }) {
-                        Box(Modifier.align(Alignment.Center)) { Slider(cardio.minutes / cardio.goal.coerceAtLeast(1).toFloat()) } } },
-                    "Trainingstage" to @Composable { mod: Modifier -> VTile("Trainingstage", "Woche ab Montag", p.text, "$td", "von $tdGoal", tint = sand, modifier = mod, onClick = { nav.go("verlauf") }) {
-                        Box(Modifier.align(Alignment.Center)) { WeekBars(days.map { day -> week.filter { workoutDate(it).toLocalDate() == day }.sumOf { it.durationMin }.takeIf { it > 0 } ?: 0.0 }, sand) } } },
-                    (if (zones.isNotEmpty()) "Zonen" to @Composable { mod: Modifier ->
-                        val top = (0..4).maxByOrNull { zones[it] ?: 0.0 } ?: 0
-                        VTile("Pulszonen 7 Tage", "Meist Zone ${top + 1}", p.text, "${zones.values.sum().roundToInt()}", "Min.", modifier = mod, onClick = { nav.go("belastung") }) {
-                            Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 20.dp)) { Segs(5, top, coral) } } } else "Zonen" to null),
-                )
-                Section(Glyph.HEART, "Leistung")
-                Grid(
-                    "Zustand" to @Composable { mod: Modifier -> VTile("Trainingszustand", if (st.recoveryH == 0) "Erholt" else "Erholung ${st.recoveryH} Std.", if (st.recoveryH == 0) green else sand, st.name, tint = green, modifier = mod, onClick = { nav.go("belastung") }) },
-                    "VO2" to vo2?.let { v -> @Composable { mod: Modifier -> VTile("Ausdauerleistungsfähigkeit", Daily.endurance(v), statusColor(Daily.endurance(v)), v.roundToInt().toString(), "VO₂max", tint = green, modifier = mod, onClick = { open("VO2max") }) } },
-                    "Laufen" to @Composable { mod: Modifier -> VTile("Laufen diese Woche", null, p.muted, runKm.de(1), "km", modifier = mod, onClick = { nav.go("laufcoach") }) },
-                    "Woche" to @Composable { mod: Modifier -> VTile("Letzte 7 Tage", "${week.size} Trainings", p.text, hm(week.sumOf { it.durationMin }), "Std.", modifier = mod, onClick = { nav.go("verlauf") }) },
-                )
-                Section(Glyph.FLAG, "Laufcoach")
-                RunCoachCard(d, nav)
-                Section(Glyph.RUN, "Letzte Trainings")
-                if (d.workouts.isEmpty()) Lbl("Noch keine Trainings. Trainings der Uhr kommen automatisch, eigene startest du oben oder auf der Uhr.")
-                d.workouts.take(6).forEach { w -> RowCard(workoutTitle(w), workoutSub(w), w.kcal?.let { "${it.roundToInt()} kcal" } ?: "") { nav.go("workout:${w.id}") } }
                 Spacer(Modifier.height(10.dp))
-                RecordsCard(d)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RecentCard(d, nav, 4)
+                    CardBox(pad = 18.dp) {
+                        T("Trainieren", 18, FontWeight.SemiBold)
+                        MenuRow(Glyph.FLAME, if (d.gymPlan != null) "Studio-Training läuft" else "Im Studio", if (d.gymPlan != null) "${d.gymPlan.items.count { it.done.size >= it.sets }} von ${d.gymPlan.items.size} Übungen erledigt – weiter" else "Plan mit deinen Geräten · ${d.machines.size} gespeichert") { nav.go(if (d.gymPlan != null) "studioplan" else "studio") }
+                        val run = remember(d) { RunCoach.today(d) }
+                        MenuRow(Glyph.RUN, "Laufen", if (d.settings.runGoal.isBlank()) "Ziel wählen, dann plant der Lauf-Coach" else run?.let { "Heute: ${it.title}" } ?: "Heute kein Lauf geplant · ${runKm.de(1)} km diese Woche") { nav.go("laufcoach") }
+                        MenuRow(Glyph.PULSE, "Andere Sportart", "Auf der Uhr starten") { nav.go("training") }
+                    }
+                    CardBox(pad = 18.dp, onClick = { nav.go("belastung") }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { T("Belastung und Erholung", 18, FontWeight.SemiBold, modifier = Modifier.weight(1f)); T("›", 20, color = p.muted) }
+                        Spacer(Modifier.height(8.dp)); T(st.name, 20, FontWeight.Medium); T(st.text, 14, color = p.muted, lh = 1.35f)
+                        Spacer(Modifier.height(12.dp))
+                        Row { Column(Modifier.weight(1f)) { Lbl("Erholung"); T(if (st.recoveryH == 0) "abgeschlossen" else "noch ${st.recoveryH} Std.", 16, FontWeight.SemiBold, if (st.recoveryH == 0) green else p.text) }
+                            Column(Modifier.weight(1f)) { Lbl("Cardio diese Woche"); T("${cardio.minutes} von ${cardio.goal} Min.", 16, FontWeight.SemiBold, if (cardio.minutes >= cardio.goal) green else p.text) } }
+                    }
+                    CardBox(pad = 18.dp) {
+                        T("Fortschritt", 18, FontWeight.SemiBold)
+                        vo2?.let { MenuRow(Glyph.HEART, "Ausdauer", "VO₂max ${it.roundToInt()} · ${Daily.endurance(it)}") { open("VO2max") } }
+                        if (d.gymLog.isNotEmpty()) MenuRow(Glyph.FLAME, "Kraft", GymStats.trend(d)?.text ?: "Deine Gewichte je Gerät") { nav.go("studioverlauf") }
+                        MenuRow(Glyph.CROWN, "Rekorde", "Bestwerte aus allen Tagen") { nav.go("rekorde") }
+                    }
+                }
                 Spacer(Modifier.height(110.dp))
             }
         }

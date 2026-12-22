@@ -202,10 +202,12 @@ fun DayPlanCard(d: AppData, nav: Nav) {
     if (plan.isEmpty()) return
     val now = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
     val next = plan.firstOrNull { it.hour >= now - 0.5 }
+    var all by remember { mutableStateOf(false) }
     CardBox(pad = 16.dp) {
         Lbl("Dein Tag mit dem Coach" + if (d.settings.coachFocus.isNotEmpty()) " · Fokus: ${d.settings.coachFocus}" else "")
         Spacer(Modifier.height(6.dp))
-        plan.forEach { it2 ->
+        // Kurz: nur was als Nächstes kommt. Der ganze Tag klappt auf.
+        (if (all) plan else listOfNotNull(next ?: plan.last())).forEach { it2 ->
             val past = it2.hour < now - 0.5; val isNext = it2 === next
             Row(Modifier.fillMaxWidth().then(if (it2.route != null) Modifier.clickable { nav.go(it2.route) } else Modifier).padding(vertical = 5.dp)) {
                 T(Insights.clock(it2.hour), 13, FontWeight.SemiBold, if (isNext) p.accentText else p.muted, Modifier.width(52.dp))
@@ -215,6 +217,7 @@ fun DayPlanCard(d: AppData, nav: Nav) {
                 }
             }
         }
+        T(if (all) "Weniger zeigen" else "Ganzen Tag zeigen", 13, FontWeight.SemiBold, p.accentText, Modifier.clip(RoundedCornerShape(10.dp)).clickable { all = !all }.padding(vertical = 6.dp))
     }
 }
 
