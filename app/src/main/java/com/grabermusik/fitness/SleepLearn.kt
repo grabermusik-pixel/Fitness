@@ -74,8 +74,9 @@ object SleepLearn {
         // Gelernter Bedarf nur in vernünftigen Grenzen (6,5–8,5 Std.) – lange Erholungsnächte treiben ihn sonst zu hoch
         val baseNeed = (learnedDur ?: goal).coerceIn(390.0, 510.0)
         val e = Eff(d.settings, d)
-        val debt = (0L..6L).map { d.day(dateMinus(today(), it)) }.filterNot { Situ.nightPending(d, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + Daily.napTotal(d, x.date) } }.sumOf { (baseNeed - it).coerceAtLeast(0.0) } / 7
-        val need = baseNeed + debt.coerceAtMost(45.0)
+        // Dasselbe Schlafdefizit wie auf der Seite Vitalwerte; pro Nacht wird höchstens ein Drittel nachgeholt
+        val debt = Daily.sleepDebt(d0)?.second ?: 0.0; val extra = (debt / 3).coerceAtMost(45.0)
+        val need = baseNeed + extra
         val lat = ns.mapNotNull { it.lat }.takeIf { it.isNotEmpty() }?.average() ?: 15.0
         val awake = ns.map { n -> val inBed = ((n.wake + 24 - n.bed) % 24) * 60; (inBed - n.dur).coerceIn(0.0, 90.0) }.average().coerceAtMost(60.0)
         // Zeit fürs Licht-aus: Aufstehen minus Schlafbedarf minus Einschlaf- und Wachzeit
@@ -93,7 +94,7 @@ object SleepLearn {
         val reason = buildString {
             append("Am $dayName stehst du gewöhnlich um ${Insights.clock(wake)} auf. ")
             append(if (learnedDur != null) "Am besten erholst du dich bei ${hm(learnedDur)} Std. Schlaf. " else "Dein Schlafziel sind ${hm(goal)} Std. ")
-            if (debt >= 10) append("Dazu kommen ${debt.roundToInt()} min Schlafschuld. ")
+            if (debt >= 30) append("Dir fehlen gerade ${dur(debt)} Schlaf, heute kannst du ${extra.roundToInt()} min davon nachholen. ")
             if (learnedBed != null) append("Deine besten Nächte beginnen um ${Insights.clock(learnedBed)}.")
         }
         // Mit Oura-Verbindung: Ouras ideale Schlafenszeit übernehmen

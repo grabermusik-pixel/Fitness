@@ -29,7 +29,7 @@ private fun fmtV(m: MetricDef, v: Double) = when (m.unit) { "Std." -> hm(v * 60)
 
 fun metricDefs(): Map<String, MetricDef> {
     val list = listOf(
-        MetricDef("Tagesform", "", 0, true, { LocalPal.current.accent }, explain = "Wie erholt dein Körper heute ist – aus HRV, Ruhepuls, Temperatur, Atmung und Schlaf, verglichen mit deiner 14-Tage-Basis.", route = "form",
+        MetricDef("Tagesform", "", 0, true, { LocalPal.current.accent }, explain = "Wie erholt dein Körper heute ist – aus HRV, Ruhepuls, Temperatur, Atmung und Schlaf, verglichen mit deinem Üblichen der letzten Wochen.", route = "form",
             value = { _, d -> d.form?.toDouble() }, parts = { a, d -> Scores.compute(a, d.date).formParts.map { it.name to "${it.value} · ${it.score}" } }),
         MetricDef("Schlafwert", "", 0, true, { LocalPal.current.blue }, explain = "Qualität deiner letzten Nacht aus Dauer, Effizienz, Ruhe, REM, Tiefschlaf, Einschlafzeit und Timing.", route = "schlaf",
             value = { _, d -> d.sleepScore?.toDouble() }, parts = { a, d -> Scores.compute(a, d.date).sleepParts.map { it.name to "${it.value} · ${it.score}" } }),

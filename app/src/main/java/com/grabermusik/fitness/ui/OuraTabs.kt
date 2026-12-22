@@ -427,7 +427,7 @@ fun VitalsTab(vm: MainVm, d: AppData, nav: Nav) {
                     drawCircle(Color.White, 6.dp.toPx(), Offset(size.width / 2, y + 12.dp.toPx()))
                 } } } },
             "Schlafzeitenkonstanz" to reg?.let { (l, _, beds) -> @Composable { mod: Modifier -> VTile("Schlafzeitenkonstanz", null, p.muted, l, tint = green, modifier = mod, onClick = { nav.go("schlaf") }) { Wave(beds, green) } } },
-            "Schlafdefizit" to debt?.let { (l, mins, series) -> @Composable { mod: Modifier -> VTile("Schlafdefizit", l, statusColor(l), "${(mins / 60).toInt()} Std. ${(mins % 60).toInt()} m", modifier = mod, onClick = { nav.go("schlaf") }) { Wave(series.ifEmpty { listOf(0.0, 0.0) }, blue) } } },
+            "Schlafdefizit" to debt?.let { (l, mins, series) -> @Composable { mod: Modifier -> VTile("Schlafdefizit", l, statusColor(l), dur(mins), modifier = mod, onClick = { nav.go("schlaf") }) { Wave(series.ifEmpty { listOf(0.0, 0.0) }, blue) } } },
             "Atmung nachts" to br?.let { l -> @Composable { mod: Modifier -> VTile("Atmung nachts", null, p.muted, l, modifier = mod, onClick = { open("Atmung") }) } },
         hidden = hid)
         // Aktivität
@@ -542,7 +542,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
                 }
                 // Beschriftung zur Bogenmitte hin versetzt (senkrecht zum Bogen) – kreuzt so weder den eigenen Bogen noch Nachbarn
                 val name = when (a.key) { "schlaf" -> "Schlaf"; "stress" -> "Stress"; else -> "Herz" }
-                val status = a.status.lowercase().replaceFirstChar { it.uppercase() } + trend
+                val status = a.status.lowercase().replaceFirstChar { it.uppercase() }.replace("bestform", "Bestform").replace("aufmerksamkeit", "Aufmerksamkeit").replace("auge", "Auge") + trend
                 val ang = Math.toRadians((a0 + sweep * a.pos.coerceIn(0f, 1f)).toDouble())
                 val lx = x - 54.dp * kotlin.math.cos(ang).toFloat(); val ly = y - 54.dp * kotlin.math.sin(ang).toFloat()
                 // dunkle Unterlage, damit kein Bogen durch die Schrift läuft

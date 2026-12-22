@@ -89,12 +89,13 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
     if (vm.coachOpen) CoachSheet(vm, d, nav, act)
     // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
-    val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "tagesziele", "analyse", "verlauf", "aktivitaet", "plan")
+    val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "analyse", "verlauf", "aktivitaet", "plan")
     // Beim Weiterlesen nach unten weicht der Coach-Knopf aus, damit er keine Werte verdeckt; beim Hochblättern ist er wieder da
     var away by remember(route) { mutableStateOf(false) }
     val scroll = remember(route) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-            if (available.y < -4f) away = true else if (available.y > 4f) away = false; return androidx.compose.ui.geometry.Offset.Zero } } }
+        // nur wenn sich die Seite wirklich bewegt hat – auf kurzen Seiten bleibt der Knopf stehen
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (consumed.y < -4f) away = true else if (consumed.y > 4f) away = false; return androidx.compose.ui.geometry.Offset.Zero } } }
     val coachBtn: @Composable (Modifier) -> Unit = { m -> androidx.compose.animation.AnimatedVisibility(!away, m, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) { CoachBubble(vm, d) } }
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {

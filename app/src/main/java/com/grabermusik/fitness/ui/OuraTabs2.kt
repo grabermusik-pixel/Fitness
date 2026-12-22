@@ -159,7 +159,7 @@ fun GoalsTabNew(vm: MainVm, d: AppData, nav: Nav) {
             }
             Sheet {
                 Section(Glyph.SUN, "Tagesziele")
-                Lbl(if (d.settings.adaptGoals) "An Tagesform und Vortag angepasst (Faktor ${Daily.factor(d).de(2)})" else "Feste Ziele", modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                Lbl(if (d.settings.adaptGoals) Daily.factor(d).let { f -> val pc = kotlin.math.abs((f - 1) * 100).let { x -> Math.round(x) }; if (pc < 1) "Heute gelten deine normalen Ziele" else "Heute $pc % ${if (f < 1) "niedriger" else "höher"}, passend zu Tagesform und Vortag" } else "Feste Ziele", modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                 Grid(*vals.map { v -> v.name to (@Composable { mod: Modifier ->
                     VTile(v.name, v.text, if (v.frac >= 1) green else p.text, "${(v.frac * 100).roundToInt()}", "%", modifier = mod, onClick = { nav.go("tagesziele") }) {
                         Box(Modifier.align(Alignment.Center)) { Slider(v.frac.toFloat()) } } }) }.toTypedArray())

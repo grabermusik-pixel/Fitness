@@ -64,13 +64,14 @@ object Body {
         // stand jemand anderes auf der Waage, gehören auch Muskel-, Wasser- und Fettwerte nicht dir
         if (date !in data.weightIgnore) day.comp.forEach { (k, v) -> out[k] = v }
         manual.forEach { m -> m.comp.forEach { (k, v) -> out[k] = v } }
-        val w = out["Gewicht"] ?: e.weight(day)
+        // Gewicht und Körperfett überall nach derselben Quellenwahl – sonst stehen auf einer Seite zwei verschiedene Gewichte
+        val w = e.weight(day) ?: out["Gewicht"]
         w?.let { out["Gewicht"] = it }
-        val bf = out["Körperfett"] ?: e.bodyFat(day)
+        val bf = e.bodyFat(day) ?: out["Körperfett"]
         bf?.let { out["Körperfett"] = it }
         if (w != null) {
             val h = data.settings.heightCm
-            if (h > 0 && "BMI" !in out) out["BMI"] = w / (h / 100.0 * h / 100.0)
+            if (h > 0) out["BMI"] = w / (h / 100.0 * h / 100.0)
             if (bf != null) {
                 out.putIfAbsent("Fettmasse", w * bf / 100)
                 out.putIfAbsent("Fettfreie Masse", w - w * bf / 100)

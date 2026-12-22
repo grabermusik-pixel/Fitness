@@ -59,20 +59,23 @@ fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
         }
         Column(Modifier.padding(horizontal = 14.dp)) {
             form?.let { m ->
-                Section(Glyph.SPROUT, "Tagesform morgen")
-                val fc = remember(d) { Coach.forecast(d, m) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    fc.forEach { (s, f) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(p.card).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(64.dp).clip(CircleShape).border(1.dp, (if (f >= 70) green else coral).copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) { T("$f", 24, FontWeight.Light) }
-                            Spacer(Modifier.height(8.dp)); T("Belastung ${s.roundToInt()}", 12, color = p.text.copy(alpha = 0.6f))
+                Section(Glyph.SPROUT, "Belastung und Tagesform morgen")
+                val fc = remember(d) { Coach.loadEffect(m) }
+                if (fc == null) T("Wie stark du dich belastest, verändert deine Tagesform am nächsten Tag bisher kaum.", 15, color = p.text.copy(alpha = 0.8f), lh = 1.45f, modifier = Modifier.padding(horizontal = 4.dp))
+                else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        fc.forEach { (s, f) ->
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(p.card).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                T(if (f > 0) "+$f" else if (f < 0) "−${-f}" else "±0", 24, FontWeight.Light, if (f > 0) green else if (f < 0) coral else p.text)
+                                Spacer(Modifier.height(8.dp)); T("Belastung $s", 12, color = p.text.copy(alpha = 0.6f))
+                            }
                         }
                     }
+                    T("So viele Punkte Tagesform bringt oder kostet dich die Belastung von heute voraussichtlich morgen, verglichen mit einem üblichen Tag.", 13, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
                 }
-                T("So viel Tagesform ist morgen zu erwarten, je nachdem wie stark du dich heute belastest (0–21).", 13, color = p.muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             }
             listOfNotNull(form, sleep).forEach { m ->
-                Section(if (m.target == "Schlafwert") Glyph.MOON else Glyph.SPROUT, "Was deinen ${m.target} beeinflusst")
+                Section(if (m.target == "Schlafwert") Glyph.MOON else Glyph.SPROUT, "Was ${if (m.target == "Schlafwert") "deinen Schlafwert" else "deine ${m.target}"} beeinflusst")
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).padding(20.dp)) {
                     if (m.effects.isEmpty()) T("Noch kein klarer Zusammenhang.", 15, color = p.muted)
                     m.effects.take(8).forEach { e -> val c = if (e.impact >= 0) green else coral

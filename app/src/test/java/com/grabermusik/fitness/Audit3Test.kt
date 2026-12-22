@@ -61,4 +61,17 @@ class Audit3Test {
             workouts = (1L..4L).flatMap { n -> listOf(Workout("a$n", "Krafttraining", at(n * 6, 10), 10.0), Workout("b$n", "Krafttraining", at(n * 6, 11), 11.0)) })
         assertTrue(Insights.bioAge(a)!!.parts.first { it.name == "Krafttraining" }.value.startsWith("1,0"))
     }
+    @Test fun eineZahlJeGroesse() {
+        // Waage und eigene Eingabe am selben Tag: überall dasselbe Gewicht, BMI passend dazu
+        val a = AppData(settings = Settings(heightCm = 170), days = mapOf(today() to Day(today(), weight = 81.0)), measures = listOf(Measure(today(), weight = 78.0, comp = mapOf("Gewicht" to 78.0, "BMI" to 27.0, "Körperfett" to 21.0))))
+        val b = Body.on(a, today()); val w = Eff(a.settings, a).weight(a.day(today()))!!; assertEquals(w, b["Gewicht"]!!, 1e-9); assertEquals(w / 1.7 / 1.7, b["BMI"]!!, 1e-9)
+        assertEquals("81,0", Timeline.entries(a, LocalDate.now(), LocalDate.now()).first { it.title == "Gewogen" }.value)
+        // Schlafdefizit: Schlafenszeit und Vitalwerte nennen dieselbe Zahl
+        val s = AppData(days = (0L..20L).associate { n -> k(n) to Day(k(n), sleepMin = 380.0 + n % 3 * 10, wakeH = 7.0, bedH = 23.5, inBedMin = 440.0, form = 70, sleepScore = 65) })
+        assertEquals(Daily.sleepDebt(s)!!.second, Insights.bedtime(s)!!.debt, 1e-9)
+    }
+    @Test fun lesbareTexte() {
+        assertEquals("Temperatur gerade nicht abrufbar", readableError("Temperatur: Unsupported record type class androidx.health.connect.X"))
+        assertEquals("Health Connect ist nicht verfügbar", readableError("Health Connect ist nicht verfügbar")); assertEquals("Oura: Anmeldung abgelaufen", readableError("Oura: Anmeldung abgelaufen"))
+    }
 }

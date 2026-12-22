@@ -347,6 +347,9 @@ fun Double.de(dec: Int = 1): String = String.format(DE, "%,.${dec}f", this)
 fun Long.de(): String = NumberFormat.getIntegerInstance(DE).format(this)
 fun Int.de(): String = NumberFormat.getIntegerInstance(DE).format(this)
 fun hm(min: Double?): String = if (min == null) "–" else "${(min / 60).toInt()}:${"%02d".format((min % 60).toInt())}"
+/** Fehlermeldung zum Lesen: technische Texte von Health Connect heißen einfach „nicht abrufbar“ */
+fun readableError(e: String): String { val what = e.substringBefore(':'); val rest = e.substringAfter(':', "")
+    return if (what.length in 2..25 && (rest.contains("androidx") || rest.contains("Exception") || rest.contains("null") || Regex("(?i)(unsupported|request|record|permission|failed|error|rate|quota|remote|binder)").containsMatchIn(rest)) && !what.startsWith("Oura")) "$what gerade nicht abrufbar" else e }
 /** Dauer zum Lesen: unter einer Stunde in Minuten („33 min“), sonst in Stunden */
 fun dur(min: Double): String = if (min < 59.5) "${Math.round(min)} min" else Math.round(min).let { "${it / 60}:${"%02d".format(it % 60)} Std." }
 fun today(): String = LocalDate.now().toString()
