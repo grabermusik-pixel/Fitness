@@ -70,6 +70,7 @@ fun KiScreen(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
             if (d.aiNotes.isEmpty()) Lbl("Sag zum Beispiel „Merk dir, dass ich montags Ruhetag mache“. Das fließt ab dann in jede Antwort ein.")
             d.aiNotes.forEach { n -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { T(n, 14, modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { it.copy(aiNotes = it.aiNotes - n) } }) } }
         }
+        BalanceCard(d)
         val issues = rememberAsync(d) { SelfCheck.run(d) }
         CardBox(pad = 16.dp) {
             T("Selbstprüfung", 16, FontWeight.SemiBold)

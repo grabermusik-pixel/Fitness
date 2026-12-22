@@ -68,6 +68,17 @@ fun StrainScale(s: Double?, tg: Insights.StrainTarget) {
     }
 }
 
+/** Wie der heutige Tag auf gestern antwortet und was die App dafür gelernt hat. */
+@Composable
+fun BalanceCard(d: AppData) {
+    val x = rememberAsync(d) { Balance.text(d) to Balance.insight(d) } ?: return
+    CardBox(pad = 16.dp) {
+        T("Ausgleich zum Vortag", 16, FontWeight.SemiBold)
+        T(x.first ?: if (d.settings.adaptGoals) "Kein Ausgleich nötig – es bleibt beim normalen Tagesziel." else "Aus, weil deine Ziele fest eingestellt sind.", 14, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(6.dp)); Lbl(x.second)
+    }
+}
+
 @Composable
 fun StrainScreen(d: AppData, nav: Nav) {
     val p = LocalPal.current
@@ -77,6 +88,7 @@ fun StrainScreen(d: AppData, nav: Nav) {
         BackRow("Fitness", nav.back)
         H1("Belastung")
         StrainCard(d, nav)
+        BalanceCard(d)
         if (d.day(today()).trimpAll == null) Lbl("Für heute liegt noch kein Tagespuls vor. Er kommt mit dem nächsten Abgleich von der Uhr.")
         CardBox(pad = 14.dp) {
             Lbl("Belastung der letzten 7 Tage (0–21)")

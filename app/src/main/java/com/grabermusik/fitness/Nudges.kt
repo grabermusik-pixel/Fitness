@@ -76,7 +76,7 @@ object Nudges {
         val prof = Rhythm.profileFor(d)
         val prevLow = t.hourSteps.size == 24 && h >= 1 && t.hourSteps[h - 1] < 250
         val usualBusy = prof?.let { it[h] >= 400 } ?: false
-        if (push && lastHour < 250 && steps < goal && !recent) {
+        if (push && lastHour < 250 && steps < goal && !recent && Balance.level(d) < 2) {
             val sitBlock = prof?.let { Rhythm.sitting(it, wake, bed) }?.let { h in it.from until it.to } ?: false
             when {
                 prevLow -> c += C("sitzen", "Schon zwei Stunden fast still", "Steh kurz auf und geh 250 Schritte – nach langem Sitzen wirkt das am meisten.", "tagesziele", 1.2)
@@ -89,7 +89,7 @@ object Nudges {
             val miss = (goal - steps).roundToInt()
             c += C("tempo", "Noch ${miss.de()} Schritte bis zum Ziel", "Ein zügiger Spaziergang von ${(miss / 110).coerceAtLeast(10)} Minuten bringt dich ans Ziel.", "tagesziele", 1.2)
         }
-        if (radar == 0 && h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
+        if (radar == 0 && Balance.level(d) <= 0 && h in 16..18 && !restDay && (t.form ?: 0) >= 70 && strain < tg.low - 2 && (t.activeMin ?: 0.0) < 10 && !sentToday("training"))
             c += C("training", "Gutes Trainingsfenster", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}.", "training", 1.1)
         if (!gigNow && (t.stressNet ?: 0.0) > 90 && (t.stressNet ?: 0.0) > (t.recoveryMin ?: 0.0) * 1.5 && !sentToday("stress"))
             c += C("stress", "Kurze Atempause?", "Schon ${t.stressNet!!.roundToInt()} Minuten Stress heute. 3 Minuten ruhiges Atmen senken den Puls.", "atem:Entspannen", 1.0)

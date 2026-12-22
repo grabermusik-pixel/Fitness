@@ -161,7 +161,8 @@ object Gym {
     /** Plan aus deinen Muskelgruppen, deinem Ziel und deiner Zeit – mit deinen eigenen Geräten zuerst. */
     fun plan(d: AppData, groups: List<String>, goal: String, minutes: Int): GymPlan {
         val form = d.day(today()).form; val radar = Scores.monitor(d, today()).level
-        val easy = (form != null && form < 55) || radar >= 1
+        val bal = Balance.level(d)
+        val easy = (form != null && form < 55) || radar >= 1 || bal > 0
         val count = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
         val gs = expand(groups).ifEmpty { GROUPS }
         // Kandidaten: eigene Geräte, dann freie Übungen; je Gruppe abwechselnd, große Übungen zuerst
@@ -185,6 +186,7 @@ object Gym {
         }
         val note = when {
             radar >= 1 -> "Dein Health Radar zeigt Anzeichen von Belastung: je ein Satz weniger und kein höheres Gewicht."
+            bal > 0 -> Balance.text(d)!! + ": je ein Satz weniger und kein höheres Gewicht."
             easy -> "Tagesform ${form}: heute je ein Satz weniger und kein höheres Gewicht."
             items.size < count && d.machines.isEmpty() -> "Fotografiere deine Geräte, dann plane ich mit ihnen statt mit freien Übungen."
             items.size < count -> "Für diese Muskelgruppen hast du noch wenige Geräte gespeichert."

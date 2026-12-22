@@ -23,7 +23,7 @@
     <application
         android:label="Fitness"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault">
         <uses-library android:name="com.google.android.wearable" android:required="false"/>
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>

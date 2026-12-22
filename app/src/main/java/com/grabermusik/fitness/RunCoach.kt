@@ -91,9 +91,12 @@ object RunCoach {
         // Das Health Radar geht vor: bei deutlicher Belastung kein Lauf, bei leichter nur locker
         val radar = Scores.monitor(d, today()).level
         if (radar >= 2) return null
-        val f = d.day(today()).form ?: if (radar == 1) 65 else return s
+        // Gestern anstrengend: heute locker, auch wenn die Tagesform gut aussieht
+        val bal = Balance.level(d); val pc = paces(pace5k(d).first)
+        val f = d.day(today()).form ?: if (radar == 1 || bal > 0) 65 else return s
         return when {
             f < 55 -> null
+            bal > 0 && (s.steps.any { it.kind == "run" && (it.paceMin ?: 9.0) < pc.easy.first } || (bal == 2 && s.id.startsWith("l-"))) -> easy(s.id + "-ruhig", if (bal == 2) 25 else 30, pc, "Lockerer Lauf statt ${s.title}")
             (f < 70 || radar == 1) && s.steps.any { it.kind == "run" && (it.paceMin ?: 9.0) < paces(pace5k(d).first).easy.first } -> easy(s.id + "-leicht", 25, paces(pace5k(d).first), "Lockerer Lauf statt ${s.title}")
             else -> s
         }

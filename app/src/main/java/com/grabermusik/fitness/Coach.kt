@@ -145,7 +145,8 @@ object Coach {
         if (Scores.adaptation(data, today()))
             out += Rec("anpassung", "Dein Körper passt sich an", "HRV und Ruhepuls liegen beide unter deinem Schnitt. Sinkt der Ruhepuls mit, ist das meist Anpassung an das Training und keine Erschöpfung. Fühlst du dich gut, kannst du normal trainieren.", "HRV und Ruhepuls der letzten 3 Nächte", 0.7, "belastung")
         val s = Insights.strain(t.trimpAll) ?: 0.0
-        if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus deiner Tagesform", 0.55, "belastung")
+        Balance.level(data).takeIf { it > 0 }?.let { lv -> out += Rec("ausgleich", if (lv == 2) "Heute bewusst ruhig" else "Heute einen Gang runter", "${Balance.text(data)}. Lockere Bewegung statt hartem Training.", Balance.insight(data), if (lv == 2) 0.9 else 0.72, "belastung") }
+        if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus Tagesform und Vortag", 0.55, "belastung")
         if (st.focus.isNotEmpty() && st.focus[0] < 0.5) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
         // Schlaf
         Insights.bedtime(data)?.let { b ->
@@ -228,7 +229,7 @@ object Coach {
                 t.form < 55 -> "Heute nur leichte Bewegung."
                 run != null -> "Geplant: ${run.title}."
                 else -> "Belastungsziel ${tg.low.roundToInt()}–${tg.high.roundToInt()}."
-            }
+            }.let { x -> Balance.text(d)?.takeIf { t.form >= 55 }?.let { "$it. $x" } ?: x }
             val sleepTxt = t.sleepScore?.let { "Schlafwert $it" + (Eff(d.settings, d).sleep(t)?.let { m -> " nach ${hm(m)} Std." } ?: ".") } ?: ""
             return Brief("Guten Morgen", head, listOf(sleepTxt, plan).filter { it.isNotBlank() }.joinToString(" "), if (run != null && t.form >= 55) "Zum Lauf-Coach" else "Warum?", if (run != null && t.form >= 55) "laufcoach" else "form", if (t.form < 55) 1 else 0)
         }
@@ -237,11 +238,11 @@ object Coach {
             return Brief("Jetzt", "Kurz durchatmen", "Schon ${t.stressNet!!.roundToInt()} Minuten Stress heute, kaum Erholung. Drei Minuten ruhiges Atmen senken den Puls.", "Atemübung", "atem:Entspannen", 1)
         val exp = Rhythm.expectedNow(d)
         val prof = Rhythm.profileFor(d)
-        if (exp != null && prof != null && steps < exp * 0.7 && steps < goal && h in 11.0..20.0) {
+        if (exp != null && prof != null && steps < exp * 0.7 * Daily.factor(d).coerceAtMost(1.0) && steps < goal && h in 11.0..20.0) {
             val miss = (goal - steps).roundToInt()
             return Brief("Bewegung", "${(exp - steps).roundToInt().de()} Schritte hinter deinem üblichen Stand", "Bis zum Ziel fehlen ${miss.de()}. Ein Spaziergang von ${(miss / 110).coerceIn(10, 90)} Minuten holt das auf.", "Tagesrhythmus", "rhythmus", 1)
         }
-        if (!trained && (t.form ?: 0) >= 70 && h in 15.0..19.5 && java.time.LocalDate.now().dayOfWeek.value != d.settings.restDay)
+        if (!trained && (t.form ?: 0) >= 70 && Balance.level(d) <= 0 && h in 15.0..19.5 && java.time.LocalDate.now().dayOfWeek.value != d.settings.restDay)
             return Brief("Training", run?.title ?: "Gutes Fenster für Training", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}. Starte auf der Uhr.", "Training", if (run != null) "laufcoach" else "training", 1)
         if (steps >= goal) return Brief("Heute", "Schrittziel geschafft", "${steps.roundToInt().de()} Schritte." + (if (trained) " Training ist auch erledigt – der Rest des Tages gehört der Erholung." else ""), null, null, 0)
         // 5. Sonst: die wichtigste Empfehlung oder ein ruhiges „alles im Plan“

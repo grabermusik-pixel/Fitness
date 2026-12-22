@@ -27,7 +27,9 @@ object Insights {
 
     /** Tagesziel für die Belastung: Tagesform, dazu Health Radar und die Belastung der letzten 7 Tage. */
     fun strainTarget(data: AppData, form: Int?, date: String = today()): StrainTarget {
-        val base = strainTarget(form)
+        val lv = Balance.level(data, date); val bt = Balance.text(data, date)
+        val shift = when (lv) { 2 -> -4.0; 1 -> -2.0; -1 -> 2.0; else -> 0.0 }
+        val base = strainTarget(form).let { b -> if (lv == 0 || bt == null) b else StrainTarget((b.low + shift).coerceIn(0.0, 16.0), (b.high + shift).coerceIn(4.0, 19.0), bt) }
         val radar = Scores.monitor(data, date).level
         if (radar >= 2) return StrainTarget(0.0, 5.0, "Dein Körper ist belastet – heute nur Ruhe und leichte Bewegung")
         if (radar == 1 && base.high > 10.0) return StrainTarget(6.0, 10.0, "Erste Anzeichen von Belastung – heute locker bleiben")
@@ -38,7 +40,7 @@ object Insights {
         val ratio = status(data).ratio
         return when {
             ratio != null && ratio > 1.5 && base.high > 10.0 -> StrainTarget(6.0, 10.0, "Die letzten 7 Tage waren sehr fordernd – heute locker, damit die Erholung nachkommt")
-            ratio != null && ratio < 0.6 && form != null && form >= 70 && base.high < 18.0 -> StrainTarget(base.low + 1, base.high + 1, base.text + " – und du hast zuletzt wenig trainiert, es darf etwas mehr sein")
+            lv <= 0 && ratio != null && ratio < 0.6 && form != null && form >= 70 && base.high < 18.0 -> StrainTarget(base.low + 1, base.high + 1, base.text + " – und du hast zuletzt wenig trainiert, es darf etwas mehr sein")
             else -> base
         }
     }

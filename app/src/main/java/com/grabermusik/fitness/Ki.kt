@@ -68,6 +68,7 @@ Sonst schreibe keine AKTION."""
             val x = d.day(k); metricDefs().values.mapNotNull { m -> m.value(d, x)?.let { "${m.key} ${f(m, it)}" } }.joinToString(", ") } }
         add("Person") { listOfNotNull(Insights.age(s)?.let { "$it Jahre" }, s.heightCm.takeIf { it > 0 }?.let { "$it cm" }, s.sex.takeIf { it.isNotBlank() }, currentWeight(d)?.let { "${it.de(1)} kg" }, s.coachFocus.takeIf { it.isNotBlank() }?.let { "Fokus $it" },
             d.goal?.let { g -> "Ziel ${g.title.ifBlank { g.type }} ${g.target.de(1)} ${g.unit} bis ${g.endDate}" }).joinToString(", ") }
+        add("Ausgleich zum Vortag") { (Balance.text(d) ?: "Gestern war ein üblicher Tag oder es fehlen Messwerte.") + "\n" + Balance.insight(d) }
         add("Lage heute") { Coach.briefing(d).let { "${it.title}. ${it.text}" } }
         if (has("schlaf", "bett", "müde", "nacht", "wach")) { add("Schlafenszeit heute") { SleepLearn.tonight(d)?.let { "${Insights.clock(it.from)} bis ${Insights.clock(it.to)}. ${it.reason}" } }
             add("Schlafzeiten") { (0L..6L).mapNotNull { n -> val x = d.day(dateMinus(today(), n)); val b = Situ.bed(x); val w = x.wakeH; if (b == null || w == null) null else "${com.grabermusik.fitness.ui.fmtDate(x.date)}: ${Insights.clock(b)} bis ${Insights.clock(w)}" }.joinToString("\n") } }

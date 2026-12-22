@@ -140,6 +140,7 @@ object Plan {
         val radar = Scores.monitor(data, today()).level
         val ti = chosen.indexOfFirst { it.day == todayDow }
         if (radar >= 2 && ti >= 0) chosen[ti] = chosen[ti].copy(sport = "Gehen", text = "Erholung – kurzer Spaziergang", sub = "Health Radar zeigt Belastung")
+        else if (i >= 0 && radar == 0 && Balance.level(data) > 0) chosen[i] = chosen[i].copy(sport = main, text = "$main locker 30 min", sub = "Gestern war anstrengend: Intervalle verschoben")
         else if (i >= 0 && ((form != null && form < 70) || radar == 1)) chosen[i] = chosen[i].copy(sport = main, text = "$main locker 30 min", sub = if (radar == 1) "Erste Anzeichen von Belastung: Intervalle verschoben" else "Tagesform $form: Intervalle verschoben")
         return chosen
     }

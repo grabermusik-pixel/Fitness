@@ -55,7 +55,11 @@ object Daily {
     /** Ein Faktor für alle Tagesziele – Handy, Uhr und Zifferblatt rechnen damit gleich. */
     fun factor(d: AppData, date: String = today()): Double {
         if (!d.settings.adaptGoals) return 1.0
-        if (LocalDate.parse(date).dayOfWeek.value == d.settings.restDay) return 0.6
+        // Tagesform mal Ausgleich: nach einem anstrengenden Tag ruhiger, nach einem ruhigen darf es mehr sein
+        return (formFactor(d, date) * Balance.factor(d, date)).coerceIn(0.6, 1.2)
+    }
+    private fun formFactor(d: AppData, date: String): Double {
+        if (LocalDate.parse(date).dayOfWeek.value == d.settings.restDay) return 0.5   // Ruhetag: mit jedem Ausgleich ergibt das 0,6
         // Zeigt das Health Radar Belastung (z. B. erhöhte Temperatur), sinkt das Ziel – egal wie gut die Tagesform aussieht
         // und auch dann, wenn für heute noch keine Tagesform da ist (gestriger Befund gilt weiter)
         val radar = Scores.monitor(d, date).level
@@ -87,7 +91,7 @@ object Daily {
         val wake = (t.wakeH ?: 7.0).coerceIn(4.0, 15.0)
         val expected = ((nowH - wake) / (maxOf(22.0, wake + 12).coerceAtMost(24.0) - wake)).coerceIn(0.05, 1.0)       // Anteil des Ziels, der jetzt geschafft sein sollte
         val pace = k / (target * expected).coerceAtLeast(1.0)
-        val easy = Scores.monitor(d, date).level >= 1 || LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
+        val easy = Scores.monitor(d, date).level >= 1 || Balance.level(d, date) > 0 || LocalDate.parse(date).dayOfWeek.value == d.settings.restDay
         val head = when {
             k >= target -> if (k >= target * 1.3) "Ziel übertroffen" else "Ziel erreicht"
             !isToday -> if (k >= target * 0.6) "Knapp verfehlt" else "Ruhiger Tag"
@@ -104,6 +108,7 @@ object Daily {
             rest && d.settings.adaptGoals -> "Heute ist dein Ruhetag. Leichte Bewegung reicht, dein Ziel ist entsprechend niedriger."
             !d.settings.adaptGoals -> "Dein Aktivitätsziel ist fest eingestellt."
             Scores.monitor(d, date).level >= 1 -> "Dein Aktivitätsziel ist heute niedriger, weil das Health Radar Anzeichen von Belastung zeigt."
+            Balance.level(d, date) != 0 -> Balance.text(d, date)!! + ". Dein Aktivitätsziel ist angepasst."
             f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
             f >= 85 -> "Dein Aktivitätsziel liegt über deinem Basiswert, weil deine Tagesform optimal ist."
             f >= 70 -> "Das heutige Aktivitätsziel entspricht deinem Basiswert, da deine Tagesform gut ist."
