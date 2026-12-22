@@ -111,11 +111,21 @@ fun CoachScreen(vm: MainVm, d: AppData, nav: Nav) {
 }
 
 // ================= Körperzusammensetzung
+/** Trend mit Pfeil: Richtung am Pfeil, Bewertung an Farbe und Wort */
+@Composable
+fun BodyTrend(m: Body.M, t: Body.Trend?) {
+    val p = LocalPal.current
+    if (t == null) { Lbl("noch kein Trend"); return }
+    if (t.delta == 0.0) { Lbl("→ unverändert"); return }
+    T((if (t.delta > 0) "▲ +" else "▼ −") + abs(t.delta).de(m.dec) + when (t.good) { true -> " · günstig"; false -> " · ungünstig"; null -> "" }, 12, FontWeight.SemiBold, when (t.good) { true -> p.accentText; false -> p.warn; null -> p.muted })
+}
+
 @Composable
 fun BodyCompCard(d: AppData) {
     val p = LocalPal.current
     val l = remember(d) { Body.latest(d) }
     val rc = remember(d) { Body.recomp(d) }
+    val tr = remember(d) { Body.trends(d) }
     if (l.size <= 2) {
         CardBox(pad = 14.dp) { Lbl("Körperzusammensetzung"); Lbl("Trag eine vollständige Messung deiner Fitdays-Waage ein („Messung der Waage eintragen“), dann erscheinen hier alle Werte.") }
         return
@@ -132,18 +142,20 @@ fun BodyCompCard(d: AppData) {
     }
     CardBox(pad = 12.dp) {
         Lbl("Körperzusammensetzung")
+        tr.values.maxByOrNull { it.days }?.let { Lbl("Veränderung seit ${fmtDate(it.since)}. Grün ist günstig, Orange ungünstig.") } ?: Lbl("Den Trend gibt es ab der zweiten Messung.")
         Body.METRICS.filter { it.key in l }.forEach { m ->
             val (date, v) = l[m.key]!!
             val st = Body.status(m, v, d.settings)
-            val prev = Body.before(d, m.key, date, 28)
             val (lo, hi) = Body.range(m, d.settings)
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T(m.key, 14, FontWeight.SemiBold)
-                    Lbl(listOfNotNull(if (lo != null || hi != null) "Norm ${lo?.de(1) ?: "–"} bis ${hi?.de(1) ?: "–"}" else m.hint,
-                        prev?.let { val dv = v - it; if (abs(dv) >= 0.05) "${if (dv >= 0) "+" else "−"}${abs(dv).de(m.dec)} in 4 Wochen" else null }).joinToString(" · "))
+                    Lbl(if (lo != null || hi != null) "Norm ${lo?.de(1) ?: "–"} bis ${hi?.de(1) ?: "–"}" else m.hint)
                 }
-                T(Body.fmt(m, v), 15, FontWeight.Bold, when (st) { 0 -> p.text; 1 -> p.warn; else -> p.warn })
+                Column(horizontalAlignment = Alignment.End) {
+                    T(Body.fmt(m, v), 15, FontWeight.Bold, when (st) { 0 -> p.text; 1 -> p.warn; else -> p.warn })
+                    BodyTrend(m, tr[m.key])
+                }
             }
         }
     }
