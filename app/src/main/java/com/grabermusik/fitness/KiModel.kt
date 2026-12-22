@@ -104,16 +104,19 @@ class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
         job = scope.launch {
             val quick = action
             suspend fun byRule() { rule = true; text = if (quick != null) "Soll ich das so übernehmen?" else withContext(Dispatchers.Default) { try { Ask.answer(q, d) } catch (_: Exception) { "Dazu finde ich nichts in deinen Daten." } } }
-            if (state != State.READY) byRule()
+            // klarer Eintrag: die App hat ihn selbst verstanden, dafür braucht es kein Modell
+            if (quick != null || state != State.READY) byRule()
             else {
                 var done = false
+                if (Ki.isEntry(q)) try { text = "Einen Moment …"; val raw = StringBuilder(); KiModel.stream(Ki.ENTRY, q, 60).collect { raw.append(it) }
+                    action = Ki.parseAction(raw.toString(), q, d); if (action != null) { text = "Soll ich das so übernehmen?"; done = true } } catch (e: CancellationException) { throw e } catch (_: Throwable) { }
+                text = if (done) text else ""
                 // passt die Frage mit allen Daten nicht hinein, noch einmal mit der Hälfte
-                for (max in listOf(6000, 3000)) {
+                if (!done) for (max in listOf(6000, 3000)) {
                     try {
                         val facts = withContext(Dispatchers.Default) { Ki.facts(d, q, max) }; val p = Ki.prompt(facts, d.aiChat, q); val raw = StringBuilder()
                         KiModel.stream(Ki.SYSTEM, p).collect { raw.append(it); text = Ki.clean(raw.toString()) }
-                        if (quick == null) action = Ki.parseAction(raw.toString(), q, d)
-                        if (text.isBlank()) { if (action != null) text = "Soll ich das so übernehmen?" else continue }
+                        if (text.isBlank()) continue
                         strange = Ki.strangeNumbers(text, p); done = true; break
                     } catch (e: CancellationException) { throw e } catch (e: Throwable) { note = "Die KI war gerade nicht verfügbar (${e.message?.take(80) ?: e.javaClass.simpleName}). Das ist die Antwort der festen Auswertung." }
                 }

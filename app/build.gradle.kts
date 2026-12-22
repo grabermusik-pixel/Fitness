@@ -55,7 +55,7 @@ dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0")   // Gemini Nano auf dem Gerät
     // Googles KI-Bibliothek bricht mit älteren Versionen beim Laden ab (NoSuchMethodError)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")   // Gemma 4 auf dem Gerät
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")   // muss zum Modell passen (dieses braucht mindestens 0.20)   // Gemma 4 auf dem Gerät
     implementation("com.google.mlkit:text-recognition:16.0.1")   // liest das Schild am Gerät; Modell steckt in der App
     testImplementation("junit:junit:4.13.2")
 }

@@ -17,7 +17,7 @@ class KiTest {
     @Test fun faktenEnthaltenDatenUndPassenHinein() {
         for (q in listOf("Wie habe ich geschlafen?", "Was soll ich heute trainieren?", "Wie ist mein Gewicht?", "Hallo", "Wie war mein Montag?")) {
             val f = Ki.facts(data, q); assertTrue("$q: ${f.length}", f.length <= 6000)
-            assertTrue(f, "Schritte: heute 900" in f && "8.000" in f && "läuft noch" in f && "Montags ist Ruhetag" in f)
+            assertTrue(f, "Schritte: heute bisher 900" in f && "8.000" in f && "läuft noch" in f && "Montags ist Ruhetag" in f)
             assertTrue(Ki.facts(data, q, 3000).length <= 3000)
         }
         assertTrue("leere App stürzt nicht ab", Ki.facts(AppData(), "Wie geht es mir?").isNotBlank())
@@ -50,6 +50,21 @@ class KiTest {
         assertNull("Frage ist kein Eintrag", Ki.quick("Schadet mir Alkohol?", data)); assertNull(Ki.quick("Warum habe ich Kopfschmerzen", data))
         assertNull("Verneinung", Ki.quick("Ich habe keinen Alkohol getrunken", data))
         assertNull("Hantelgewicht ist kein Körpergewicht", Ki.quick("Ich habe 80 kg auf der Bank gedrückt", data))
+    }
+
+    @Test fun zeitenAusgeschrieben() {
+        val f = Ki.facts(data, "Wie habe ich geschlafen?")
+        assertTrue(f, "letzte Nacht 7 Stunden 0 Minuten" in f); assertTrue(f, Regex("\\d:\\d{2} Std").find(f) == null)
+        assertEquals(emptyList<String>(), Ki.strangeNumbers("Du hast 5:52 Stunden geschlafen, also 5 Stunden 52 Minuten.", "Schlaf: letzte Nacht 5 Stunden 52 Minuten"))
+        assertEquals("so hat sich das echte Modell verlesen", listOf("552"), Ki.strangeNumbers("Du hast 552 Minuten geschlafen.", "Schlaf: letzte Nacht 5 Stunden 52 Minuten"))
+    }
+
+    @Test fun eintragOderFrage() {
+        assertTrue(Ki.isEntry("Notier dass ich spät Pizza hatte")); assertTrue(!Ki.isEntry("Warum war ich so müde")); assertTrue(!Ki.isEntry("Habe ich gut geschlafen?")); assertTrue(!Ki.isEntry("Was soll ich trainieren"))
+        assertEquals("14:00–14:30", Ki.quick("Ich habe heute von 14 bis halb 3 geschlafen", data)?.a); assertEquals("82,4", Ki.quick("Ich wiege 82,4", data)?.a)
+        assertNull("erfundene Uhrzeit des Modells", Ki.parseAction("AKTION: tagschlaf | 14:00–15:30 | heute", "Ich habe heute von 14 bis halb 3 geschlafen", data))
+        assertEquals("Joggen", Ki.parseAction("AKTION: training | Joggen | 45 | gestern", "Ich war gestern 45 Minuten joggen", data)?.a)
+        assertNull(Ki.parseAction("AKTION: keine", "Danke dir", data))
     }
 
     @Test fun selbstpruefungFindetWidersprueche() {

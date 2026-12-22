@@ -19,35 +19,43 @@ object Ki {
     val PAGES = linkedMapOf("Schlaf" to "schlaf", "Tagesform" to "form", "Stress" to "stress", "Belastung" to "belastung", "Körper" to "koerper", "Herz" to "herz", "Training" to "training", "Studio" to "studio",
         "Tagebuch" to "tagebuch", "Beschwerden" to "beschwerden", "Laborwerte" to "labor", "Wochenrückblick" to "woche", "Lauf-Coach" to "laufcoach", "Tagesziele" to "tagesziele", "Einstellungen" to "einstellungen", "Atemübung" to "atem")
 
-    val SYSTEM = """Du bist der persönliche Fitness-Helfer in einer App und läufst nur auf diesem Handy. Du sprichst Deutsch und duzt.
+    // Beide Anweisungen sind mit dem echten Modell ausprobiert: Beispiele für Einträge dürfen nicht in die Frage-Anweisung, sonst schreibt es sie ab
+    val SYSTEM = """Du bist der persönliche Fitness-Helfer in einer App. Du sprichst natürliches Deutsch und duzt.
 Regeln:
-- Antworte kurz: zuerst die Antwort, dann höchstens drei Sätze Begründung. Keine Überschriften, keine Sternchen.
-- Benutze nur Zahlen, die in DATEN stehen. Rechne nicht selbst und schätze keine Werte. Fehlt etwas, sage das.
-- Die Auswertung der App ist richtig gerechnet. Widersprich ihr nicht, erkläre sie.
-- Gemessen ist gemessen: Stress und fehlender Schlaf zählen immer, auch nach Auftritten.
-- „Läuft noch“ heißt: Der Tag ist nicht zu Ende, nicht mit ganzen Tagen vergleichen.
-- Stelle keine Diagnosen. Bei starken oder anhaltenden Beschwerden rate zum Arzt.
-Will der Nutzer etwas eintragen oder eine Seite öffnen, schreibe als letzte Zeile genau eine davon:
-AKTION: gewicht | 82,3 | heute
-AKTION: tagebuch | Alkohol | gestern
-AKTION: beschwerde | Kopfschmerzen | heute
-AKTION: tagschlaf | 14:00–14:30 | heute
-AKTION: training | Laufen | 30 | heute
-AKTION: oeffnen | Schlaf
-Sonst schreibe keine AKTION."""
+- Beantworte genau die Frage in höchstens drei kurzen Sätzen. Der erste Satz ist die Antwort, danach der wichtigste Grund.
+- Nenne nur ein bis zwei passende Werte aus DATEN und schreibe sie genau ab. Rechne nicht selbst. Fehlt ein Wert, sage das.
+- Was unter EMPFEHLUNG steht, gilt: erkläre es, widersprich nicht.
+- „läuft noch“ heißt: Der Tag ist nicht zu Ende. Solche Werte sind kein Problem und nicht mit ganzen Tagen vergleichbar.
+- Fragt der Nutzer etwas Allgemeines, antworte allgemein und ohne Werte.
+- Keine Diagnosen. Bei starken oder anhaltenden Beschwerden rate zum Arzt.
+- Keine Klammern, keine Listen, keine Sternchen."""
+    val ENTRY = """Du trägst in einer Fitness-App ein, was der Nutzer sagt. Antworte nur mit einer Zeile in genau einer dieser Formen:
+AKTION: gewicht | Zahl in kg | Tag
+AKTION: tagebuch | Eintrag | Tag
+AKTION: beschwerde | Beschwerde | Tag
+AKTION: tagschlaf | HH:MM–HH:MM | Tag
+AKTION: training | Sportart | Minuten | Tag
+AKTION: keine
+Einträge fürs Tagebuch: Alkohol, Koffein nach 14 Uhr, Spät gegessen, Bildschirm im Bett, Training am Abend, Auftritt / lange Nacht, Stress bei der Arbeit, Meditation, Sauna, Draußen gewesen, Reise, Krank.
+Beschwerden: Erkältung, Halsschmerzen, Kopfschmerzen, Müdigkeit, Fieber, Gliederschmerzen, Magen-Darm, Allergie, Migräne, Rückenschmerzen.
+Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
 
     private fun f(m: com.grabermusik.fitness.ui.MetricDef, v: Double) = if (m.unit == "Std.") hm(v * 60) + " Std." else v.de(m.dec) + if (m.unit.isNotEmpty()) " ${m.unit}" else ""
 
     private val BASE = listOf("Tagesform", "Schlafwert", "Energie", "Schlaf", "Ruhepuls", "HRV", "Stress", "Schritte", "Aktive Kalorien", "Belastung")
 
-    /** Eine Zeile je Kennzahl: heute, gestern und Schnitte ganzer Tage. */
+    private val NIGHT = setOf("Schlaf", "Schlafwert", "Ruhepuls", "HRV", "Atmung", "Temperatur")
+    /** Eine Zeile je Kennzahl in ganzen Sätzen, mit fertiger Einordnung – das Modell soll nicht selbst vergleichen. */
     private fun line(d: AppData, key: String): String? {
         val m = metricDefs()[key] ?: return null; val t = today()
         fun v(n: Long) = m.value(d, d.day(dateMinus(t, n)))?.takeIf { it.isFinite() }
-        fun avg(a: Long, b: Long) = (a..b).mapNotNull { v(it) }.takeIf { it.size >= 3 }?.average()
-        val p = listOfNotNull(v(0)?.let { "heute ${f(m, it)}" + if (m.sum) " (läuft noch)" else "" }, v(1)?.let { "gestern ${f(m, it)}" }, avg(1, 7)?.let { "Schnitt 7 Tage ${f(m, it)}" }, avg(1, 30)?.let { "Schnitt 30 Tage ${f(m, it)}" }, avg(31, 60)?.let { "30 Tage davor ${f(m, it)}" })
-        if (p.isEmpty()) return null
-        return "$key: ${p.joinToString(", ")}" + when (m.higherBetter) { true -> " (höher ist besser)"; false -> " (niedriger ist besser)"; null -> "" }
+        val h = (1L..30L).mapNotNull { v(it) }; val avg = h.takeIf { it.size >= 7 }?.average()
+        val sd = avg?.let { a -> kotlin.math.sqrt(h.sumOf { (it - a) * (it - a) } / h.size) } ?: 0.0
+        fun rate(x: Double): String { if (avg == null) return ""; val z = x - avg
+            return if (abs(z) <= maxOf(sd * 0.7, abs(avg) * 0.02)) ", das ist wie üblich" else when (m.higherBetter) { null -> if (z > 0) ", das ist höher als üblich" else ", das ist niedriger als üblich"; else -> if ((z > 0) == m.higherBetter) ", das ist besser als üblich" else ", das ist schlechter als üblich" } }
+        val (now, before) = if (key in NIGHT) "letzte Nacht" to "Nacht davor" else "heute" to "gestern"
+        val p = listOfNotNull(v(0)?.let { if (m.sum || key == "Stress" || key == "Belastung") "heute bisher ${f(m, it)}, läuft noch" else "$now ${f(m, it)}${rate(it)}" }, v(1)?.let { "$before ${f(m, it)}" + if (m.sum || key == "Stress" || key == "Belastung" || v(0) == null) rate(it) else "" }, avg?.let { "üblich ${f(m, it)}" })
+        return if (p.isEmpty()) null else "$key: ${p.joinToString("; ")}."
     }
 
     private fun safe(b: () -> String?): String? = try { b()?.trim()?.takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
@@ -60,6 +68,7 @@ Sonst schreibe keine AKTION."""
         val now = java.time.LocalTime.now()
         add("Jetzt") { LocalDate.now().dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", ${com.grabermusik.fitness.ui.fmtDate(today())}, %02d:%02d Uhr".format(now.hour, now.minute) }
         if (d.aiNotes.isNotEmpty()) add("Vom Nutzer gemerkt") { d.aiNotes.takeLast(15).joinToString("\n") { "- $it" } }
+        add("EMPFEHLUNG") { listOfNotNull(Balance.text(d)?.plus("."), Coach.briefing(d).let { "${it.title}. ${it.text}" }).joinToString("\n") }
         add("Auswertung der App zur Frage") { Ask.answer(question, d).take(1500) }
         val named = Ask.METRIC_WORDS.filter { it.first in q }.map { it.second }
         add("Werte") { (named + BASE).distinct().mapNotNull { k -> safe { line(d, k) } }.joinToString("\n") }
@@ -68,9 +77,8 @@ Sonst schreibe keine AKTION."""
             val x = d.day(k); metricDefs().values.mapNotNull { m -> m.value(d, x)?.let { "${m.key} ${f(m, it)}" } }.joinToString(", ") } }
         add("Person") { listOfNotNull(Insights.age(s)?.let { "$it Jahre" }, s.heightCm.takeIf { it > 0 }?.let { "$it cm" }, s.sex.takeIf { it.isNotBlank() }, currentWeight(d)?.let { "${it.de(1)} kg" }, s.coachFocus.takeIf { it.isNotBlank() }?.let { "Fokus $it" },
             d.goal?.let { g -> "Ziel ${g.title.ifBlank { g.type }} ${g.target.de(1)} ${g.unit} bis ${g.endDate}" }).joinToString(", ") }
-        add("Ausgleich zum Vortag") { (Balance.text(d) ?: "Gestern war ein üblicher Tag oder es fehlen Messwerte.") + "\n" + Balance.insight(d) }
-        add("Lage heute") { Coach.briefing(d).let { "${it.title}. ${it.text}" } }
-        if (has("schlaf", "bett", "müde", "nacht", "wach")) { add("Schlafenszeit heute") { SleepLearn.tonight(d)?.let { "${Insights.clock(it.from)} bis ${Insights.clock(it.to)}. ${it.reason}" } }
+        if (has("anstreng", "erhol", "ausgleich", "gelernt", "reagier")) add("Was die App über deine Erholung gelernt hat") { Balance.insight(d) }
+        if (has("schlaf", "bett", "müde", "nacht", "wach")) { add("Empfohlene Schlafenszeit für heute Abend") { SleepLearn.tonight(d)?.let { "${Insights.clock(it.from)} bis ${Insights.clock(it.to)}. ${it.reason}" } }
             add("Schlafzeiten") { (0L..6L).mapNotNull { n -> val x = d.day(dateMinus(today(), n)); val b = Situ.bed(x); val w = x.wakeH; if (b == null || w == null) null else "${com.grabermusik.fitness.ui.fmtDate(x.date)}: ${Insights.clock(b)} bis ${Insights.clock(w)}" }.joinToString("\n") } }
         if (has("train", "lauf", "sport", "kraft", "studio", "übung", "gerät", "muskel", "belast", "erhol", "fit")) {
             add("Letzte Trainings") { d.workouts.sortedByDescending { it.start }.take(6).joinToString("\n") { w -> java.time.Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).toLocalDate().let { com.grabermusik.fitness.ui.fmtDate(it.toString()) } + ": ${w.sport} ${w.durationMin.roundToInt()} min" + (w.distanceKm?.let { ", ${it.de(1)} km" } ?: "") + (w.avgHr?.let { ", Puls ${it.roundToInt()}" } ?: "") } }
@@ -86,7 +94,8 @@ Sonst schreibe keine AKTION."""
         add("Empfehlungen der App") { Coach.recommendations(d).take(3).joinToString("\n") { "${it.title}: ${it.text}" } }
         // ganze Abschnitte weglassen statt mitten im Satz abzuschneiden
         val sb = StringBuilder(); for (b in out) { if (sb.length + b.length + 2 > max) continue; sb.append(b).append("\n\n") }
-        return sb.toString().trim().ifEmpty { out.first().take(max) }
+        // „5:52 Std.“ liest das Modell manchmal als 552 Minuten – darum ausgeschrieben
+        return sb.toString().trim().ifEmpty { out.first().take(max) }.replace(Regex("(\\d{1,2}):(\\d{2}) Std\\.?")) { "${it.groupValues[1]} Stunden ${it.groupValues[2].toInt()} Minuten" }
     }
 
     /** Verlauf nur kurz: genug für Rückfragen wie „und gestern?“, ohne den Platz für die Daten zu verbrauchen. */
@@ -103,7 +112,8 @@ Sonst schreibe keine AKTION."""
 
     /** Zahlen in der Antwort, die weder in den Daten noch in der Frage vorkommen. Rundungen und allgemeine Tipps („20 Minuten“) sind erlaubt. */
     fun strangeNumbers(answer: String, source: String): List<String> {
-        val src = NUM.findAll(source).map { it.value }.toList(); val text = src.toSet(); val nums = src.mapNotNull { value(it) }
+        val src = NUM.findAll(source).map { it.value }.toList()
+        val text = src.toSet() + Regex("(\\d{1,2}) Stunden (\\d{1,2}) Minuten").findAll(source).map { "${it.groupValues[1]}:${it.groupValues[2].padStart(2, '0')}" }; val nums = src.mapNotNull { value(it) }
         return NUM.findAll(answer).filter { m ->
             val s = m.value; if (s in text) return@filter false
             val v = value(s) ?: return@filter true
@@ -141,8 +151,12 @@ Sonst schreibe keine AKTION."""
             else -> null
         }
     }
-    private fun nap(s: String): String? { val m = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(?:uhr)?\\s*(?:–|-|bis)\\s*(\\d{1,2})(?::(\\d{2}))?", RegexOption.IGNORE_CASE).find(s) ?: return null
-        val (h1, m1, h2, m2) = m.destructured; val a = h1.toInt() * 60 + (m1.toIntOrNull() ?: 0); val b = h2.toInt() * 60 + (m2.toIntOrNull() ?: 0)
+    /** Klingt der Satz nach einem Eintrag? Nur dann bekommt das Modell die Eintrag-Anweisung. */
+    fun isEntry(q: String): Boolean { val l = q.trim().lowercase()
+        return '?' !in l && !Regex("^(warum|wie|was|wann|wieso|soll|kann|darf|welche|bin|ist|habe ich)\\b").containsMatchIn(l) && Regex("\\b(trag|trage|notier|notiere|markier|markiere|schreib|schreibe|speicher|speichere|ich habe|ich hab|ich hatte|ich war|hatte|war|wiege)\\b").containsMatchIn(l) }
+    private fun nap(s0: String): String? { val s = s0.replace(Regex("halb (\\d{1,2})", RegexOption.IGNORE_CASE)) { "${it.groupValues[1].toInt() - 1}:30" }
+        val m = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(?:uhr)?\\s*(?:–|-|bis)\\s*(\\d{1,2})(?::(\\d{2}))?", RegexOption.IGNORE_CASE).find(s) ?: return null
+        val (h1, m1, h2, m2) = m.destructured; val a = h1.toInt() * 60 + (m1.toIntOrNull() ?: 0); val b = (h2.toInt() * 60 + (m2.toIntOrNull() ?: 0)).let { if (it <= a && h2.toInt() < 12) it + 720 else it }   // „14 bis halb 3“
         return if (h1.toInt() > 23 || h2.toInt() > 23 || b - a !in 5..300) null else "%02d:%02d–%02d:%02d".format(a / 60, a % 60, b / 60, b % 60) }
 
     /** Klare Sätze erkennt die App selbst – ohne Modell und ohne Rätselraten. */
@@ -156,6 +170,7 @@ Sonst schreibe keine AKTION."""
         val write = Regex("\\b(trag|trage|eintragen|notier|notiere|markier|markiere|ich habe|ich hab|habe|hab|hatte|war|wiege|gewicht)\\b").containsMatchIn(l)
         if (!write) return null
         Regex("(\\d{2,3}(?:[,.]\\d{1,2})?)\\s*kg").find(l)?.let { m -> if (listOf("bank", "gerät", "hantel", "press", "satz", "sätze", "wiederhol", "geschafft", "gehoben").none { it in l }) num(m.groupValues[1])?.takeIf { it in 30.0..250.0 }?.let { return Action("gewicht", it.de(1), date = dt) } }
+        if ("wiege" in l) Regex("wiege\\D{0,20}(\\d{2,3}(?:[,.]\\d{1,2})?)(?![\\d:])").find(l)?.let { m -> num(m.groupValues[1])?.takeIf { it in 30.0..250.0 }?.let { return Action("gewicht", it.de(1), date = dt) } }
         if (listOf("geschlafen", "nickerchen", "mittagsschlaf", "tagschlaf").any { it in l }) nap(l)?.takeIf { it.substringBefore(':').toInt() in 9..20 }?.let { return Action("tagschlaf", it, date = dt) }
         Symptoms.LIST.firstOrNull { it.lowercase() in l }?.let { return Action("beschwerde", it, date = dt) }
         Insights.HABITS.firstOrNull { it.lowercase() in l }?.let { return Action("tagebuch", it, date = dt) }

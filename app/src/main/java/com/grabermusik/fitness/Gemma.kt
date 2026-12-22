@@ -29,9 +29,10 @@ import java.util.concurrent.TimeUnit
  * Gebraucht wird es, wenn Android das eingebaute Gemini Nano (noch) nicht bereitstellt.
  */
 object Gemma {
-    const val URL_MODEL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
-    const val SIZE = 2_588_147_712L
-    const val SHA = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+    // Feste Fassung des Modells, geprüft mit der eingebauten Bibliothek: Google erneuert die Datei, und neue Fassungen brauchen neue Bibliotheken
+    const val URL_MODEL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
+    const val SIZE = 2_481_831_936L
+    const val SHA = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
     // nicht in Sicherungen: 2,6 GB lassen sich jederzeit neu laden
     fun dir(c: Context) = File(c.noBackupFilesDir, "ki").apply { mkdirs() }
     fun file(c: Context) = File(dir(c), "gemma-4-e2b.litertlm")
@@ -47,10 +48,14 @@ object Gemma {
     private fun open(c: Context): LlmEngine {
         engine?.let { return it }
         val pr = c.getSharedPreferences("ki", Context.MODE_PRIVATE)
-        fun make(b: Backend, v: Backend) = LlmEngine(EngineConfig(file(c).path, b, visionBackend = v, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki").apply { mkdirs() }.path)).also { it.initialize() }
-        val e = if (pr.getBoolean("gpu_bad", false) || pr.getBoolean("gpu_try", false)) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); make(Backend.CPU(), Backend.CPU()) }
+        // Ein Fehlversuch mit der alten Bibliothek zählt nicht: jede neue App-Version probiert den Grafikchip noch einmal
+        val ver = try { c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }
+        if (pr.getLong("for", 0) != ver) { pr.edit().clear().putLong("for", ver).commit(); File(c.cacheDir, "ki").deleteRecursively() }
+        fun make(b: Backend, v: Backend) = LlmEngine(EngineConfig(file(c).path, b, visionBackend = v, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki").apply { mkdirs() }.path)).also { x -> try { x.initialize() } catch (t: Throwable) { try { x.close() } catch (_: Throwable) { }; throw t } }
+        fun cpu() = try { make(Backend.CPU(), Backend.CPU()) } catch (t: Throwable) { android.util.Log.e("KI", "Start fehlgeschlagen", t); throw IOException("Das KI-Modell startet nicht. Schließe andere Apps und versuche es noch einmal.") }
+        val e = if (pr.getBoolean("gpu_bad", false) || pr.getBoolean("gpu_try", false)) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); cpu() }
             else { pr.edit().putBoolean("gpu_try", true).commit()
-                try { make(Backend.GPU(), Backend.GPU()) } catch (_: Throwable) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); make(Backend.CPU(), Backend.CPU()) } }
+                try { make(Backend.GPU(), Backend.GPU()) } catch (_: Throwable) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); cpu() } }
         engine = e
         return e
     }
@@ -64,7 +69,7 @@ object Gemma {
                 conv.sendMessageAsync(Message.user(contents), object : MessageCallback {
                     override fun onMessage(message: Message) { trySend(message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }) }
                     override fun onDone() { done.complete(Unit) }
-                    override fun onError(throwable: Throwable) { done.completeExceptionally(IOException(throwable.message ?: "Modellfehler")) }
+                    override fun onError(throwable: Throwable) { android.util.Log.e("KI", "Antwort fehlgeschlagen", throwable); done.completeExceptionally(IOException("Die KI konnte gerade nicht antworten.")) }
                 })
                 done.await()
                 c.getSharedPreferences("ki", Context.MODE_PRIVATE).edit().putBoolean("gpu_try", false).apply()   // der erste Lauf hat geklappt
@@ -167,5 +172,7 @@ object KiSource {
         }
         throw IOException("zu viele Weiterleitungen")
     }
-    private fun done(u: String, size: Long, sha: String) = if (size > 0 && sha.isNotEmpty()) Source(u, size, sha) else Source(u, Gemma.SIZE, Gemma.SHA)
+    private fun done(u: String, size: Long, sha: String): Source {
+        if ((size > 0 && size != Gemma.SIZE) || (sha.isNotEmpty() && sha != Gemma.SHA)) throw IOException("Der Server liefert eine andere Fassung")
+        return Source(u, Gemma.SIZE, Gemma.SHA) }
 }
