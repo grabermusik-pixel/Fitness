@@ -1,5 +1,6 @@
 import sys, time, litert_lm as L, os
-e=L.Engine("/tmp/m.litertlm",backend=L.Backend.CPU(),max_num_tokens=4096,cache_dir="/tmp/c",vision_backend=L.Backend.CPU(),max_num_images=1)
+t0=time.time(); e=L.Engine("/tmp/m.litertlm",backend=L.Backend.CPU(),max_num_tokens=4096,cache_dir="/tmp/c",vision_backend=L.Backend.CPU(),max_num_images=1)
+print("START %.1fs"%(time.time()-t0),flush=True)
 S0="""Du bist der persönliche Fitness-Helfer in einer App. Du sprichst natürliches Deutsch und duzt.
 Regeln:
 - Beantworte genau die Frage in höchstens drei kurzen Sätzen. Der erste Satz ist die Antwort, danach der wichtigste Grund.
@@ -26,7 +27,7 @@ Dienstag, 22. Dezember, 11:05 Uhr
 Heute einen Gang runter: Gestern war anstrengend, Belastung 14,1 statt sonst 9,3. Lockere Bewegung statt hartem Training.
 [Werte]
 Tagesform: heute 75, das ist wie üblich. Gestern 68, üblich 72.
-Schlaf: letzte Nacht 5:52 Std., das ist schlechter als üblich. Nacht davor 7:10 Std., üblich 6:48 Std.
+Schlaf: letzte Nacht 5 Stunden 52 Minuten, das ist schlechter als üblich. Nacht davor 7 Stunden 10 Minuten, üblich 6 Stunden 48 Minuten
 Ruhepuls: letzte Nacht 54 bpm, das ist schlechter als üblich. Üblich 52 bpm.
 HRV: letzte Nacht 48 ms, das ist wie üblich. Üblich 50 ms.
 Stress: heute bisher 20 min, läuft noch. Gestern 143 min, das ist schlechter als üblich. Üblich 88 min.

@@ -1,5 +1,5 @@
 name: Modelltest
-on: { push: { branches: [modelltest] } }
+on: { push: { branches: [modelltest4] } }
 permissions: { contents: write }
 jobs:
   t:
@@ -12,9 +12,9 @@ jobs:
       - run: |
           set +e
           mkdir -p /tmp/out; df -h / | tail -1 > /tmp/out/log.txt; free -m >> /tmp/out/log.txt
-          curl -sSL -o /tmp/m.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm; ls -l /tmp/m.litertlm >> /tmp/out/log.txt; sha256sum /tmp/m.litertlm >> /tmp/out/log.txt
-          curl -sI https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm | grep -i "x-repo-commit\|x-linked" >> /tmp/out/log.txt
-          pip -q install litert-lm-api==0.21.0 pillow; mkdir /tmp/c; timeout 900 python t.py >> /tmp/out/log.txt 2> /tmp/e; echo "exit $?" >> /tmp/out/log.txt; tail -5 /tmp/e | cut -c1-400 >> /tmp/out/log.txt
+          curl -sSL -o /tmp/m.litertlm https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm; ls -l /tmp/m.litertlm >> /tmp/out/log.txt; sha256sum /tmp/m.litertlm >> /tmp/out/log.txt
+          curl -sI https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm | grep -i "x-repo-commit\|x-linked" >> /tmp/out/log.txt
+          pip -q install litert-lm-api==0.21.0 pillow; mkdir /tmp/c; timeout 1500 python t.py >> /tmp/out/log.txt 2> /tmp/e; echo "exit $?" >> /tmp/out/log.txt; tail -5 /tmp/e | cut -c1-400 >> /tmp/out/log.txt
       - if: always()
         run: |
-          cd /tmp/out && git init -q -b modellergebnis && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "Ergebnis ${GITHUB_SHA::7}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modellergebnis
+          cd /tmp/out && git init -q -b modell4ergebnis && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "Ergebnis ${GITHUB_SHA::7}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modell4ergebnis
