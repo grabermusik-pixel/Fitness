@@ -7,4 +7,5 @@ shot() { sleep 5; timeout 20 adb exec-out screencap -p > $O/$1.png; }
 go() { adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es route "$1" > /dev/null; }
 adb logcat -d | grep KITEST | cut -c1-600 >> $O/log.txt
 go workout:hc-rad; sleep 9; shot p1; adb shell input swipe 600 1500 600 500 700; shot p2; adb shell input swipe 600 1500 600 1500 50; shot p3
+go koerper; sleep 9; shot k1; adb shell input swipe 600 1500 600 500 700; shot k2
 adb logcat -d | grep -E "FATAL|AndroidRuntime: |Fatal signal" | head -30 | cut -c1-250 >> $O/log.txt; echo fertig >> $O/log.txt

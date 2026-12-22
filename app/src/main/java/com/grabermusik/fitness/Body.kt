@@ -103,6 +103,38 @@ object Body {
         return null
     }
 
+    /** Veränderung bis zur letzten Messung. good: günstig, ungünstig oder null = unverändert bzw. ohne Wertung */
+    data class Trend(val delta: Double, val since: String, val days: Int, val good: Boolean?)
+    /** Verglichen wird mit der Messung vor rund 4 Wochen; gibt es keine so alte, mit der ältesten davor. Fehlt nur bei einer einzigen Messung. */
+    fun trends(data: AppData): Map<String, Trend> {
+        val all = (0L..120L).map { dateMinus(today(), it) }.map { it to on(data, it) }.filter { it.second.isNotEmpty() }   // neueste zuerst
+        val goal = data.goal?.takeIf { it.type == "Gewicht" }?.target
+        val out = HashMap<String, Trend>()
+        for (m in METRICS) {
+            val (date, v) = all.firstNotNullOfOrNull { (k, x) -> x[m.key]?.let { k to it } } ?: continue
+            val older = all.mapNotNull { (k, x) -> x[m.key]?.let { k to it } }.filter { it.first < date }; if (older.isEmpty()) continue
+            val at = LocalDate.parse(date); fun age(k: String) = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(k), at).toInt()
+            val (since, v0) = older.filter { age(it.first) in 21..42 }.minByOrNull { abs(age(it.first) - 28) } ?: older.filter { age(it.first) < 21 }.maxByOrNull { age(it.first) } ?: older.first()
+            val step = if (m.dec == 0) 1.0 else 0.1; val dv = Math.round(v / step) * step - Math.round(v0 / step) * step
+            // Abstand zum Ziel: null = keine Wertung möglich
+            val (lo, hi) = range(m, data.settings)
+            fun off(x: Double): Double? = when {
+                m.key == "Gewicht" && goal != null -> abs(x - goal)
+                m.key == "Gewicht" -> data.settings.heightCm.takeIf { it > 0 }?.let { h -> val q = h / 100.0 * h / 100.0; maxOf(18.5 * q - x, x - 24.9 * q, 0.0) }
+                m.key == "BMI" && goal != null && data.settings.heightCm > 0 -> abs(x - goal / (data.settings.heightCm / 100.0 * data.settings.heightCm / 100.0))
+                lo != null && x < lo -> lo - x
+                m.better < 0 -> x - (if (lo != null && m.key != "Viszerales Fett") lo else 0.0)
+                m.better > 0 -> -x
+                lo != null && hi != null -> maxOf(x - hi, 0.0)
+                else -> null }
+            val a = off(v0); val b = off(v)
+            val good = if (abs(dv) < step / 2 || a == null || b == null || (m.better > 0 && lo != null && v < lo && v0 < lo && v == v0)) null
+                else if (m.better > 0) v > v0 else if (abs(a - b) < 1e-6) null else b < a
+            out[m.key] = Trend(if (abs(dv) < step / 2) 0.0 else dv, since, age(since), good)
+        }
+        return out
+    }
+
     fun fmt(m: M, v: Double) = v.de(m.dec) + if (m.unit.isNotEmpty()) " ${m.unit}" else ""
 
     /** Rekomposition: wie sich Fett und fettfreie Masse über ~30 Tage verändert haben. */

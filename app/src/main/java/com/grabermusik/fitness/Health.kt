@@ -650,10 +650,10 @@ class HealthRepo(private val ctx: Context) {
         }
 
         // Trainings
-        val hcWorkouts = mutableListOf<Workout>()
+        val hcWorkouts = mutableListOf<Workout>(); var gotWorkouts = false
         val basal = store.value.days.values.sortedByDescending { it.date }.firstNotNullOfOrNull { it.comp["Grundumsatz"]?.takeIf { b -> b in 900.0..3500.0 } } ?: 1750.0
         safe(errors, "Trainings") {
-            val recs = read(ExerciseSessionRecord::class, startI, endI, origin(s, "Training")); seen("Training", recs)
+            val recs = read(ExerciseSessionRecord::class, startI, endI, origin(s, "Training")); seen("Training", recs); gotWorkouts = true
             recs.forEach { r ->
                 val range = TimeRangeFilter.between(r.startTime, r.endTime)
                 val a = safe(errors, "Trainingsdetails") {
@@ -700,7 +700,7 @@ class HealthRepo(private val ctx: Context) {
         store.update { old ->
             val byId = old.workouts.associateBy { it.id }
             // Abruf fehlgeschlagen (Health Connect bremst oder Freigabe fehlt): bisherige Trainings behalten statt löschen
-            val lost = errors.any { it.startsWith("Trainings:") }; val got = hcWorkouts.map { it.id }.toSet()
+            val lost = !gotWorkouts || errors.any { it.startsWith("Trainings:") }; val got = hcWorkouts.map { it.id }.toSet()
             val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() || (lost && it.id !in got) }
             val rpe = old.workouts.associate { it.id to it.rpe }
             val merged = WorkoutMerge.dedupe((keep + hcWorkouts.map { w -> val o = byId[w.id]; w.copy(rpe = rpe[w.id], kcal = w.kcal ?: o?.kcal, distanceKm = w.distanceKm ?: o?.distanceKm, avgHr = w.avgHr ?: o?.avgHr, maxHr = w.maxHr ?: o?.maxHr) }).map { Pulse.keep(it, curves[it.id] ?: byId[it.id]) })
