@@ -73,7 +73,10 @@ object Model {
         val names = rs.flatMap { it.x.keys }.groupingBy { it }.eachCount().filter { it.value >= rs.size * 0.6 }.keys.sorted()
         if (names.isEmpty()) return null
         // Ausgangspunkt: die bisherige Gewichtung der App (Anteile, Summe 1)
-        val ref = Scores.compute(d, today(), raw = true).let { if (key == "form") it.formParts else it.sleepParts }.associate { it.name to it.weight.toDouble() }
+        // Gewichte aus den letzten Tagen mit Werten – heute fehlt die Nacht beim ersten Abgleich oft noch, dann wären alle Gewichte gleich
+        val ref = mutableMapOf<String, Double>()
+        (0L..30L).forEach { n -> val k = dateMinus(today(), n); if (names.any { it !in ref } && k in d.days)
+            Scores.compute(d, k, raw = true).let { if (key == "form") it.formParts else it.sleepParts }.forEach { p -> if (p.weight > 0) ref.putIfAbsent(p.name, p.weight.toDouble()) } }
         val tot = names.sumOf { ref[it] ?: 5.0 }
         val prior = DoubleArray(names.size) { (ref[names[it]] ?: 5.0) / tot }
         // Prüfen auf den jüngsten 25 % der Tage, die beim Lernen nicht benutzt werden
@@ -84,7 +87,9 @@ object Model {
         val newErr = mae(test.map { r -> predict(tm, r.x.map { (k, v) -> Contrib(k, 0, v.roundToInt(), "") })?.toDouble() ?: r.prior }, test.map { it.y })
         val ln = line(train)
         val oldErr = mae(test.map { ln(it.prior) }, test.map { it.y })
-        if (newErr > oldErr - 0.5) return null      // bringt nichts → bisherige Rechnung behalten
+        // Neu übernehmen nur bei klarem Vorteil; eine schon übernommene Rechnung fällt erst weg, wenn sie schlechter ist –
+        // sonst springen alle Werte an Tagen hin und her, an denen der Vorteil knapp ist
+        if (newErr > oldErr - (if (key in d.settings.models) 0.0 else 0.5)) return null
         val (beta, b) = solve(rs, names, prior)     // mit allen Tagen neu lernen
         return ScoreModel(names.indices.associate { names[it] to beta[it] }, b, rs.size, oldErr, newErr, today())
     }

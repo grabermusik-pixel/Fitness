@@ -75,7 +75,8 @@ object Situ {
     }
 
     /** Offene Rückfragen, wichtigste zuerst. */
-    fun open(a: AppData): List<Q> {
+    fun open(a1: AppData): List<Q> {
+        val a = stored(a1)
         val out = mutableListOf<Q>(); val t = today(); val y = dateMinus(t, 1); val now = LocalTime.now().hour
         val td = a.day(t); val yd = a.day(y)
         // Kein Schlaf und kein Hinweis auf eine durchgemachte Nacht: Ring nicht getragen?
@@ -114,7 +115,8 @@ object Situ {
 
     /** Antwort speichern und die Auswertung entsprechend anpassen. „skip“ heißt weggeklickt. */
     fun answer(a0: AppData, id: String, ans: String): AppData {
-        var a = a0.copy(asked = (a0.asked + (id to ans)).toList().takeLast(200).toMap())
+        // „Nicht mehr fragen“ darf beim Aufräumen alter Antworten nicht verloren gehen
+        var a = a0.copy(asked = (a0.asked + (id to ans)).toList().let { l -> (l.filter { it.first == "fahrt:aus" } + l.filter { it.first != "fahrt:aus" }.takeLast(200)).toMap() })
         if (id.startsWith("fahrt:") && ans == "aus") a = a.copy(asked = a.asked + ("fahrt:aus" to "1"))
         val key = id.substringAfter(':'); val t = today(); val y = dateMinus(t, 1)
         when (id.substringBefore(':')) {
@@ -162,6 +164,16 @@ object Situ {
             energy = td.energy ?: yd.energy, hrLast = td.hrLast ?: yd.hrLast, hrLastAt = td.hrLastAt ?: yd.hrLastAt)
         return a.copy(days = a.days + (t to m))
     }
+
+    /**
+     * Daten ohne die Nacht-Ansicht: Läuft der Tag nach Mitternacht weiter, steckt „gestern“ zweimal in den Daten (als gestern und als heute).
+     * Alles, was über mehrere Tage rechnet, nimmt diese Fassung – sonst zählt der Tag doppelt.
+     */
+    fun stored(a: AppData): AppData = if (a.days[today()]?.carry == true) a.copy(days = a.days - today()) else a
+    /** Der Tag, um den es gerade geht: nach Mitternacht (Tag läuft weiter) noch gestern. */
+    fun currentDate(a: AppData): String = if (a.days[today()]?.carry == true) dateMinus(today(), 1) else today()
+    /** Einschlafzeit auf einer durchgehenden Skala: 23,5 = 23:30, 28 = 4 Uhr, 37 = 13 Uhr (Hauptschlaf erst am nächsten Tag). */
+    fun bed(d: Day): Double? = d.bedH?.let { b -> val x = if (b < 12) b + 24 else b; val w = d.wakeH; if (x < 24 && w != null && w > x) x + 24 else x }
 
     /** Erklärung zum Tag aus deinen Angaben – ändert keine Bewertung. */
     fun note(a: AppData, date: String): String? = when {

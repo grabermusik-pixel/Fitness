@@ -216,7 +216,7 @@ fun MonitorScreen(vm: MainVm, d: AppData, nav: Nav) {
                 Box(Modifier.size(14.dp).clip(RoundedCornerShape(7.dp)).background(if (m.level == 0) p.accent else p.warn)); Spacer(Modifier.width(12.dp))
                 Column {
                     T(when (m.level) { 2 -> "Deutliche Anzeichen"; 1 -> "Leichte Anzeichen"; else -> "Heute: keine Anzeichen" }, 16, FontWeight.SemiBold)
-                    Lbl(m.looksLike?.let { "Sieht aus wie nach: $it" } ?: "Verglichen mit deinem Normalbereich der letzten 14 Tage.")
+                    Lbl(m.looksLike?.let { if (it.startsWith("Möglicher Grund")) it else "Sieht aus wie nach: $it" } ?: "Verglichen mit deinem Normalbereich der letzten 14 Tage.")
                 }
             }
         }

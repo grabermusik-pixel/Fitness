@@ -19,7 +19,8 @@ object Activity {
         val z = d.zoneMin; if (z.size != 5) return null
         return (z[0] + z[1] + 2 * (z[2] + z[3] + z[4])).toInt()
     }
-    fun cardioWeek(data: AppData): Cardio {
+    fun cardioWeek(data0: AppData): Cardio {
+        val data = Situ.stored(data0)
         val per = (0L..6L).map { monday().plusDays(it) }.map { day -> if (day.isAfter(LocalDate.now())) null else zoneMinutes(data.day(day.toString())) ?: 0 }
         return Cardio(per.filterNotNull().sum(), Daily.base(data, "Aktivzonen").toInt(), per)
     }
@@ -33,7 +34,10 @@ object Activity {
         val now = if (d.date == today() && !d.carry) java.time.LocalTime.now().hour else 24
         // Nur Stunden, die schon vorbei sind oder gerade laufen, zählen mit
         if (d.hourSteps.sum() == 0) return null       // Tag ohne Schrittdaten ist unbekannt, nicht „nie bewegt“
-        val hs = (9..17).map { h -> if (h > now) null else d.hourSteps[h] >= 100 }
+        // Stunden im Schlaf (nach einer langen Nacht) und die laufende, noch nicht bewegte Stunde zählen nicht als verpasst
+        val wake = d.wakeH?.toInt() ?: 0
+        val hs = (9..17).map { h -> val m = d.hourSteps[h] >= 100; if (h > now || (!m && (h == now || h <= wake))) null else m }
+        if (hs.all { it == null }) return null
         return Hourly(hs.count { it == true }, hs.count { it != null }.coerceAtLeast(1), hs)
     }
 
@@ -86,7 +90,8 @@ object Activity {
 
 /** Ein Training, auch wenn es mehrere Geräte aufgezeichnet haben. Vorrang: eigene Aufzeichnung, dann Uhr, dann Ring. */
 object WorkoutMerge {
-    private fun rank(w: Workout) = when { w.id.startsWith("oura-") -> 2; !w.id.startsWith("hc-") -> 0; w.source == "Oura" -> 2; else -> 1 }
+    // Das Studio-Protokoll enthält Sätze und deine Einschätzung – es darf nicht von der gleichzeitigen Uhr-Aufzeichnung verdrängt werden
+    private fun rank(w: Workout) = when { w.id.startsWith("studio-") -> -1; w.id.startsWith("oura-") -> 2; !w.id.startsWith("hc-") -> 0; w.source == "Oura" -> 2; else -> 1 }
     private fun end(w: Workout) = w.start + (w.durationMin * 60_000).toLong()
     fun dedupe(list: List<Workout>): List<Workout> {
         val out = mutableListOf<Workout>()

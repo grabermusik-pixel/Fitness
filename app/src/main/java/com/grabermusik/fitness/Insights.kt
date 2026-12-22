@@ -31,6 +31,9 @@ object Insights {
         val radar = Scores.monitor(data, date).level
         if (radar >= 2) return StrainTarget(0.0, 5.0, "Dein Körper ist belastet – heute nur Ruhe und leichte Bewegung")
         if (radar == 1 && base.high > 10.0) return StrainTarget(6.0, 10.0, "Erste Anzeichen von Belastung – heute locker bleiben")
+        // Gleicher Ruhetag wie beim Aktivitätsziel – sonst heißt es dort „Ruhetag“ und hier „normales Training“
+        if (data.settings.adaptGoals && LocalDate.parse(date).dayOfWeek.value == data.settings.restDay && base.high > 6.0)
+            return StrainTarget(0.0, 6.0, "Heute ist dein Ruhetag – leichte Bewegung reicht")
         if (date != today()) return base
         val ratio = status(data).ratio
         return when {
@@ -42,7 +45,8 @@ object Insights {
 
     // ---------------- Trainingszustand (wie Garmin)
     data class Status(val name: String, val text: String, val acute: Double, val chronic: Double, val ratio: Double?, val focus: List<Double>, val recoveryH: Int, val vo2: Double?, val vo2Estimated: Boolean)
-    fun status(data: AppData): Status {
+    fun status(data0: AppData): Status {
+        val data = Situ.stored(data0)
         // Nur Tage, an denen die Uhr getragen wurde: ein Tag ohne Uhr ist „unbekannt“, kein Ruhetag.
         // Der laufende Tag zählt erst ab dem Abend mit, sonst sieht jeder Vormittag wie ein Einbruch aus.
         val first = if (java.time.LocalTime.now().hour >= 19) 0L else 1L
@@ -72,7 +76,7 @@ object Insights {
         // Erholungszeit: abklingende Belastung der letzten 3 Tage, verlängert bei schlechter Tagesform
         val hourNow = java.time.LocalTime.now().hour
         var load = 0.0
-        (0L..2L).forEach { n -> val tr = d(data, n).trimpAll ?: 0.0; val hoursAgo = n * 24 + (hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
+        (0L..2L).forEach { n -> val tr = d(data, n).trimpAll ?: 0.0; val hoursAgo = (n * 24 + hourNow - 12).coerceAtLeast(0); load += tr * exp(-hoursAgo / 30.0) }
         val form = d(data, 0).form ?: 75
         val rec = (load * 0.35 * (1.6 - form / 100.0) - 6).coerceIn(0.0, 72.0).roundToInt()
         val vo2m = (0L..89L).firstNotNullOfOrNull { d(data, it).vo2 } ?: (0L..179L).firstNotNullOfOrNull { d(data, it).oVo2 }
@@ -147,11 +151,11 @@ object Insights {
         if (wakes.size < 3) return null
         val wake = wakes[wakes.size / 2]
         val goal = Daily.base(data, "Schlaf")
-        val debt = (0L..6L).mapNotNull { e.sleep(d(data, it)) }.sumOf { (goal - it).coerceAtLeast(0.0) } / 7
+        val debt = (0L..6L).map { d(data, it) }.filterNot { Situ.nightPending(data, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + Daily.napTotal(data, x.date) } }.sumOf { (goal - it).coerceAtLeast(0.0) } / 7
         val need = goal + debt.coerceAtMost(60.0)
         val lat = (0L..13L).mapNotNull { e.latency(d(data, it)) }.avg() ?: 15.0
         val awake = (0L..13L).mapNotNull { e.awake(d(data, it)) }.avg()?.coerceAtMost(60.0) ?: 30.0
-        val usual = (0L..13L).mapNotNull { d(data, it).bedH?.let { b -> if (b < 12) b + 24 else b } }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }
+        val usual = (0L..13L).mapNotNull { Situ.bed(d(data, it)) }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }
         val lo = maxOf(21.0, usual - 1.5)
         val bed = (wake + 24 - (need + lat.coerceAtMost(40.0) + awake * 0.6) / 60).coerceIn(minOf(lo, 27.0), minOf(28.0, maxOf(lo, usual + 1.0)))
         return Bedtime(bed - 0.25, bed + 0.25, need, debt, wake)
@@ -202,15 +206,16 @@ object Insights {
     data class Bank(val curve: List<Double?>, val start: Double, val now: Double, val load: Double, val stress: Double, val base: Double, val rec: Double, val nap: Double)
     fun energyBank(d: Day, start: Double, isToday: Boolean, napMin: Double = d.napMin ?: 0.0, napEnd: Int? = d.napText?.substringAfterLast('–')?.substringBefore(':')?.toIntOrNull()): Bank? {
         if (d.hourLoad.size != 24) return null
-        val wake = (d.wakeH ?: 7.0).toInt().coerceIn(3, 12)
+        val wake = (d.wakeH ?: 7.0).toInt().coerceIn(0, 23)      // echte Aufwachzeit, auch nach einer langen Nacht
         val t = java.time.LocalTime.now()
-        val end = if (isToday) t.hour else 23
+        val live = isToday && !d.carry                          // läuft der Vortag weiter, ist er bis 24 Uhr vollständig
+        val end = if (live) t.hour else 23
         val napHour = napEnd
         val napGain = (napMin * 0.2).coerceAtMost(30.0)
         var e = start; var load = 0.0; var stress = 0.0; var base = 0.0; var rec = 0.0; var nap = 0.0
         val curve = MutableList<Double?>(24) { null }
         for (h in wake..end) {
-            val frac = if (isToday && h == end) t.minute / 60.0 else 1.0
+            val frac = if (live && h == end) t.minute / 60.0 else 1.0
             val b = 1.3 * frac; val l = d.hourLoad[h] * 0.22; val s = d.hourStress.getOrElse(h) { 0.0 } * 0.08; val r = d.hourRec.getOrElse(h) { 0.0 } * 0.03
             base += b; load += l; stress += s; rec += r
             e = e - b - l - s + r

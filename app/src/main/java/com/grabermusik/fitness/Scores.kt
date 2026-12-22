@@ -77,6 +77,11 @@ object Scores {
         fun cal(key: String, v: Int?): Int? = if (raw || v == null) v else data.settings.calib[key]?.takeIf { it.size >= 2 }?.let { (it[0] + it[1] * v).roundToInt().coerceIn(0, 100) } ?: v
         val e = Eff(data.settings, data)
         val d = data.day(date)
+        if (d.carry) {
+            // Anzeige nach Mitternacht: Bausteine vom laufenden Tag (gestern), Energie vom aktuellen Stand
+            val r = compute(Situ.stored(data), dateMinus(date, 1), raw); val diff = (r.energy ?: 0) - (d.energy ?: r.energy ?: 0)
+            return r.copy(energy = d.energy ?: r.energy, energyParts = if (diff > 0) r.energyParts + Contrib("Seit Mitternacht wach", 0, diff, "−$diff") else r.energyParts)
+        }
         if (Situ.nightPending(data, date)) {
             // Nach Mitternacht, die Nacht kommt erst noch: keine Werte aus einem kurzen Schlafstück. Die Energie läuft vom Vorabend weiter.
             val en0 = mutableListOf<Contrib>(); var energy0: Int? = null
@@ -118,7 +123,6 @@ object Scores {
             f += Contrib("Zeit im Erholungszustand", 7, clamp(if (min >= 180) 100.0 else 40 + (min - 60).coerceAtLeast(0.0) / 120 * 60).roundToInt(),
                 "${hm(min)} Std.")
         }
-        // Nächtliche Atmung: Sauerstoffsättigung vom Ring
         // Nächtliche Atmung: wie bei Oura über den Atemaussetzer-Index, sonst über die Sauerstoffsättigung
         if (d.bdi != null) d.bdi.let { b -> f += Contrib("Nächtliche Atmung", 4, clamp(if (b < 5) 100.0 else 100 - (b - 5) * 6).roundToInt(),
             when { b < 5 -> "Konstant"; b < 15 -> "Überwiegend konstant"; b < 30 -> "Schwankend"; else -> "Stark schwankend" }) }
@@ -190,10 +194,11 @@ object Scores {
 
         val en = mutableListOf<Contrib>()
         var energy: Int? = null
-        if (awakeAllNight && date == today()) {
+        if (awakeAllNight) {
             // Ohne Schlaf wurde nichts aufgeladen: das Energie-Konto von gestern läuft den ganzen Tag weiter
+            // (auch rückblickend – sonst springt der Wert am nächsten Tag nach oben)
             val y = data.days[dateMinus(date, 1)]?.energy ?: 40
-            val now = LocalTime.now(); var drain = 0.0
+            val now = if (date == today()) LocalTime.now() else LocalTime.of(23, 59); var drain = 0.0
             for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
                 drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
             val napGain = (nap * 0.2).coerceAtMost(30.0)
@@ -208,8 +213,10 @@ object Scores {
             val startScores = min(100.0, 0.6 * (form ?: sleep!!) + 0.4 * (sleep ?: form!!) + 5)
             val sleepH = (e.sleep(d) ?: 0.0) / 60
             val carried = data.days[dateMinus(date, 1)]?.energy?.takeIf { sleepH > 0 }?.let { prev ->
-                val lateH = d.bedH?.let { if (it >= 24) it - 24 else 0.0 } ?: 0.0
-                clamp(prev - 1.3 * lateH + sleepH * 9 * ((sleep ?: form ?: 70) / 100.0)) }
+                val lateH = Situ.bed(d)?.let { if (it >= 24) it - 24 else 0.0 } ?: 0.0
+                // wach nach Mitternacht: Belastung und Stress dieser Stunden zehren genauso wie am Tag
+                val lateUse = (0 until lateH.toInt().coerceAtMost(24)).sumOf { h -> d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+                clamp(prev - 1.3 * lateH - lateUse + sleepH * 9 * ((sleep ?: form ?: 70) / 100.0)) }
             val start = if (carried != null) (startScores + carried) / 2 else startScores
             val act = (d.activeKcal ?: 0.0) / 30 + (d.activeMin ?: 0.0) * 0.15
             val wake = d.wakeH ?: 7.0
@@ -233,6 +240,21 @@ object Scores {
             en += Contrib("Aktivität", 0, act.roundToInt(), "−${act.roundToInt()}")
             en += Contrib("Wachzeit", 0, time.roundToInt(), "−${time.roundToInt()}")
             if (nap > 0) en += Contrib("Nickerchen", 0, napGain.coerceIn(0.0, 100.0).roundToInt(), "+${napGain.roundToInt()}")
+            }
+        } else if (d.hourLoad.size == 24 && (date != today() || LocalTime.now().hour >= 12 || data.asked["schlaf:$date"] == "ringlos")) {
+            // Nacht ohne Messung (Ring nicht getragen): Startwert aus deinem Schnitt der letzten 14 Tage, damit das Konto nicht abreißt
+            val fa = (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.form?.toDouble() }; val sa = (1L..14L).mapNotNull { data.days[dateMinus(date, it)]?.sleepScore?.toDouble() }
+            if (fa.size >= 3 && sa.size >= 3) {
+                val start = min(100.0, 0.6 * fa.average() + 0.4 * sa.average() + 5); val ni = Daily.napInfo(data, date)
+                Insights.energyBank(d, start, date == today(), ni.first, ni.second)?.let { b ->
+                    energy = b.now.roundToInt()
+                    en += Contrib("Start am Morgen", 0, start.roundToInt(), "≈ ${start.roundToInt()} % (Nacht ohne Messung)")
+                    en += Contrib("Belastung", 0, b.load.roundToInt(), "−${b.load.roundToInt()}")
+                    en += Contrib("Stress", 0, b.stress.roundToInt(), "−${b.stress.roundToInt()}")
+                    en += Contrib("Wachzeit", 0, b.base.roundToInt(), "−${b.base.roundToInt()}")
+                    if (b.rec >= 0.5) en += Contrib("Erholung tagsüber", 0, b.rec.roundToInt(), "+${b.rec.roundToInt()}")
+                    if (b.nap > 0) en += Contrib("Nickerchen", 0, b.nap.coerceAtMost(100.0).roundToInt(), "+${b.nap.roundToInt()}")
+                }
             }
         } else if (date == today() && LocalTime.now().hour < 15) {
             // Noch nicht geschlafen (lange Nacht, Auftritt): das Energie-Konto von gestern läuft weiter, statt leer zu bleiben
@@ -301,6 +323,8 @@ object Scores {
     @Volatile private var monCache: Triple<Any, String, Monitor>? = null
     @Volatile private var monJournal: Any? = null
     fun monitor(data: AppData, date: String): Monitor {
+        // Nach Mitternacht läuft der Vortag weiter: sein Befund gilt, er zählt nicht als zusätzliche Nacht
+        if (data.days[date]?.carry == true) return monitor(Situ.stored(data), dateMinus(date, 1))
         monCache?.let { (k, dt, m) -> if (k === data.days && monJournal === data.journal && dt == date) return m }
         return monitorCalc(data, date).also { monCache = Triple(data.days, date, it); monJournal = data.journal }
     }

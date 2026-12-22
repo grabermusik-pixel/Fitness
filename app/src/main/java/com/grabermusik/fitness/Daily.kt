@@ -56,14 +56,17 @@ object Daily {
     fun factor(d: AppData, date: String = today()): Double {
         if (!d.settings.adaptGoals) return 1.0
         if (LocalDate.parse(date).dayOfWeek.value == d.settings.restDay) return 0.6
-        val f = d.day(date).form ?: return 1.0
         // Zeigt das Health Radar Belastung (z. B. erhöhte Temperatur), sinkt das Ziel – egal wie gut die Tagesform aussieht
+        // und auch dann, wenn für heute noch keine Tagesform da ist (gestriger Befund gilt weiter)
         val radar = Scores.monitor(d, date).level
         if (radar >= 2) return 0.7
+        val f = d.day(date).form ?: return if (radar == 1) 0.85 else 1.0
         if (radar == 1) return minOf(0.85, when { f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 })
         return when { f >= 85 -> 1.1; f >= 70 -> 1.0; f >= 55 -> 0.85; else -> 0.7 }
     }
-    fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() } ?: personalKcal(d, key) ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
+    /** Steht das Kalorienziel noch auf der Werkseinstellung, gilt es nicht als „eigenes Ziel“ – dann zählt dein persönlicher Schnitt. */
+    fun ownKcalGoal(d: AppData) = d.settings.goals["Aktive Kalorien"]?.let { it > 0 && it != DEFAULT_GOALS["Aktive Kalorien"] } == true
+    fun base(d: AppData, key: String) = (d.settings.goals[key]?.takeIf { it > 0 && it.isFinite() && (key != "Aktive Kalorien" || ownKcalGoal(d)) } ?: personalKcal(d, key) ?: DEFAULT_GOALS[key] ?: mapOf("Trainingstage" to 3.0, "Aktivzonen" to 150.0)[key] ?: 1.0)
     /** Ohne eigenes Kalorienziel: wie Oura aus dem eigenen 60-Tage-Schnitt (rund das 1,35-Fache), auf 25 gerundet */
     private fun personalKcal(d: AppData, key: String): Double? {
         if (key != "Aktive Kalorien") return null
@@ -100,8 +103,8 @@ object Daily {
         val why = when {
             rest && d.settings.adaptGoals -> "Heute ist dein Ruhetag. Leichte Bewegung reicht, dein Ziel ist entsprechend niedriger."
             !d.settings.adaptGoals -> "Dein Aktivitätsziel ist fest eingestellt."
-            f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
             Scores.monitor(d, date).level >= 1 -> "Dein Aktivitätsziel ist heute niedriger, weil das Health Radar Anzeichen von Belastung zeigt."
+            f == null -> "Dein Aktivitätsziel richtet sich nach deinem Basiswert."
             f >= 85 -> "Dein Aktivitätsziel liegt über deinem Basiswert, weil deine Tagesform optimal ist."
             f >= 70 -> "Das heutige Aktivitätsziel entspricht deinem Basiswert, da deine Tagesform gut ist."
             else -> "Dein Aktivitätsziel ist heute niedriger, damit sich dein Körper erholen kann."
@@ -112,7 +115,9 @@ object Daily {
     data class Part(val name: String, val score: Int, val value: String)
     /** Aktivitätsbewertung 0–100 aus sechs Bausteinen über die letzten 7 Tage */
     fun activityScore(d: AppData, date: String = today()): Pair<Int, List<Part>>? {
-        val days = (0L..6L).map { dd(d, date, it) }
+        // Läuft der Tag nach Mitternacht weiter, ist „gestern“ derselbe Tag – nicht doppelt zählen
+        val offs = if (d.day(date).carry) listOf(0L) + (2L..7L) else (0L..6L).toList()
+        val days = offs.map { dd(d, date, it) }
         if (days.none { it.steps != null || it.activeKcal != null }) return null
         val parts = mutableListOf<Part>()
         // Tagesziele erreichen
@@ -121,17 +126,19 @@ object Daily {
         val nowShare = if (date == today() && !d.day(date).carry) java.time.LocalTime.now().let { n -> val w = (d.day(date).wakeH ?: 7.0).coerceIn(4.0, 15.0)
             ((n.hour + n.minute / 60.0 - w) / (maxOf(22.0, w + 12).coerceAtMost(24.0) - w)).coerceIn(0.1, 1.0) } else 1.0
         // Tage ohne Messung (keine Kalorien) sind unbekannt und zählen nicht als verfehlt
-        val hit = (0L..6L).mapNotNull { i -> val x = dd(d, date, i); if (x.activeKcal == null && i > 0) null
+        val hit = offs.mapNotNull { i -> val x = dd(d, date, i); if (x.activeKcal == null && i > 0) null
             else ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
-        val full = (0L..6L).count { i -> val x = dd(d, date, i); (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
-        parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von 7 Tagen")
+        val full = days.count { x -> (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
+        parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von ${hit.size} Tagen")
         // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr
         val hourly = days.mapNotNull { Activity.hourly(it) }.takeIf { it.isNotEmpty() }
-        hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), "${h.first().done} von ${h.first().of} Stunden bisher") }
+        val hToday = Activity.hourly(days.first())
+        hourly?.let { h -> val r = h.map { it.done / it.of.toDouble() }.average(); parts += Part("Regelmäßig bewegen", (r * 100).roundToInt(), hToday?.let { "${it.done} von ${it.of} Stunden bisher" } ?: "Heute noch offen") }
         // Aktiv bleiben: lange Sitzphasen
         val t = d.day(date)
-        if (t.hourSteps.size == 24) {
-            val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today() && !t.carry) java.time.LocalTime.now().hour else 22
+        if (t.hourSteps.size == 24 && t.hourSteps.sum() > 0) {      // ohne Schrittdaten unbekannt, nicht „den ganzen Tag ruhig“
+            // die laufende Stunde ist noch nicht vorbei und zählt nicht als ruhig
+            val wake = (t.wakeH ?: 7.0).toInt().coerceIn(0, 21); val now = if (date == today() && !t.carry) java.time.LocalTime.now().hour - 1 else 22
             val idle = (wake + 1..minOf(now, 22)).count { t.hourSteps[it] < 100 }
             // Wie bei Oura: einige ruhige Stunden gehören zu jedem Tag. Bis 4 Std. volle Punkte, danach 9 je weitere Stunde.
             parts += Part("Aktiv bleiben", (100 - (idle - 4).coerceAtLeast(0) * 9).coerceIn(0, 100), "$idle Std. ruhig")
@@ -148,8 +155,10 @@ object Daily {
         parts += Part("Trainingsumfang", (zm.sum() / zGoal * 100).roundToInt().coerceAtMost(100), "${zm.sum()} von ${zGoal.roundToInt()} Min.")
         // Erholungszeit: mindestens ein ruhiger Tag
         // Nur Tage mit Messung zählen als ruhig – ein Tag ohne Uhr ist unbekannt, kein Ruhetag. Heute zählt erst am Abend mit.
+        // Ein Spaziergang ist kein Training: er nimmt dem Tag nicht die Erholung, solange die Belastung niedrig bleibt
+        val hard = d.workouts.filter { w -> listOf("geh", "spazier", "walk").none { w.sport.contains(it, true) } }.map { java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toString() }.toSet()
         val rest = days.withIndex().count { (i, x) -> (i > 0 || date != today() || java.time.LocalTime.now().hour >= 20) &&
-            x.trimpAll != null && Brain.watchWorn(x) && (Insights.strain(x.trimpAll) ?: 0.0) < 6 && x.date !in wDays }
+            x.trimpAll != null && Brain.watchWorn(x) && (Insights.strain(x.trimpAll) ?: 0.0) < 6 && x.date !in hard }
         parts += Part("Erholungszeit", if (rest >= 1) 100 else 60, "$rest ruhige Tage")
         // Gewichte nach Namen – fehlt ein Baustein (keine Stundenwerte), verrutschen die übrigen sonst
         val w = mapOf("Tagesziele erreichen" to 25, "Regelmäßig bewegen" to 15, "Aktiv bleiben" to 15, "Trainingshäufigkeit" to 15, "Trainingsumfang" to 20, "Erholungszeit" to 10)
@@ -173,7 +182,8 @@ object Daily {
     }
     /** Schlafzeitenkonstanz über 14 Tage */
     fun regularity(d: AppData, date: String = today()): Triple<String, Int, List<Double>>? {
-        val beds = (13L downTo 0L).mapNotNull { dd(d, date, it).bedH }
+        val s0 = Situ.stored(d)
+        val beds = (13L downTo 0L).mapNotNull { Situ.bed(dd(s0, date, it)) }
         if (beds.size < 5) return null
         val s = sd(beds)
         val score = (100 - s * 60).roundToInt().coerceIn(0, 100)
@@ -216,9 +226,11 @@ object Daily {
     }
     private fun n1(v: Double) = String.format(java.util.Locale.GERMANY, "%.1f", v)
 
-    fun sleepDebt(d: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
+    fun sleepDebt(d0: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
+        val d = Situ.stored(d0)
         val e = Eff(d.settings, d); val goal = d.settings.goals["Schlaf"] ?: 480.0
-        val per = (13L downTo 0L).map { dd(d, date, it) }.mapNotNull { x -> e.sleep(x)?.let { it + napTotal(d, x.date) } }
+        // steht die Nacht noch aus (nur eingenickt), zählt der neue Tag noch nicht
+        val per = (13L downTo 0L).map { dd(d, date, it) }.filterNot { Situ.nightPending(d, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + napTotal(d, x.date) } }
         if (per.size < 5) return null
         var debt = 0.0; val series = mutableListOf<Double>()
         per.forEach { s -> debt = (debt + (goal * 0.9 - s)).coerceAtLeast(0.0); series += debt }
@@ -232,9 +244,9 @@ object Daily {
         return if (abs(v - base.average()) <= maxOf(0.8, 1.5 * sd(base))) "Konstant" else "Verändert"
     }
 
-    /** Vorherrschende Stufe tagsüber (8–22 Uhr) aus der Stresskurve eines Tages */
+    /** Vorherrschende Stufe aller wachen Stunden eines Tages (die Kurve enthält keinen Schlaf) */
     fun dayStress(d: AppData, date: String): Int? {
-        val c = d.day(date).stressCurve.drop(32).take(56).filter { it >= 0 }; if (c.size < 8) return null
+        val c = d.day(date).stressCurve.filter { it >= 0 }; if (c.size < 8) return null
         return c.average().roundToInt().coerceIn(0, 3)
     }
 
@@ -298,9 +310,10 @@ object Daily {
     fun gaps(d: AppData, now: java.time.LocalTime = java.time.LocalTime.now()): List<Gap> {
         val t = d.day(today()); val out = mutableListOf<Gap>()
         val hourNow = now.hour
-        if (today() in d.noSleep && t.sleepMin == null) out += Gap("Nacht durchgemacht erkannt – Schlaf zählt heute als 0", null, "geschlafen")
-        else if (d.asked["schlaf:${today()}"] == "ringlos" && t.sleepMin == null) out += Gap("Ring letzte Nacht nicht getragen – heute ohne Schlafwert und Tagesform", null)
-        else if (hourNow >= 9 && t.sleepMin == null) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
+        val noSl = t.sleepMin == null && t.oSleepMin == null
+        if (today() in d.noSleep && noSl) out += Gap("Nacht durchgemacht erkannt – Schlaf zählt heute als 0", null, "geschlafen")
+        else if (d.asked["schlaf:${today()}"] == "ringlos" && noSl) out += Gap("Ring letzte Nacht nicht getragen – heute ohne Schlafwert und Tagesform", null)
+        else if (hourNow >= 9 && noSl) out += Gap("Schlaf noch nicht da – öffne kurz die Oura-App, dann kommt er an", "quellen")
         if (d.lastSync > 0 && System.currentTimeMillis() - d.lastSync > 6 * 3600_000L) out += Gap("Letzter Abgleich vor über 6 Stunden – zum Aktualisieren nach unten ziehen", null)
         return out
     }

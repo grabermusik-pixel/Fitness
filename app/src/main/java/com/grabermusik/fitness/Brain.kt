@@ -28,7 +28,7 @@ object Brain {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     /** Wurde die Uhr an dem Tag getragen? Sonst sind Schritte, Belastung und Stress keine Null, sondern unbekannt. */
     fun watchWorn(d: Day) = d.hourHr.count { it > 0 } >= 5 || d.hourSteps.count { it > 0 } >= 4
-    private fun lateBed(n: Day): Double? = n.bedH?.let { (if (it < 12) it + 24 else it) - 23.0 }
+    private fun lateBed(n: Day): Double? = Situ.bed(n)?.minus(23.0)
     private fun eveningWorkout(a: AppData, d: Day): Double {
         val day = LocalDate.parse(d.date)
         return if (a.workouts.any { w -> val z = Instant.ofEpochMilli(w.start + (w.durationMin * 60000).toLong()).atZone(zone); z.toLocalDate() == day && z.hour >= 19 && w.durationMin >= 15 }) 1.0 else 0.0
@@ -162,19 +162,24 @@ object Brain {
 
         // 1) Körper kämpft mit etwas: Temperatur + Herz/Atmung zeigen gemeinsam in dieselbe Richtung
         val body = listOf((zr ?: 0.0) >= 1.0, (zh ?: 0.0) <= -1.0, (zp ?: 0.0) >= 1.0).count { it }
-        if (temp != null && temp >= 0.4 && body >= 1)
-            out += Finding("Dein Körper arbeitet gegen etwas", "Erhöhte Temperatur zusammen mit ${if (body >= 2) "mehreren auffälligen Nachtwerten" else "einem auffälligen Nachtwert"} – das Muster passt zu einem Infekt oder starker Belastung. Heute schonen, viel trinken, früh schlafen.",
-                listOfNotNull("Temperatur +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh), ev("Atmung", resp, "/min", zp)), 2, "monitor")
-        else if (temp != null && temp >= 0.4 && (1L..3L).takeWhile { (a.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }.count() >= 2)
-            // mehrere Nächte in Folge erhöht: das ist kein warmes Schlafzimmer mehr – gleiche Aussage wie das Health Radar
-            out += Finding("Temperatur seit ${(1L..6L).takeWhile { (a.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }.count() + 1} Nächten erhöht", "Puls, HRV und Atmung sind noch unauffällig, aber die Temperatur bleibt oben. Das spricht dafür, dass dein Körper mit etwas beschäftigt ist – ruhig angehen, bis sie wieder sinkt.",
-                listOfNotNull("Temperatur heute +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh)), 2, "monitor")
-        else if (temp != null && temp >= 0.4)
-            out += Finding("Temperatur erhöht, sonst ruhig", "Puls, HRV und Atmung sind unauffällig. Oft steckt ein warmes Schlafzimmer, Alkohol oder ein spätes Essen dahinter – beobachten.",
-                listOfNotNull("Temperatur +${n1(temp)} °C", ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh)), 1, "monitor")
-        else if (body >= 2)
-            out += Finding("Nachtwerte auffällig", "Mehrere Werte weichen gleichzeitig von deinem Üblichen ab, ohne erhöhte Temperatur. Das spricht eher für Belastung oder Stress als für einen Infekt.",
-                listOfNotNull(ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh), ev("Atmung", resp, "/min", zp)), 1, "form")
+        // Die Stufe kommt vom Health Radar, damit beide dasselbe sagen – hier wird nur erklärt, woran es liegt
+        val radar = Scores.monitor(a, date).level
+        val warm = if (temp != null && temp >= 0.4) (1L..6L).takeWhile { (a.days[dateMinus(date, it)]?.tempDev ?: 0.0) >= 0.4 }.count() + 1 else 0
+        val evid = listOfNotNull(temp?.let { "Temperatur ${if (it >= 0) "+" else "−"}${n1(abs(it))} °C" }, ev("Ruhepuls", rhr, "bpm", zr), ev("HRV", hrv, "ms", zh), ev("Atmung", resp, "/min", zp))
+        when {
+            radar >= 2 && temp != null && temp >= 0.3 && body >= 1 ->
+                out += Finding("Dein Körper arbeitet gegen etwas", "Erhöhte Temperatur zusammen mit ${if (body >= 2) "mehreren auffälligen Nachtwerten" else "einem auffälligen Nachtwert"} – das Muster passt zu einem Infekt oder starker Belastung. Heute schonen, viel trinken, früh schlafen.", evid, 2, "monitor")
+            radar >= 2 && warm >= 3 ->
+                out += Finding("Temperatur seit $warm Nächten erhöht", "Puls, HRV und Atmung sind noch unauffällig, aber die Temperatur bleibt oben. Das spricht dafür, dass dein Körper mit etwas beschäftigt ist – ruhig angehen, bis sie wieder sinkt.", evid, 2, "monitor")
+            radar >= 2 && warm >= 1 ->
+                out += Finding("Temperatur deutlich erhöht", "Puls, HRV und Atmung sind noch unauffällig. So eine Abweichung ist trotzdem ein klares Zeichen – heute ruhig angehen und beobachten, ob sie morgen wieder sinkt.", evid, 2, "monitor")
+            warm >= 1 ->
+                out += Finding(if (body >= 1) "Temperatur leicht erhöht" else "Temperatur erhöht, sonst ruhig", (if (body >= 1) "Ein Nachtwert weicht ebenfalls leicht ab. " else "Puls, HRV und Atmung sind unauffällig. ") + "Oft steckt ein warmes Schlafzimmer, Alkohol oder ein spätes Essen dahinter – beobachten.", evid, 1, "monitor")
+            temp == null && radar >= 1 && body < 2 ->
+                out += Finding("Temperatur von heute fehlt noch", "Gestern war sie erhöht. Bis der neue Wert da ist, gilt der Befund weiter.", evid, radar, "monitor")
+            radar >= 1 || body >= 2 ->
+                out += Finding("Nachtwerte auffällig", "Mehrere Werte weichen gleichzeitig von deinem Üblichen ab" + (if (temp != null && temp < 0.3) ", ohne erhöhte Temperatur. Das spricht eher für Belastung oder Stress als für einen Infekt." else ". Heute ruhiger angehen."), evid, maxOf(1, radar), if (radar >= 1) "monitor" else "form")
+        }
 
         // 2) Training wirkt nach
         if ((zs ?: 0.0) >= 1.0 && ((zh ?: 0.0) <= -0.7 || (zr ?: 0.0) >= 0.7))
@@ -198,7 +203,7 @@ object Brain {
                 listOfNotNull(y.stressNet?.let { "Stress gestern ${it.roundToInt()} Min." }, "Schlafwert ${t.sleepScore}"), 1, "atem")
 
         // 5b) Langzeit-Stress über vier Wochen
-        if (date == today()) Daily.longStress(a)?.takeIf { it.level == 2 }?.let { ls ->
+        if (date >= dateMinus(today(), 1)) Daily.longStress(a)?.takeIf { it.level == 2 }?.let { ls ->
             out += Finding("Stress sammelt sich an", ls.text, ls.parts.map { it.first + ": " + it.second }, 1, "stress") }
 
         // 6) Schlafdefizit über mehrere Tage
@@ -225,8 +230,13 @@ object Brain {
         if (f.target.name != "Tagesform" || !f.ok) return null
         val d = a.day(today()); val yN = a.day(today())   // Bettzeit von heute Nacht noch unbekannt → übliche Bettzeit
         var y = f.b; var known = 0
+        // Mittags ist der Tag noch nicht vorbei: Was sich über den Tag ansammelt (Schritte, Belastung, Stress …), wird bis zum Abend
+        // mit deinem üblichen Tempo ergänzt – sonst sieht jeder Vormittag wie ein Ruhetag aus
+        val now = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }; val wake = (d.wakeH ?: 7.0).coerceIn(0.0, 20.0)
+        val done = if (d.carry) 1.0 else ((now - wake) / (maxOf(22.0, wake + 12).coerceAtMost(24.0) - wake)).coerceIn(0.0, 1.0)
         f.vars.indices.forEach { j -> val v = f.vars[j]
-            val x = if (v.name == "Späte Bettzeit") null else raw(a, v, d, yN)
+            val x0 = if (v.name == "Späte Bettzeit" || (v.name == "Training am Abend" && done < 0.95 && (v.f(a, d, yN) ?: 0.0) < 0.5)) null else raw(a, v, d, yN)
+            val x = if (x0 != null && !v.binary && v.name != "Tagschlaf") x0 + f.mean[j] * (1 - done) else x0
             if (x != null) { y += (x - f.mean[j]) / f.sd[j] * f.coef[j]; known++ } }
         val lev = f.vars.indices.mapNotNull { j -> val v = f.vars[j]; val per = f.coef[j] / f.sd[j]
             when {
@@ -272,9 +282,11 @@ object Brain {
 
     class Report(val findings: List<Finding>, val links: List<Link>, val drivers: List<Driver>, val tomorrow: Tomorrow?, val fits: List<Fit>, val accuracy: Accuracy?, val quality: List<Quality>)
     fun analyze(a: AppData): Report {
-        val fits = TARGETS.mapNotNull { try { fit(a, it) } catch (_: Exception) { null } }
-        val ls = links(a, fits)
+        // Läuft der Tag nach Mitternacht weiter, geht es noch um gestern – und gestern darf nicht doppelt in den Daten stehen
+        val s = Situ.stored(a); val dt = Situ.currentDate(a)
+        val fits = TARGETS.mapNotNull { try { fit(s, it) } catch (_: Exception) { null } }
+        val ls = links(s, fits)
         val form = fits.firstOrNull { it.target.name == "Tagesform" }
-        return Report(findings(a, ls), ls, form?.takeIf { it.ok }?.let { drivers(a, it) }.orEmpty(), form?.let { tomorrow(a, it) }, fits, accuracy(a), quality(a))
+        return Report(findings(s, ls, dt), ls, form?.takeIf { it.ok }?.let { drivers(s, it, dt) }.orEmpty(), form?.let { tomorrow(a, it) }, fits, accuracy(a), quality(a))
     }
 }

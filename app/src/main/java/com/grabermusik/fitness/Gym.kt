@@ -146,9 +146,14 @@ object Gym {
      * Gewicht fürs nächste Mal: alle Sätze bis zum oberen Ende geschafft → eine Stufe mehr, sonst gleich.
      * Bei einer schwachen Tagesform oder Belastung im Health Radar bleibt es beim letzten Gewicht.
      */
-    fun nextKg(d: AppData, key: String, step: Double, repHigh: Int, easy: Boolean): Double? {
+    fun nextKg(d: AppData, key: String, step: Double, repLow: Int, repHigh: Int, easy: Boolean): Double? {
         val l = last(d, key) ?: return null
         val kg = l.sets.maxOf { it.kg }
+        // Anderes Ziel als beim letzten Mal (z. B. Kraft mit 5 Wdh., heute 8–12): Gewicht auf die neue Wiederholungszahl umrechnen,
+        // sonst wäre es viel zu schwer. Abgerundet auf die Stufe des Geräts.
+        val top = l.sets.filter { it.kg >= kg }.maxOf { it.reps }
+        if (step > 0 && kg > 0 && top < repLow) { val max = kg * (1 + top / 30.0)
+            return (Math.floor(max / (1 + repHigh / 30.0) / step) * step).coerceIn(minOf(step, kg), kg) }
         val all = l.sets.filter { it.kg >= kg }.all { it.reps >= repHigh }
         return if (all && !easy && step > 0) kg + step else kg
     }
@@ -176,7 +181,7 @@ object Gym {
         val items = picked.sortedByDescending { it.kind.big }.map { c ->
             val (sets0, reps, rest) = scheme(goal, c.kind.big)
             val sets = if (easy) (sets0 - 1).coerceAtLeast(2) else sets0
-            GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, nextKg(d, c.key, c.kind.step, reps.second, easy))
+            GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, nextKg(d, c.key, c.kind.step, reps.first, reps.second, easy))
         }
         val note = when {
             radar >= 1 -> "Dein Health Radar zeigt Anzeichen von Belastung: je ein Satz weniger und kein höheres Gewicht."

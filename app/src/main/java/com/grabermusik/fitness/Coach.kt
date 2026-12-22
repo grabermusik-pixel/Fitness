@@ -18,10 +18,11 @@ object Coach {
     data class Feature(val name: String, val unit: String, val f: (AppData, Day, Day) -> Double?)
 
     private val BASE = listOf(
-        Feature("Belastung", "Punkte", { _, d, _ -> Insights.strain(d.trimpAll) }),
-        Feature("Stress tagsüber", "Std.", { _, d, _ -> d.stressNet?.div(60) }),
-        Feature("Schritte", "1.000", { _, d, _ -> d.steps?.div(1000.0) }),
-        Feature("Späte Bettzeit", "Std.", { _, _, n -> n.bedH?.minus(23.0) }),
+        // Tage ohne Uhr sind unbekannt, nicht „keine Belastung“
+        Feature("Belastung", "Punkte", { _, d, _ -> if (Brain.watchWorn(d)) Insights.strain(d.trimpAll) else null }),
+        Feature("Stress tagsüber", "Std.", { _, d, _ -> if (Brain.watchWorn(d)) d.stressNet?.div(60) else null }),
+        Feature("Schritte", "1.000", { _, d, _ -> if (Brain.watchWorn(d)) d.steps?.div(1000.0) else null }),
+        Feature("Späte Bettzeit", "Std.", { _, _, n -> Situ.bed(n)?.minus(23.0) }),
         Feature("Schlafdauer", "Std.", { a, _, n -> Eff(a.settings, a).sleep(n)?.div(60) }),
     )
     private fun habitFeatures() = Insights.HABITS.map { h -> Feature(h, "ja", { a, d, _ -> a.journal[d.date]?.let { if (h in it) 1.0 else 0.0 } }) }
@@ -144,7 +145,7 @@ object Coach {
             out += Rec("anpassung", "Dein Körper passt sich an", "HRV und Ruhepuls liegen beide unter deinem Schnitt. Sinkt der Ruhepuls mit, ist das meist Anpassung an das Training und keine Erschöpfung. Fühlst du dich gut, kannst du normal trainieren.", "HRV und Ruhepuls der letzten 3 Nächte", 0.7, "belastung")
         val s = Insights.strain(t.trimpAll) ?: 0.0
         if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus deiner Tagesform", 0.55, "belastung")
-        if (st.focus.isNotEmpty() && st.focus[0] < 0.55) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
+        if (st.focus.isNotEmpty() && st.focus[0] < 0.5) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
         // Schlaf
         Insights.bedtime(data)?.let { b ->
             out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt > 30) 0.85 else 0.55, "schlaf")
@@ -198,7 +199,7 @@ object Coach {
         // 1. Warnungen gehen immer vor
         Symptoms.warning(d)?.let { return Brief("Frühwarnung", "Muster wie vor „${it.symptom}“", it.text, "Ansehen", "beschwerden", 2) }
         val mon = Scores.monitor(d, today())
-        if (mon.level >= 2) return Brief("Monitor", "Dein Körper kämpft mit etwas", "Mehrere Werte weichen deutlich ab" + (mon.looksLike?.let { " – ähnlich wie bei „$it“" } ?: "") + ". Heute kein hartes Training, viel trinken, früh schlafen.", "Werte ansehen", "monitor", 2)
+        if (mon.level >= 2) return Brief("Monitor", "Dein Körper kämpft mit etwas", (if (mon.signals.count { it.bad > 1.5 } >= 2) "Mehrere Werte weichen deutlich ab" else "Deine Körpertemperatur ist deutlich oder seit Tagen erhöht") + (mon.looksLike?.let { if (it.startsWith("Möglicher Grund")) ". $it" else " – ähnlich wie bei „$it“" } ?: "") + ". Heute kein hartes Training, viel trinken, früh schlafen.", "Werte ansehen", "monitor", 2)
         val st = Insights.status(d)
         if (st.name == "Überlastung") return Brief("Training", "Du bist überlastet", st.text, "Belastung ansehen", "belastung", 2)
         if (d.trip != null && Jetlag.active(d.trip)) Jetlag.plan(d, d.trip).firstOrNull { it.day == Jetlag.dayIndex(d.trip) }?.let { return Brief("Jetlag-Plan", "Ins Bett ${it.bed}, aufstehen ${it.wake}", "${it.light}. ${it.avoid}.", "Plan öffnen", "jetlag", 1) }
@@ -212,8 +213,9 @@ object Coach {
         val trained = (t.activeMin ?: 0.0) >= 15 || strain >= tg.low
 
         // 2. Abend: Schlaf
-        if (bed != null && (h >= bed.from - 1.5 || h < 4)) {
-            val late = h > bed.to || h < 4
+        val hh = if (h < 4) h + 24 else h; val bf = bed?.let { if (it.from < 12) it.from + 24 else it.from } ?: 0.0; val bt = bed?.let { if (it.to < 12) it.to + 24 else it.to } ?: 0.0
+        if (bed != null && hh >= bf - 1.5) {
+            val late = hh > bt
             return Brief("Abend", if (late) "Zeit fürs Bett" else "Schlafen zwischen ${Insights.clock(bed.from)} und ${Insights.clock(bed.to)}",
                 (SleepLearn.tonight(d)?.reason ?: "Für ${hm(bed.need)} Std. Schlaf bis ${Insights.clock(bed.wake)}.") + if (d.journal[today()] == null && h >= 20) " Trag vorher kurz dein Tagebuch ein." else "", "Schlaf ansehen", "schlaf", if (late) 1 else 0)
         }

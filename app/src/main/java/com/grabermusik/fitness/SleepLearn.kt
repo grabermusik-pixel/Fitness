@@ -17,11 +17,12 @@ import kotlin.math.sqrt
 object SleepLearn {
     data class Night(val date: String, val bed: Double, val wake: Double, val dur: Double, val score: Double?, val form: Double?, val deep: Double?, val rem: Double?, val lat: Double?)
 
-    fun nights(d: AppData, days: Long = 90): List<Night> {
+    fun nights(d0: AppData, days: Long = 90): List<Night> {
+        val d = Situ.stored(d0)
         val e = Eff(d.settings, d)
         return (0L until days).mapNotNull { n ->
             val x = d.day(dateMinus(today(), n))
-            val bed = x.bedH?.let { if (it < 12) it + 24 else it } ?: return@mapNotNull null; val wake = x.wakeH ?: return@mapNotNull null
+            val bed = Situ.bed(x) ?: return@mapNotNull null; val wake = x.wakeH ?: return@mapNotNull null
             val dur = e.sleep(x) ?: return@mapNotNull null
             if (dur < 180) return@mapNotNull null
             Night(x.date, bed, wake, dur, x.sleepScore?.toDouble(), x.form?.toDouble(), e.deep(x), e.rem(x), e.latency(x))
@@ -59,10 +60,13 @@ object SleepLearn {
 
     data class Plan(val from: Double, val to: Double, val wake: Double, val need: Double, val debt: Double, val learnedBed: Double?, val learnedDur: Double?, val nights: Int, val reason: String)
     /** Empfehlung für heute Nacht. */
-    fun tonight(d: AppData): Plan? {
+    fun tonight(d0: AppData): Plan? {
+        val d = Situ.stored(d0)
         val ns = nights(d)
         if (ns.size < 3) return null
-        val tomorrow = LocalDate.now().plusDays(1)
+        // Nach Mitternacht und noch nicht geschlafen: es geht um das Aufstehen heute früh, nicht um morgen
+        val td = d.day(today()); val slept = (td.sleepMin ?: td.oSleepMin) != null && !Situ.nightPending(d, today())
+        val tomorrow = if (java.time.LocalTime.now().hour < 4 && !slept) LocalDate.now() else LocalDate.now().plusDays(1)
         val wake = usualWake(d, tomorrow) ?: return null
         val goal = Daily.base(d, "Schlaf")
         val dc = durCurve(d)
@@ -70,7 +74,7 @@ object SleepLearn {
         // Gelernter Bedarf nur in vernünftigen Grenzen (6,5–8,5 Std.) – lange Erholungsnächte treiben ihn sonst zu hoch
         val baseNeed = (learnedDur ?: goal).coerceIn(390.0, 510.0)
         val e = Eff(d.settings, d)
-        val debt = (0L..6L).mapNotNull { e.sleep(d.day(dateMinus(today(), it))) }.sumOf { (baseNeed - it).coerceAtLeast(0.0) } / 7
+        val debt = (0L..6L).map { d.day(dateMinus(today(), it)) }.filterNot { Situ.nightPending(d, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + Daily.napTotal(d, x.date) } }.sumOf { (baseNeed - it).coerceAtLeast(0.0) } / 7
         val need = baseNeed + debt.coerceAtMost(45.0)
         val lat = ns.mapNotNull { it.lat }.takeIf { it.isNotEmpty() }?.average() ?: 15.0
         val awake = ns.map { n -> val inBed = ((n.wake + 24 - n.bed) % 24) * 60; (inBed - n.dur).coerceIn(0.0, 90.0) }.average().coerceAtMost(60.0)
@@ -94,7 +98,7 @@ object SleepLearn {
         }
         // Mit Oura-Verbindung: Ouras ideale Schlafenszeit übernehmen
         val ob = listOf(d.day(today()), d.day(dateMinus(today(), 1))).firstOrNull { it.oBedFrom != null && it.oBedTo != null }
-        if (ob != null) return Plan(ob.oBedFrom!!, ob.oBedTo!!, wake, need, debt, learnedBed, learnedDur, ns.size, "Ideale Schlafenszeit laut Oura.")
+        if (ob != null) return ob.oBedFrom!!.let { if (it < 12) it + 24 else it }.let { f -> val e2 = ob.oBedTo!!.let { if (it < 12) it + 24 else it }; f to maxOf(e2, f) }.let { (f, e2) -> Plan(f, e2, wake, need, debt, learnedBed, learnedDur, ns.size, "Ideale Schlafenszeit laut Oura.") }
         return Plan(target - 0.25, target + 0.25, wake, need, debt, learnedBed, learnedDur, ns.size, reason.trim())
     }
 

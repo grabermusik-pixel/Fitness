@@ -21,7 +21,8 @@ object StressLogic {
     // ---------------- Resilienz: Erholung nachts, Erholung tagsüber, Stressbelastung tagsüber über 14 Tage
     data class Factor(val name: String, val score: Int, val label: String)
     data class Resilience(val score: Int, val level: Int, val factors: List<Factor>)
-    fun resilience(d: AppData, end: LocalDate = LocalDate.now()): Resilience? {
+    fun resilience(d0: AppData, end: LocalDate = LocalDate.now()): Resilience? {
+        val d = Situ.stored(d0)
         val days = (0L..13L).map { day(d, end.minusDays(it)) }
         val withDay = days.filter { it.stressNet != null }
         if (withDay.size < 4) return null
@@ -45,7 +46,8 @@ object StressLogic {
     fun resilienceTrend(d: AppData, n: Int = 30): List<Int?> = (n - 1 downTo 0).map { resilience(d, LocalDate.now().minusDays(it.toLong()))?.score }
 
     // ---------------- Kumulativer Stress: wie stark Stress sich über eine Woche anstaut
-    fun cumulativeScore(d: AppData, weekEnd: LocalDate): Int? {
+    fun cumulativeScore(d0: AppData, weekEnd: LocalDate): Int? {
+        val d = Situ.stored(d0)
         val e = Eff(d.settings, d)
         val wk = (0L..6L).map { day(d, weekEnd.minusDays(it)) }
         val stress = wk.mapNotNull { it.stressNet }

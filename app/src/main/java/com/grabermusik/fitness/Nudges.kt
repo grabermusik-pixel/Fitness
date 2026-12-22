@@ -149,6 +149,8 @@ object Nudges {
             val changes = mutableListOf<String>()
             val goals = d.settings.goals.toMutableMap()
             if (d.settings.notif["Ziele wachsen mit"] != false) listOf("Schritte" to 500.0, "Aktive Minuten" to 5.0, "Aktive Kalorien" to 25.0).forEach { (k, step) ->
+                // Ohne eigenes Kalorienziel folgt das Ziel schon deinem Schnitt – hier nicht zusätzlich verschieben und festschreiben
+                if (k == "Aktive Kalorien" && !Daily.ownKcalGoal(d)) return@forEach
                 val g = Daily.base(d, k)
                 val vals = (1L..7L).map { n -> val x = d.day(dateMinus(today(), n)); when (k) { "Schritte" -> x.steps?.toDouble(); "Aktive Minuten" -> x.activeMin; else -> x.activeKcal } }
                 if (vals.count { it != null } < 5) return@forEach
@@ -184,7 +186,8 @@ object Review {
     data class Week(val headline: String, val lines: List<Line>, val learned: String?, val focus: String?, val goalChanges: List<String>,
                     val better: Int, val worse: Int, val same: Int)
 
-    fun week(d: AppData, offsetWeeks: Long): Week {
+    fun week(d0: AppData, offsetWeeks: Long): Week {
+        val d = Situ.stored(d0)
         val e = Eff(d.settings, d)
         fun days(w: Long) = (6L downTo 0L).map { d.day(dateMinus(today(), it + w * 7)) }
         val a = days(offsetWeeks); val b = days(offsetWeeks + 1)
