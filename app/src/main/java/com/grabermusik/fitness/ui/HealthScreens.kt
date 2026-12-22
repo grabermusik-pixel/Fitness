@@ -181,9 +181,10 @@ fun BodyScreen(d: AppData, nav: Nav) {
             Spacer(Modifier.height(10.dp))
             if (pts.size >= 2) Spark(pts, p.blue, Modifier.fillMaxWidth().height(120.dp)) else Lbl("Noch zu wenige Messungen für einen Verlauf.")
         }
+        val bodyTr = remember(d) { Body.trends(d) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            fat?.let { CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("Körperfett"); T("${it.de(1)} %", 20, FontWeight.SemiBold) } }
-            if (now != null && h > 0) CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("BMI"); T((now / (h / 100.0 * h / 100.0)).de(1), 20, FontWeight.SemiBold) }
+            fat?.let { CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("Körperfett"); T("${it.de(1)} %", 20, FontWeight.SemiBold); BodyTrend(Body.def("Körperfett"), bodyTr["Körperfett"]) } }
+            if (now != null && h > 0) CardBox(Modifier.weight(1f), pad = 14.dp) { Lbl("BMI"); T((now / (h / 100.0 * h / 100.0)).de(1), 20, FontWeight.SemiBold); BodyTrend(Body.def("BMI"), bodyTr["BMI"]) }
         }
         BigButton("Messung der Waage eintragen") { nav.go("nachtragen:Messwert") }
         OutlineButton("Laborwerte und Blutdruck") { nav.go("labor") }
