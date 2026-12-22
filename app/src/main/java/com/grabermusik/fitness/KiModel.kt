@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.Generation
@@ -23,27 +22,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Gemini Nano über Androids AICore: Das Modell liegt auf dem Handy, Fragen, Daten und Fotos verlassen es nicht. */
+/** Gemini Nano über Androids AICore, wenn es schon da ist – sonst Gemma, das die App selbst lädt. Das Modell liegt auf dem Handy, Fragen, Daten und Fotos verlassen es nicht. */
 object KiModel {
     private var c: GenerativeModel? = null
     private fun client(): GenerativeModel = c ?: Generation.getClient().also { c = it }
 
     suspend fun status(): Int = withContext(Dispatchers.Default) { try { client().checkStatus() } catch (e: CancellationException) { throw e } catch (_: Throwable) { FeatureStatus.UNAVAILABLE } }
-    fun download(): Flow<DownloadStatus> = client().download()
+    /** gesetzt, wenn Gemma statt Gemini Nano antwortet */
+    @Volatile var gemma: android.content.Context? = null
     suspend fun warm() { try { client().warmup() } catch (e: CancellationException) { throw e } catch (_: Throwable) { } }
 
     private fun request(system: String, text: String, tokens: Int): GenerateContentRequest =
         generateContentRequest(SystemInstruction(system), TextPart(text)) { temperature = 0.2f; topK = 16; maxOutputTokens = tokens; candidateCount = 1 }
 
-    fun stream(system: String, text: String, tokens: Int = 450): Flow<String> = client().generateContentStream(request(system, text, tokens)).map { it.candidates.firstOrNull()?.text.orEmpty() }
+    fun stream(system: String, text: String, tokens: Int = 450): Flow<String> = gemma?.let { Gemma.stream(it, system, com.google.ai.edge.litertlm.Contents.of(text), tokens) } ?: client().generateContentStream(request(system, text, tokens)).map { it.candidates.firstOrNull()?.text.orEmpty() }
 
-    suspend fun image(system: String, bmp: Bitmap, text: String): String =
+    suspend fun image(system: String, bmp: Bitmap, text: String): String = gemma?.let { Gemma.image(it, system, bmp, text) } ?:
         client().generateContent(generateContentRequest(SystemInstruction(system), ImagePart(bmp), TextPart(text)) { temperature = 0.1f; topK = 10; maxOutputTokens = 400; candidateCount = 1 }).candidates.firstOrNull()?.text.orEmpty()
 }
 
 /** Ein Gespräch mit dem Helfer; lebt so lange wie die App, damit eine Antwort beim Seitenwechsel nicht abbricht. */
 class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
-    enum class State { CHECK, READY, LOADABLE, LOADING, NONE }
+    enum class State { CHECK, READY, LOADABLE, LOADING }
     var state by mutableStateOf(State.CHECK); private set
     var loadedMb by mutableStateOf(0L); private set
     var totalMb by mutableStateOf(0L); private set
@@ -54,54 +54,42 @@ class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
     var rule by mutableStateOf(false); private set
     var action by mutableStateOf<Ki.Action?>(null); private set
     var strange by mutableStateOf<List<String>>(emptyList()); private set
-    /** Warum der Download gerade nicht vorankommt; null = alles läuft */
+    /** Worauf der Download wartet; null = er läuft */
     var wait by mutableStateOf<String?>(null); private set
+    var checking by mutableStateOf(false); private set
+    var engine by mutableStateOf(""); private set
     private var job: Job? = null
-    private var dl: Job? = null
+    private var watch: Job? = null
+    private val app get() = vm.getApplication<android.app.Application>()
 
-    private fun blocker(): String? {
-        val app = vm.getApplication<android.app.Application>()
-        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
-        val cap = cm.getNetworkCapabilities(cm.activeNetwork)
-        val free = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes / 1e9 } catch (_: Exception) { 99.0 }
-        return when {
-            cap == null || !cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "Kein Internet. Der Download startet, sobald du verbunden bist."
-            !cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> "Du bist gerade über Mobilfunk oder ein WLAN mit begrenztem Datenvolumen verbunden. Android wartet mit so großen Downloads meist auf ein normales WLAN."
-            free < 6 -> "Nur noch ${free.de(1)} GB Speicher frei. Mach mindestens 6 GB frei und versuche es noch einmal."
-            else -> null }
-    }
+    private fun net() = app.getSystemService(android.net.ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork) }
+    fun offline() = net()?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+    /** Mobilfunk oder WLAN mit begrenztem Datenvolumen */
+    fun metered() = net()?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
 
-    fun check() { if (state == State.LOADING || state == State.READY) return
-        dl = scope.launch { state = when (KiModel.status()) { FeatureStatus.AVAILABLE -> State.READY; FeatureStatus.DOWNLOADABLE -> State.LOADABLE; FeatureStatus.DOWNLOADING -> { follow(); return@launch }; else -> State.NONE }
-            if (state == State.READY) KiModel.warm() } }
-
-    fun download() { if (state != State.LOADING) dl = scope.launch { follow() } }
-    /** Hängenden Download neu anstoßen */
-    fun retry() { dl?.cancel(); loadedMb = 0; state = State.LOADABLE; dl = scope.launch { delay(500); follow() } }
-    private suspend fun follow() = kotlinx.coroutines.coroutineScope {
-        state = State.LOADING; note = null; wait = blocker()
-        // Google meldet Fortschritt und Ende nicht immer: selbst nachsehen und sagen, worauf gewartet wird
-        val watch = launch { var last = -1L; var still = 0
-            while (true) { delay(5000)
-                if (KiModel.status() == FeatureStatus.AVAILABLE) { wait = null; state = State.READY; break }
-                if (loadedMb != last) { last = loadedMb; still = 0 } else still += 5
-                wait = if (still < 10) null else blocker() ?: if (still >= 90) "Android hat den Download angenommen, aber noch nicht begonnen. Lass die App offen. Tut sich länger nichts, tippe auf „Neu versuchen“. Hilft das nicht: AICore öffnen, unter Speicher den Cache leeren und das Handy neu starten." else null } }
-        val load = launch { collect() }
-        // was zuerst fertig ist, beendet das andere
-        while (state == State.LOADING && load.isActive) delay(300)
-        watch.cancel(); if (state == State.READY) load.cancel() else load.join(); wait = null
+    fun check() {
+        if (state == State.READY && (KiModel.gemma == null || Gemma.ready(app))) return
+        if (watch?.isActive == true) return
+        watch = scope.launch {
+            launch { Gemma.progress.collect { loadedMb = it.loaded / 1_000_000; totalMb = it.total / 1_000_000; checking = it.checking } }
+            // Gemini Nano nur, wenn Android es schon bereitgestellt hat; sonst Gemma
+            if (KiModel.status() == FeatureStatus.AVAILABLE) { KiModel.gemma = null; engine = "Gemini Nano"; state = State.READY; KiModel.warm(); return@launch }
+            androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(Gemma.WORK).collect { l ->
+                val w = l.firstOrNull()
+                state = when {
+                    Gemma.ready(app) -> { KiModel.gemma = app; engine = "Gemma 4"; note = null; State.READY }
+                    w == null || w.state.isFinished -> { note = w?.outputData?.getString("msg"); State.LOADABLE }
+                    else -> { note = null
+                        wait = if (w.state == androidx.work.WorkInfo.State.RUNNING) null else when { offline() -> "Kein Internet. Es geht weiter, sobald du verbunden bist."; "wlan" in w.tags && metered() -> "Wartet auf ein WLAN."; w.runAttemptCount > 0 -> "Verbindung unterbrochen. Es geht gleich an derselben Stelle weiter."; else -> "Startet gleich …" }
+                        State.LOADING }
+                }
+            }
+        }
     }
-    private suspend fun collect() {
-        try { KiModel.download().collect { s -> when (s) {
-            is DownloadStatus.DownloadStarted -> totalMb = s.bytesToDownload / 1_000_000
-            is DownloadStatus.DownloadProgress -> loadedMb = s.totalBytesDownloaded / 1_000_000
-            is DownloadStatus.DownloadFailed -> { note = "Laden fehlgeschlagen: ${s.e.message}"; state = State.LOADABLE }
-            is DownloadStatus.DownloadCompleted -> { } } }
-            // manche Geräte melden das Ende nicht: selbst nachsehen
-            // „fertig“ gilt erst, wenn das Modell wirklich bereit ist
-            if (state == State.LOADING) { repeat(5) { if (KiModel.status() == FeatureStatus.AVAILABLE) { state = State.READY; return }; delay(2000) }; note = "Der Download wurde nicht abgeschlossen."; state = State.LOADABLE }
-        } catch (e: CancellationException) { throw e } catch (e: Throwable) { note = e.message; state = State.LOADABLE }
-    }
+    fun download(mobile: Boolean) { state = State.LOADING; wait = "Startet gleich …"; Gemma.load(app, mobile); check() }
+    fun cancelLoad() { androidx.work.WorkManager.getInstance(app).cancelUniqueWork(Gemma.WORK) }
+    fun hasGemma() = Gemma.ready(app)
+    fun delete() { stop(); scope.launch { watch?.cancel(); watch = null; Gemma.delete(app); KiModel.gemma = null; state = State.CHECK; check() } }
 
     fun stop() { job?.cancel(); busy = false }
     fun dismiss() { action = null }

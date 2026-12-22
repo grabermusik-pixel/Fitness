@@ -30,7 +30,6 @@ android {
     }
     lint { abortOnError = false; textReport = true; checkReleaseBuilds = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}"; excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"; excludes += "org/bouncycastle/pqc/**" }
@@ -39,6 +38,7 @@ android {
         jniLibs { useLegacyPackaging = true }
     }
 }
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.compose.ui:ui")

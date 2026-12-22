@@ -30,10 +30,10 @@ android {
     }
     lint { abortOnError = false; textReport = true; checkReleaseBuilds = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.compose.ui:ui")
@@ -55,6 +55,7 @@ dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0")   // Gemini Nano auf dem Gerät
     // Googles KI-Bibliothek bricht mit älteren Versionen beim Laden ab (NoSuchMethodError)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")   // Gemma 4 auf dem Gerät
     implementation("com.google.mlkit:text-recognition:16.0.1")   // liest das Schild am Gerät; Modell steckt in der App
     testImplementation("junit:junit:4.13.2")
 }
