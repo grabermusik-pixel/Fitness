@@ -104,20 +104,22 @@ val OURA_TABS = listOf(Triple("heute", "Heute", Glyph.SUN), Triple("vital", "Vit
 @Composable fun ThinGauge(frac: Float, max: String, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { shown = true }
     val a by animateFloatAsState(if (shown && !frac.isNaN()) frac.coerceIn(0f, 1f) else 0f, tween(1400, easing = FastOutSlowInEasing), label = "g")
-    Box(modifier.fillMaxWidth().height(190.dp)) {
+    Box(modifier.fillMaxWidth().height(172.dp)) {
         Canvas(Modifier.fillMaxSize()) {
-            val r = size.width * 0.62f; val c = Offset(size.width / 2, r + 24.dp.toPx())
-            val a0 = 210f; val sweep = 120f
+            // Flacher Bogen, der auf jeder Breite ganz zu sehen ist: Enden mit Abstand zum Rand, Höhe fest
+            val h = size.width / 2 - 26.dp.toPx(); val rise = 92.dp.toPx(); val r = (h * h + rise * rise) / (2 * rise)
+            val c = Offset(size.width / 2, r + 26.dp.toPx())
+            val half = Math.toDegrees(kotlin.math.asin((h / r).toDouble().coerceIn(0.0, 1.0))).toFloat(); val a0 = 270f - half; val sweep = 2 * half
             drawArc(Color.White.copy(alpha = 0.75f), a0, sweep, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(1.5.dp.toPx()))
-            listOf(0.2f, 0.4f, 0.6f, 0.8f).forEach { f -> val ang = Math.toRadians((a0 + sweep * f).toDouble()); drawCircle(Color.White.copy(alpha = 0.85f), 3.dp.toPx(), Offset(c.x + (r * 1.08f * cos(ang)).toFloat(), c.y + (r * 1.08f * sin(ang)).toFloat())) }
+            listOf(0.2f, 0.4f, 0.6f, 0.8f).forEach { f -> val ang = Math.toRadians((a0 + sweep * f).toDouble()); drawCircle(Color.White.copy(alpha = 0.85f), 3.dp.toPx(), Offset(c.x + ((r + 18.dp.toPx()) * cos(ang)).toFloat(), c.y + ((r + 18.dp.toPx()) * sin(ang)).toFloat())) }
             val start = Math.toRadians(a0.toDouble()); val end = Math.toRadians((a0 + sweep * maxOf(a, 0.035f)).toDouble())
             val p0 = Offset(c.x + (r * cos(start)).toFloat(), c.y + (r * sin(start)).toFloat())
             drawArc(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.3f), Color.White)), a0, sweep * maxOf(a, 0.035f), false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
             drawCircle(Color.White, 4.dp.toPx(), Offset(c.x + (r * cos(end)).toFloat(), c.y + (r * sin(end)).toFloat()))
             drawCircle(Color.White.copy(alpha = 0.6f), 2.dp.toPx(), p0)
         }
-        T("0", 13, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 40.dp))
-        T(max, 13, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 40.dp))
+        T("0", 13, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 24.dp))
+        T(max, 13, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp))
     }
 }
 
@@ -197,6 +199,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
             HomeHints(d, nav)
             if (asks.isEmpty() && openHints(d).isEmpty()) BrainCard(vm, d, nav)
             DetectedCards(vm, d)
+            if ("zuletzt" !in d.settings.hiddenCards) RecentGlass(d, nav)
             QuickTags(vm, d)
             // Aktiver Kalorienverbrauch
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -218,7 +221,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 // Health Radar nur, wenn etwas auffällig ist
                 if (remember(d) { Scores.monitor(d, today()).level } > 0) HealthRadarCard(d, nav)
                 healthSections(d.settings).forEach { sec ->
-                    val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards && it.id != "form" }
+                    val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards && it.id != "form" && it.id != "zuletzt" }
                     if (cards.isEmpty()) return@forEach
                     if (sec.name != "Heute") T(sec.name, 13, FontWeight.SemiBold, p.muted, Modifier.padding(top = 8.dp))
                     if (sec.name == "Überblick") TileGrid(d, nav, d.settings.hiddenCards, 2) else cards.forEach { c -> c.content(vm, d, nav) }
