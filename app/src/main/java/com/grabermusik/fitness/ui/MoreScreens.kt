@@ -74,6 +74,7 @@ fun SymptomsScreen(vm: MainVm, d: AppData, nav: Nav) {
         BackRow("Gesundheit", nav.back)
         H1("Beschwerden")
         SymptomWarningCard(d, nav)
+        FindingsLink(d, nav)
         Segmented(listOf("Gestern", "Heute"), if (day == today()) "Heute" else "Gestern") { day = if (it == "Heute") today() else dateMinus(today(), 1) }
         CardBox(pad = 14.dp) {
             Lbl("Was hast du?")

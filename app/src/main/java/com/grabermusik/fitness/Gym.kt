@@ -196,15 +196,18 @@ object Gym {
         val bal = Balance.level(d)
         val easy = (form != null && form < 55) || radar >= 1 || bal > 0
         val count = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
-        val gs = expand(groups).ifEmpty { GROUPS }
+        // Was du laut Arzt schonen sollst, kommt in keinem Plan vor – auch nicht als Nebenmuskel einer anderen Übung
+        val spare = Findings.spared(d); val gs = expand(groups).ifEmpty { GROUPS }.filter { it !in spare }
+        val doctor = d.findings.filter { it.active && it.advice.isNotBlank() }.joinToString(" ") { it.advice.trim() }.take(300).takeIf { it.isNotBlank() }?.let { "Vorgabe vom Arzt: $it" }
+        fun allowed(k: Kind) = k.groups.none { it in spare }
         // Dehngeräte: eigene Einheit („Beweglichkeit“) oder als Abschluss nach dem Krafttraining – 2 × 30 Sekunden halten
-        val stretches = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type == STRETCH && it.groups.any { g -> g in gs } }?.let { k -> GymItem("m:" + m.id, k.key, m.name, 2, 30, 30, 15, hold = true) } }
+        val stretches = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type == STRETCH && allowed(it) && it.groups.any { g -> g in gs } }?.let { k -> GymItem("m:" + m.id, k.key, m.name, 2, 30, 30, 15, hold = true) } }
         if (goal == "Beweglichkeit") return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, stretches.take(when { minutes <= 30 -> 8; minutes <= 45 -> 10; else -> 12 }),
-            if (stretches.isEmpty()) "Für diese Muskelgruppen hast du noch kein Dehngerät gespeichert. Fotografiere es zuerst." else "Vorher 5 Minuten locker aufwärmen. Es darf ziehen, aber nicht wehtun.")
+            if (stretches.isEmpty()) "Für diese Muskelgruppen hast du noch kein Dehngerät gespeichert. Fotografiere es zuerst." else listOfNotNull(doctor, "Vorher 5 Minuten locker aufwärmen. Es darf ziehen, aber nicht wehtun.").joinToString("\n"))
         // Kandidaten: eigene Geräte, dann freie Übungen; je Gruppe abwechselnd, große Übungen zuerst
         data class C(val key: String, val kind: Kind, val title: String, val own: Boolean)
-        val own = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type != STRETCH }?.let { C("m:" + m.id, it, m.name, true) } }
-        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" && it.type != STRETCH }.map { C("k:" + it.key, it, it.name, false) }
+        val own = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type != STRETCH && allowed(it) }?.let { C("m:" + m.id, it, m.name, true) } }
+        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" && it.type != STRETCH && allowed(it) }.map { C("k:" + it.key, it, it.name, false) }
         val pool = (own + free)
         val picked = mutableListOf<C>()
         // erst je Gruppe die beste große Übung, dann auffüllen
@@ -221,6 +224,7 @@ object Gym {
             GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, kg = nextKg(d, c.key, c.kind.step, reps.first, reps.second, easy))
         }
         val note = when {
+            gs.isEmpty() -> "Alle gewählten Muskelgruppen sollst du laut Arzt schonen."
             radar >= 1 -> "Dein Health Radar zeigt Anzeichen von Belastung: je ein Satz weniger und kein höheres Gewicht."
             bal > 0 -> Balance.text(d)!! + ": je ein Satz weniger und kein höheres Gewicht."
             easy -> "Tagesform ${form}: heute je ein Satz weniger und kein höheres Gewicht."
@@ -228,7 +232,7 @@ object Gym {
             items.size < count -> "Für diese Muskelgruppen hast du noch wenige Geräte gespeichert."
             else -> null
         }
-        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items + stretches.take(if (minutes <= 30) 1 else 2), note)
+        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items + stretches.take(if (minutes <= 30) 1 else 2), listOfNotNull(doctor, spare.takeIf { it.isNotEmpty() && gs.isNotEmpty() }?.let { "Ausgelassen: ${it.joinToString(", ")}." }, note).joinToString("\n").ifBlank { null })
     }
 
     /** Training abschließen: Sätze ins Protokoll, Training in den Verlauf, Anstrengung als Einschätzung fürs Krafttraining. */

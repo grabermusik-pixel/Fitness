@@ -17,7 +17,7 @@ data class ChatMsg(val q: String, val a: String, val time: Long = 0, val rule: B
  */
 object Ki {
     val PAGES = linkedMapOf("Schlaf" to "schlaf", "Tagesform" to "form", "Stress" to "stress", "Belastung" to "belastung", "Körper" to "koerper", "Herz" to "herz", "Training" to "training", "Studio" to "studio",
-        "Tagebuch" to "tagebuch", "Beschwerden" to "beschwerden", "Laborwerte" to "labor", "Wochenrückblick" to "woche", "Lauf-Coach" to "laufcoach", "Tagesziele" to "tagesziele", "Einstellungen" to "einstellungen", "Atemübung" to "atem")
+        "Tagebuch" to "tagebuch", "Beschwerden" to "beschwerden", "Befunde" to "befunde", "Laborwerte" to "labor", "Wochenrückblick" to "woche", "Lauf-Coach" to "laufcoach", "Tagesziele" to "tagesziele", "Einstellungen" to "einstellungen", "Atemübung" to "atem")
 
     // Beide Anweisungen sind mit dem echten Modell ausprobiert: Beispiele für Einträge dürfen nicht in die Frage-Anweisung, sonst schreibt es sie ab
     val SYSTEM = """Du bist der persönliche Fitness-Helfer in einer App. Du sprichst natürliches Deutsch und duzt.
@@ -27,6 +27,7 @@ Regeln:
 - Was unter EMPFEHLUNG und AUSWERTUNG steht, gilt: erkläre es, widersprich nicht und urteile nicht strenger oder milder.
 - „läuft noch“ heißt: Der Tag ist nicht zu Ende. Solche Werte sind kein Problem und nicht mit ganzen Tagen vergleichbar.
 - Fragt der Nutzer etwas Allgemeines, antworte allgemein und ohne Werte.
+- ÄRZTLICHE VORGABEN gehen vor: Schlage nichts vor, was ihnen widerspricht.
 - Keine Diagnosen. Bei starken oder anhaltenden Beschwerden rate zum Arzt.
 - Keine Klammern, keine Listen, keine Sternchen."""
     val ENTRY = """Du trägst in einer Fitness-App ein, was der Nutzer sagt. Antworte nur mit einer Zeile in genau einer dieser Formen:
@@ -69,6 +70,7 @@ Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
         add("Jetzt") { LocalDate.now().dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", ${com.grabermusik.fitness.ui.fmtDate(today())}, %02d:%02d Uhr".format(now.hour, now.minute) }
         if (d.aiNotes.isNotEmpty()) add("Vom Nutzer gemerkt") { d.aiNotes.takeLast(15).joinToString("\n") { "- $it" } }
         add("EMPFEHLUNG") { listOfNotNull(Balance.text(d)?.plus("."), Coach.briefing(d).let { "${it.title}. ${it.text}" }).joinToString("\n") }
+        if (d.findings.any { it.active }) add("ÄRZTLICHE VORGABEN – immer beachten, nicht selbst deuten") { Findings.facts(d) }
         add("AUSWERTUNG zur Frage") { Ask.answer(question, d).take(1500) }
         val named = Ask.METRIC_WORDS.filter { it.first in q }.map { it.second }
         add("Werte") { (named + BASE).distinct().mapNotNull { k -> safe { line(d, k) } }.joinToString("\n") }

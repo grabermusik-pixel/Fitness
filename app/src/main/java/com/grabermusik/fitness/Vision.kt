@@ -28,10 +28,24 @@ object Vision {
         return turn(b, deg, flip)
     }
 
+    /** Übernimmt ein Bild aus der Galerie: verkleinert, aufrecht und als JPEG – egal ob es als HEIC, PNG oder WebP vorliegt. */
+    fun import(c: android.content.Context, uri: android.net.Uri, target: File, min: Int = 1600): Boolean {
+        val tmp = File.createTempFile("bild", null, c.cacheDir)
+        return try {
+            c.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { i.copyTo(it) } } ?: return false
+            val b = load(tmp, min) ?: return false
+            target.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        } catch (_: Exception) { false } finally { tmp.delete() }
+    }
+
     /** Dreht ein Foto um 90 Grad weiter – beim Fotografieren nach unten rät die Kamera die Lage oft falsch. */
     fun rotate(f: File) { try { val e = ExifInterface(f.path)
         val next = when (e.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 3; 3 -> 8; 8 -> 1; else -> 6 }
         e.setAttribute(ExifInterface.TAG_ORIENTATION, next.toString()); e.saveAttributes() } catch (_: Exception) { } }
+
+    /** Liest den ganzen Text eines aufrechten Bildes, zum Beispiel eines Arztberichts. */
+    suspend fun read(photo: File): String { val b = load(photo, 1800) ?: return ""; val r = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        return try { r.process(InputImage.fromBitmap(b, 0)).await().text } finally { r.close() } }
 
     /** Liest das Schild am Gerät – ohne das große KI-Modell. Probiert mehrere Drehungen, weil Schilder auf Fotos oft schräg stehen. */
     suspend fun label(photo: File): String {

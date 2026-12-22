@@ -17,5 +17,18 @@ class KiOnDevice {
         val a = AppData(settings = Settings(onboarded = true, birthYear = 1985, heightCm = 182, mode = 2), days = (0L..60L).associate { n -> d(n) to Day(d(n), steps = if (n == 0L) 616 else 7000 + n * 311 % 6000, distanceM = 5200.0, floors = 6.0, activeKcal = if (n == 0L) 48.0 else 300.0 + n * 47 % 400, totalKcal = 1900.0 + n * 47 % 700, sleepMin = 400.0 + n * 13 % 70, deepMin = 80.0, remMin = 95.0, inBedMin = 480.0, wakeH = 7.0, bedH = 23.4, restingHr = 52.0 + n % 3, hrv = 55.0 + n % 9, trimp = if (n in 2..3) 210.0 else 20.0 + n * 7 % 50, zoneMin = listOf(20.0, 14.0, 5.0, 0.0, 0.0), hourSteps = steps, hourHr = List(24) { 60.0 + it }, stressMin = 40.0 + n * 9 % 60, recoveryMin = 60.0, weight = if (n % 6 == 0L) 81.0 + n / 30.0 else null) },
             workouts = listOf(Workout("a", "Heimtrainer", ms(0, 0, 5), 33.0, kcal = 210.0, avgHr = 118.0), Workout("b", "Krafttraining", ms(2, 17, 40), 62.0, kcal = 380.0, avgHr = 112.0, sets = 14), Workout("c", "Laufen", ms(4, 18, 10), 41.0, distanceKm = 6.4, kcal = 520.0, avgHr = 148.0), Workout("e", "Gehen", ms(8, 12, 0), 35.0, distanceKm = 2.9)),
             journal = mapOf(d(1) to listOf("Sauna"), d(3) to listOf("Auftritt / lange Nacht")), manualNaps = mapOf(d(1) to listOf("14:00–14:30")))
-        Store.get(c).update { Scores.recomputeAll(a) }; Thread.sleep(4000) }
+        // Bericht als Bild und als PDF in den Medienspeicher legen und wie ein Nutzer übernehmen
+        val txt = listOf("MRT der Lendenwirbelsäule nativ", "Patient: Max Mustermann", "LWK 5/SWK 1: Bandscheibenvorfall links", "mit Kontakt zur Nervenwurzel S1.", "Spinalkanal normal weit.", "Beurteilung: Protrusion LWK 4/5.")
+        fun draw(cv: android.graphics.Canvas) { cv.drawColor(android.graphics.Color.WHITE); val pt = android.graphics.Paint().apply { textSize = 26f; color = android.graphics.Color.BLACK }; txt.forEachIndexed { i, l -> cv.drawText(l, 40f, 80f + i * 44f, pt) } }
+        fun put(mime: String, name: String, w: (java.io.OutputStream) -> Unit): android.net.Uri { val v = android.content.ContentValues().apply { put("_display_name", name); put("mime_type", mime) }
+            val u = c.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!; c.contentResolver.openOutputStream(u)!!.use(w); return u }
+        val bmp = android.graphics.Bitmap.createBitmap(600, 400, android.graphics.Bitmap.Config.ARGB_8888).also { draw(android.graphics.Canvas(it)) }
+        val img = put("image/png", "b.png") { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val pdf = put("application/pdf", "b.pdf") { o -> val d2 = android.graphics.pdf.PdfDocument(); val pg = d2.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(600, 400, 1).create()); draw(pg.canvas); d2.finishPage(pg); d2.writeTo(o); d2.close() }
+        val files = Findings.import(c, img) + Findings.import(c, pdf)
+        val read = kotlinx.coroutines.runBlocking { Findings.read(c, files) }; android.util.Log.i("KITEST", "GELESEN " + read.replace('\n', '|'))
+        org.junit.Assert.assertEquals(2, files.size); org.junit.Assert.assertTrue(read, read.split("Bandscheibenvorfall").size == 3)
+        val g = java.io.File(c.cacheDir, "g.jpg"); org.junit.Assert.assertTrue(Vision.import(c, img, g))
+        val find = Finding("f1", d(4), "Rücken", "MRT Lendenwirbelsäule", files, read, "Nicht schwer heben, viel gehen", listOf("Rücken"), explained = "Kurz gesagt: Zwischen dem letzten Lendenwirbel und dem Kreuzbein berührt eine Bandscheibe eine Nervenwurzel.", pasted = true)
+        Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))) }; Thread.sleep(4000) }
 }

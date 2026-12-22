@@ -94,7 +94,9 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val cardio = remember(d) { Activity.cardioWeek(d) }
     val runKm = remember(d) { Activity.runKmWeek(d) }
     val vo2 = remember(d) { Daily.lastVo2(d) }
-    val head = when { s >= tg.high -> "Genug für heute"; s >= tg.low -> "Im Zielbereich"; s >= tg.low * 0.5 -> "Auf dem Weg"; else -> "Bereit für mehr" }
+    val head = when { s >= tg.high -> "Genug für heute"; s >= tg.low -> "Im Zielbereich"; s >= tg.low * 0.5 -> "Auf dem Weg"
+        // Überschrift passend zum Rat darunter: kein „mehr“, solange die Erholung läuft
+        tg.high <= 6.0 -> "Heute zählt Ruhe"; tg.high <= 10.0 || st.recoveryH >= 12 || st.name in setOf("Viel trainiert", "Überlastung", "Angestrengt") -> "Heute locker"; else -> "Bereit für mehr" }
     val green = Color(0xFF6CCFAE)
     Box(Modifier.fillMaxSize()) {
         Scene(t.form, Modifier.align(Alignment.TopCenter), height = 820.dp)

@@ -239,6 +239,7 @@ data class AppData(
     val aiChat: List<ChatMsg> = emptyList(),              // letzte Fragen und Antworten (nur auf dem Handy)
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
+    val findings: List<Finding> = emptyList(),            // Befunde mit Bildern, Berichten und ärztlichen Vorgaben
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan
     val badges: Map<String, String> = emptyMap(),      // Abzeichen → Datum erreicht
     val napOk: Map<String, Boolean> = emptyMap(),
