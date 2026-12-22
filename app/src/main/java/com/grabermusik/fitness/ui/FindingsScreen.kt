@@ -106,6 +106,10 @@ fun FindingScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) scope.launch {
         for ((i, u) in uris.withIndex()) { busy = "Übernehme ${i + 1} von ${uris.size} …"
             try { val names = withContext(Dispatchers.IO) { Findings.import(ctx, u) }; save { it.copy(files = it.files + names) } } catch (e: Exception) { vm.toast = e.message } }
+        // Bericht gleich mitlesen: Text, Titel und Körperstelle füllen sich von selbst
+        if (report.isBlank()) { busy = "Lese den Bericht …"; val fs = vm.store.value.findings.firstOrNull { it.id == key }?.files.orEmpty()
+            val t = try { withContext(Dispatchers.Default) { Findings.read(ctx, fs) } } catch (_: Exception) { "" }
+            if (t.isNotBlank()) { report = t; val (ti, ar) = Care.guess(t); if (title.isBlank()) title = ti; save { it.copy(report = t, title = title, area = it.area.ifBlank { ar }) } } }
         busy = null } }
     fun read() { scope.launch { busy = "Lese den Text …"; val t = try { withContext(Dispatchers.Default) { Findings.read(ctx, f.files) } } catch (_: Exception) { "" }
         busy = null; if (t.isBlank()) vm.toast = "Kein lesbarer Bericht auf den Bildern" else { report = (report + "\n\n" + t).trim(); save { it.copy(report = report) } } } }
@@ -131,6 +135,16 @@ fun FindingScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
             Pills(Findings.AREAS, { it == f.area }) { a -> save { it.copy(area = if (it.area == a) "" else a) } }
         }
         Findings.alarm(f.area)?.let { CardBox(pad = 16.dp, border = p.warn) { T("Wann du nicht warten solltest", 16, FontWeight.SemiBold, p.warn); T(it, 14, lh = 1.4f) } }
+        val rules = Care.rules(f)
+        rules.forEach { r -> CardBox(pad = 16.dp) {
+            Lbl("In deinem Bericht erkannt"); T(r.name + (Care.grade(f.report)?.let { " · Grad $it" } ?: ""), 20, FontWeight.SemiBold); Spacer(Modifier.height(4.dp)); T(r.short, 14, lh = 1.4f)
+            Care.notes(f).forEach { Spacer(Modifier.height(8.dp)); T(it, 14, FontWeight.SemiBold, p.warn, lh = 1.4f) }
+            listOf("Eher geeignet" to r.good, "Vorerst meiden" to r.careful, "Im Alltag" to r.daily, "Fragen an deinen Arzt" to r.ask).forEach { (h, l) -> Spacer(Modifier.height(12.dp)); T(h, 15, FontWeight.SemiBold); l.forEach { T("• $it", 14, lh = 1.4f) } }
+            Spacer(Modifier.height(12.dp)); Pills(listOf("Im Training beachten", "Nicht beachten"), { (it == "Im Training beachten") == f.care }) { s -> save { it.copy(care = s == "Im Training beachten") } }
+            Spacer(Modifier.height(8.dp)); BigButton("Übungen im Studio planen") { nav.go("studio") }
+            Spacer(Modifier.height(8.dp)); Lbl("Allgemeine Empfehlungen, keine Behandlung. Was dein Arzt oder deine Physiotherapie sagt, geht vor. Quellen: ${r.sources.joinToString("; ")}.")
+        } }
+        Care.terms(f.report).takeIf { it.isNotEmpty() }?.let { l -> CardBox(pad = 16.dp) { T("Fachwörter in deinem Bericht", 17, FontWeight.SemiBold); l.forEach { (a, b) -> Spacer(Modifier.height(8.dp)); T(a, 14, FontWeight.SemiBold); T(b, 14, lh = 1.4f) } } }
         CardBox(pad = 16.dp) {
             T("Bericht verstehen", 17, FontWeight.SemiBold)
             Lbl("Die KI erklärt den Arztbericht in einfachen Worten. Bilder deutet sie nicht: Dabei kann sie etwas übersehen oder erfinden, das gehört in ärztliche Hände.")
