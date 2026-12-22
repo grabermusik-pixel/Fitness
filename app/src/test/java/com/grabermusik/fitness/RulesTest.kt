@@ -29,7 +29,7 @@ class RulesTest {
         val k1 = Workout("w1", "Krafttraining", at(today, 10, 10), 10.0, kcal = 25.0); val k2 = Workout("w2", "Krafttraining", at(today, 10, 22), 11.5, kcal = 20.0, sets = 3)
         val rad = Workout("hc-1", "Indoor-Rad", at(today, 10, 27), 33.0, kcal = 139.0, source = "Pixel Watch (Fitbit)")
         val l = WorkoutMerge.dedupe(listOf(k1, k2, rad)); assertEquals(3, l.size)
-        assertEquals("Überschneidung nur einmal", 49.5, WorkoutMerge.activeMin(l, today), 0.6)
+        assertEquals("Überschneidung nur einmal", 48.0, WorkoutMerge.activeMin(l, today), 0.01)
         val kc = WorkoutMerge.dayKcal(61.0, l, today)!!; assertTrue("$kc", kc in 164.0..184.0)
         assertEquals("höherer Tageswert bleibt", 400.0, WorkoutMerge.dayKcal(400.0, l, today)!!, 0.01)
         assertEquals("179 gesamt sind rund 139 aktiv", 139.0, WorkoutMerge.activeOf(179.0, 33.0, 1750.0)!!, 1.0)
