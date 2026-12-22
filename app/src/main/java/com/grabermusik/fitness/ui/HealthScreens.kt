@@ -266,6 +266,7 @@ class HealthSection(val name: String, val cards: List<HealthCard>)
 
 private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
+        HealthCard("zuletzt", "Zuletzt gemacht") { _, d, n -> RecentCard(d, n) },
         HealthCard("stresstag", "Stress tagsüber") { _, d, n -> StressHomeCard(d, n) },
         HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },
         HealthCard("tagschlaf", "Nachfrage Tagschlaf") { vm, d, _ -> NapAskCard(vm, d) },
@@ -279,14 +280,13 @@ private val HEALTH_SECTIONS = listOf(
         HealthCard("gewicht", "Gewicht") { _, _, _ -> }, HealthCard("labor", "Blutdruck und Laborwerte") { _, _, _ -> }, HealthCard("serie", "Serie") { _, _, _ -> })),
     HealthSection("Verlauf", listOf(
         HealthCard("woche", "Tagesform der Woche") { _, d, n -> WeekFormCard(d, n) },
-        HealthCard("schlafzeiten", "Hauptschlafenszeiten") { _, d, _ -> SleepTimesCard(d) },
-        HealthCard("quellen", "Woher deine Werte kommen") { _, d, n -> SourcesCard(n, d) })),
+        HealthCard("schlafzeiten", "Hauptschlafenszeiten") { _, d, _ -> SleepTimesCard(d) })),
 )
 fun healthSections(s: Settings): List<HealthSection> = HEALTH_SECTIONS.sortedBy { sec -> s.sectionOrder.indexOf(sec.name).let { if (it < 0) 100 + HEALTH_SECTIONS.indexOf(sec) else it } }
 
 /** Karten eines Abschnitts in deiner Reihenfolge; neue Karten hinten an ihrer Standardstelle. */
 fun orderedCards(sec: HealthSection, st: Settings): List<HealthCard> =
-    sec.cards.sortedBy { c -> st.cardOrder.indexOf(c.id).let { if (it < 0) 1000 + sec.cards.indexOf(c) else it } }
+    sec.cards.sortedBy { c -> st.cardOrder.indexOf(c.id).let { if (it >= 0) it else if (c.id == "zuletzt") -1 else 1000 + sec.cards.indexOf(c) } }   // neu und wichtig: steht vorn, bis du sie verschiebst
 
 @Composable
 fun CustomizeScreen(vm: MainVm, d: AppData, nav: Nav) {

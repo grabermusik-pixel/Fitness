@@ -25,40 +25,57 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Gemma 4 E2B: Googles offenes Modell, das die App selbst lädt – auch über Mobilfunk – und das danach ganz ohne Internet läuft.
+ * Gemma 4: Googles offenes Modell, das die App selbst lädt – auch über Mobilfunk – und das danach ganz ohne Internet läuft.
  * Gebraucht wird es, wenn Android das eingebaute Gemini Nano (noch) nicht bereitstellt.
  */
 object Gemma {
-    // Feste Fassung des Modells, geprüft mit der eingebauten Bibliothek: Google erneuert die Datei, und neue Fassungen brauchen neue Bibliotheken
-    const val URL_MODEL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
-    const val SIZE = 2_481_831_936L
-    const val SHA = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
-    // nicht in Sicherungen: 2,6 GB lassen sich jederzeit neu laden
+    // Feste Fassungen, geprüft mit der eingebauten Bibliothek: Google erneuert die Dateien, und neue Fassungen brauchen neue Bibliotheken
+    class Model(val key: String, val label: String, val url: String, val size: Long, val sha: String)
+    val E4B = Model("e4b", "Gemma 4 E4B", "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/b36a48015f01c40eb6f973fc4dd3b7e67d1f734e/gemma-4-E4B-it.litertlm", 3_486_040_064L, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d")
+    /** Das kleinere Modell: wird nicht mehr geladen, aber weiter benutzt, bis das größere bewiesen hat, dass es läuft. */
+    val E2B = Model("e2b", "Gemma 4 E2B", "", 2_481_831_936L, "")
+    // nicht in Sicherungen: lässt sich jederzeit neu laden
     fun dir(c: Context) = File(c.noBackupFilesDir, "ki").apply { mkdirs() }
-    fun file(c: Context) = File(dir(c), "gemma-4-e2b.litertlm")
-    fun part(c: Context) = File(dir(c), "gemma-4-e2b.part")
-    fun ready(c: Context) = file(c).let { it.exists() && it.length() > 1_000_000_000L }
+    fun file(c: Context, m: Model = E4B) = File(dir(c), "gemma-4-${m.key}.litertlm")
+    fun part(c: Context) = File(dir(c), "gemma-4-e4b.part")
+    fun has(c: Context, m: Model) = file(c, m).length() == m.size
+    fun best(c: Context): Model? = listOf(E4B, E2B).firstOrNull { has(c, it) }
+    fun ready(c: Context) = best(c) != null
 
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: LlmEngine? = null
     private var idle: Job? = null
 
-    /** Grafikchip zuerst (schneller, weniger Speicher). Stürzt er beim Start ab, merkt sich die App das und nimmt den Prozessor. */
+    private var using: Model? = null
+
+    /** Grafikchip zuerst (schneller, weniger Speicher). Stürzt er beim Start ab, merkt sich die App das und nimmt den Prozessor.
+     *  Startet das große Modell gar nicht, antwortet das kleinere, solange es noch da ist. */
     private fun open(c: Context): LlmEngine {
-        engine?.let { return it }
+        val want = best(c)
+        engine?.let { if (using == want || using?.key == "e2b" && want?.let { w -> failed == w.key } == true) return it else release() }
         val pr = c.getSharedPreferences("ki", Context.MODE_PRIVATE)
-        // Ein Fehlversuch mit der alten Bibliothek zählt nicht: jede neue App-Version probiert den Grafikchip noch einmal
+        // Fehlversuche einer älteren App-Version zählen nicht: jede neue Version probiert den Grafikchip noch einmal
         val ver = try { c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }
-        if (pr.getLong("for", 0) != ver) { pr.edit().clear().putLong("for", ver).commit(); File(c.cacheDir, "ki").deleteRecursively() }
-        fun make(b: Backend, v: Backend) = LlmEngine(EngineConfig(file(c).path, b, visionBackend = v, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki").apply { mkdirs() }.path)).also { x -> try { x.initialize() } catch (t: Throwable) { try { x.close() } catch (_: Throwable) { }; throw t } }
-        fun cpu() = try { make(Backend.CPU(), Backend.CPU()) } catch (t: Throwable) { android.util.Log.e("KI", "Start fehlgeschlagen", t); throw IOException("Das KI-Modell startet nicht. Schließe andere Apps und versuche es noch einmal.") }
-        val e = if (pr.getBoolean("gpu_bad", false) || pr.getBoolean("gpu_try", false)) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); cpu() }
-            else { pr.edit().putBoolean("gpu_try", true).commit()
-                try { make(Backend.GPU(), Backend.GPU()) } catch (_: Throwable) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); cpu() } }
-        engine = e
-        return e
+        if (pr.getLong("for", 0) != ver) { pr.edit().clear().putBoolean("auto", pr.getBoolean("auto", false)).putLong("for", ver).commit(); File(c.cacheDir, "ki").deleteRecursively() }
+        for (m in listOf(E4B, E2B).filter { has(c, it) }) {
+            val bad = "gpu_bad_${m.key}"; val tr = "gpu_try_${m.key}"
+            fun make(b: Backend) = LlmEngine(EngineConfig(file(c, m).path, b, visionBackend = b, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki/${m.key}").apply { mkdirs() }.path)).also { x -> try { x.initialize() } catch (t: Throwable) { try { x.close() } catch (_: Throwable) { }; throw t } }
+            fun attempt(b: Backend) = try { make(b) } catch (t: Throwable) { android.util.Log.e("KI", "${m.key} startet nicht (${b.name})", t); null }
+            if (pr.getBoolean(tr, false)) pr.edit().putBoolean(bad, true).putBoolean(tr, false).commit()
+            var e: LlmEngine? = null
+            if (!pr.getBoolean(bad, false)) { pr.edit().putBoolean(tr, true).commit(); e = attempt(Backend.GPU()); if (e == null) pr.edit().putBoolean(bad, true).putBoolean(tr, false).commit() }
+            if (e == null) e = attempt(Backend.CPU())
+            if (e != null) { engine = e; using = m; return e }
+            failed = m.key
+        }
+        throw IOException("Das KI-Modell startet nicht. Schließe andere Apps und versuche es noch einmal.")
     }
+    private var failed: String? = null
+    /** erster gelungener Lauf: Grafikchip ist in Ordnung, und das kleinere Modell wird nicht mehr gebraucht */
+    private fun worked(c: Context) { val m = using ?: return
+        c.getSharedPreferences("ki", Context.MODE_PRIVATE).edit().putBoolean("gpu_try_${m.key}", false).apply()
+        if (m == E4B) { failed = null; if (file(c, E2B).exists()) { file(c, E2B).delete(); File(c.cacheDir, "ki/e2b").deleteRecursively() } } }
 
     fun stream(c: Context, system: String, contents: Contents, tokens: Int): Flow<String> = channelFlow {
         lock.withLock {
@@ -72,7 +89,7 @@ object Gemma {
                     override fun onError(throwable: Throwable) { android.util.Log.e("KI", "Antwort fehlgeschlagen", throwable); done.completeExceptionally(IOException("Die KI konnte gerade nicht antworten.")) }
                 })
                 done.await()
-                c.getSharedPreferences("ki", Context.MODE_PRIVATE).edit().putBoolean("gpu_try", false).apply()   // der erste Lauf hat geklappt
+                worked(c)
             } catch (e: CancellationException) {
                 // erst anhalten und das Ende abwarten, dann schließen – sonst arbeitet das Modell auf freigegebenem Speicher weiter
                 withContext(NonCancellable) { try { conv.cancelProcess() } catch (_: Throwable) { }; withTimeoutOrNull(10_000) { try { done.await() } catch (_: Throwable) { } } }
@@ -89,12 +106,12 @@ object Gemma {
         val o = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 90, o)
         return stream(c, system, Contents.of(Content.ImageBytes(o.toByteArray()), Content.Text(text)), 400).toList().joinToString("")
     }
-    private fun release() { try { engine?.close() } catch (_: Throwable) { }; engine = null }
-    suspend fun delete(c: Context) = withContext(Dispatchers.IO) { WorkManager.getInstance(c).cancelUniqueWork(WORK); lock.withLock { release(); dir(c).deleteRecursively(); File(c.cacheDir, "ki").deleteRecursively() }; c.getSharedPreferences("ki", Context.MODE_PRIVATE).edit().clear().commit() }
+    private fun release() { try { engine?.close() } catch (_: Throwable) { }; engine = null; using = null }
+    suspend fun delete(c: Context) = withContext(Dispatchers.IO) { WorkManager.getInstance(c).cancelUniqueWork(WORK); lock.withLock { release(); dir(c).deleteRecursively(); File(c.cacheDir, "ki").deleteRecursively() }; c.getSharedPreferences("ki", Context.MODE_PRIVATE).edit().clear().putBoolean("auto", true).commit() }
 
     // ---------------- Laden
     const val WORK = "ki-modell"
-    data class Progress(val loaded: Long = 0, val total: Long = SIZE, val checking: Boolean = false)
+    data class Progress(val loaded: Long = 0, val total: Long = E4B.size, val checking: Boolean = false)
     val progress = MutableStateFlow(Progress())
     fun load(c: Context, mobile: Boolean) {
         progress.value = Progress(part(c).length())
@@ -121,10 +138,10 @@ class KiLoadWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
     companion object { private val single = Mutex() }   // nie zwei Downloads in dieselbe Datei (z. B. beim Wechsel auf Mobilfunk)
     override suspend fun doWork(): Result = single.withLock { load() }
     private suspend fun load(): Result = withContext(Dispatchers.IO) {
-        val c = applicationContext; if (Gemma.ready(c)) return@withContext Result.success()
+        val c = applicationContext; if (Gemma.has(c, Gemma.E4B)) return@withContext Result.success()
         val part = Gemma.part(c)
         try {
-            front((part.length() * 100 / Gemma.SIZE).toInt())
+            front((part.length() * 100 / Gemma.E4B.size).toInt())
             val src = KiSource.resolve()
             if (part.length() > src.size) part.delete()
             val need = src.size - part.length() + 1_500_000_000L
@@ -147,7 +164,7 @@ class KiLoadWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
             Gemma.progress.value = Gemma.Progress(src.size, src.size, true)
             val md = MessageDigest.getInstance("SHA-256"); part.inputStream().use { i -> val b = ByteArray(1 shl 20); while (true) { ensureActive(); val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
             if (md.digest().joinToString("") { "%02x".format(it) } != src.sha) { part.delete(); return@withContext fail("Die Datei war beschädigt und wurde gelöscht. Bitte noch einmal laden.") }
-            if (!part.renameTo(Gemma.file(c))) return@withContext fail("Die Datei ließ sich nicht speichern.")
+            if (!part.renameTo(Gemma.file(c, Gemma.E4B))) return@withContext fail("Die Datei ließ sich nicht speichern.")
             Result.success()
         } catch (e: CancellationException) { throw e }
         catch (e: IOException) { if (runAttemptCount < 60) Result.retry() else fail("Laden abgebrochen: ${e.message}") }
@@ -159,7 +176,7 @@ object KiSource {
     class Source(val url: String, val size: Long, val sha: String)
     /** Folgt den Weiterleitungen und merkt sich dabei Größe und Prüfsumme, die der Server für die aktuelle Datei nennt. */
     fun resolve(): Source {
-        var u = Gemma.URL_MODEL; var size = 0L; var sha = ""
+        var u = Gemma.E4B.url; var size = 0L; var sha = ""
         repeat(6) {
             val h = URL(u).openConnection() as HttpURLConnection
             try { h.requestMethod = "HEAD"; h.instanceFollowRedirects = false; h.connectTimeout = 20_000; h.readTimeout = 20_000
@@ -173,6 +190,6 @@ object KiSource {
         throw IOException("zu viele Weiterleitungen")
     }
     private fun done(u: String, size: Long, sha: String): Source {
-        if ((size > 0 && size != Gemma.SIZE) || (sha.isNotEmpty() && sha != Gemma.SHA)) throw IOException("Der Server liefert eine andere Fassung")
-        return Source(u, Gemma.SIZE, Gemma.SHA) }
+        if ((size > 0 && size != Gemma.E4B.size) || (sha.isNotEmpty() && sha != Gemma.E4B.sha)) throw IOException("Der Server liefert eine andere Fassung")
+        return Source(u, Gemma.E4B.size, Gemma.E4B.sha) }
 }

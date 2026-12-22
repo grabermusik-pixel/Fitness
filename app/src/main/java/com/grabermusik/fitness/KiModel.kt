@@ -44,6 +44,9 @@ object KiModel {
 /** Ein Gespräch mit dem Helfer; lebt so lange wie die App, damit eine Antwort beim Seitenwechsel nicht abbricht. */
 class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
     enum class State { CHECK, READY, LOADABLE, LOADING }
+    /** Es antwortet noch das kleinere Modell, das bessere fehlt oder lädt gerade */
+    var upgrade by mutableStateOf(false); private set
+    var loading by mutableStateOf(false); private set
     var state by mutableStateOf(State.CHECK); private set
     var loadedMb by mutableStateOf(0L); private set
     var totalMb by mutableStateOf(0L); private set
@@ -75,21 +78,23 @@ class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
             // Gemini Nano nur, wenn Android es schon bereitgestellt hat; sonst Gemma
             if (KiModel.status() == FeatureStatus.AVAILABLE) { KiModel.gemma = null; engine = "Gemini Nano"; state = State.READY; KiModel.warm(); return@launch }
             androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(Gemma.WORK).collect { l ->
-                val w = l.firstOrNull()
-                state = when {
-                    Gemma.ready(app) -> { KiModel.gemma = app; engine = "Gemma 4"; note = null; State.READY }
-                    w == null || w.state.isFinished -> { note = w?.outputData?.getString("msg"); State.LOADABLE }
-                    else -> { note = null
-                        wait = if (w.state == androidx.work.WorkInfo.State.RUNNING) null else when { offline() -> "Kein Internet. Es geht weiter, sobald du verbunden bist."; "wlan" in w.tags && metered() -> "Wartet auf ein WLAN."; w.runAttemptCount > 0 -> "Verbindung unterbrochen. Es geht gleich an derselben Stelle weiter."; else -> "Startet gleich …" }
-                        State.LOADING }
-                }
+                val w = l.firstOrNull(); loading = w != null && !w.state.isFinished; val best = Gemma.best(app)
+                if (loading) { note = null
+                    wait = if (w!!.state == androidx.work.WorkInfo.State.RUNNING) null else when { offline() -> "Kein Internet. Es geht weiter, sobald du verbunden bist."; "wlan" in w.tags && metered() -> "Wartet auf ein WLAN."; w.runAttemptCount > 0 -> "Verbindung unterbrochen. Es geht gleich an derselben Stelle weiter."; else -> "Startet gleich …" }
+                } else if (best != Gemma.E4B) note = w?.outputData?.getString("msg")
+                upgrade = best == Gemma.E2B
+                if (best != null) { KiModel.gemma = app; engine = best.label }
+                state = if (best != null) State.READY else if (loading) State.LOADING else State.LOADABLE
+                // gewünscht: das bessere Modell einmal von selbst im WLAN laden
+                val pr = app.getSharedPreferences("ki", android.content.Context.MODE_PRIVATE)
+                if (upgrade && !loading && !pr.getBoolean("auto", false)) { pr.edit().putBoolean("auto", true).apply(); Gemma.load(app, false) }
             }
         }
     }
-    fun download(mobile: Boolean) { state = State.LOADING; wait = "Startet gleich …"; Gemma.load(app, mobile); check() }
+    fun download(mobile: Boolean) { if (state != State.READY) state = State.LOADING; loading = true; wait = "Startet gleich …"; Gemma.load(app, mobile); check() }
     fun cancelLoad() { androidx.work.WorkManager.getInstance(app).cancelUniqueWork(Gemma.WORK) }
     fun hasGemma() = Gemma.ready(app)
-    fun delete() { stop(); scope.launch { watch?.cancel(); watch = null; Gemma.delete(app); KiModel.gemma = null; state = State.CHECK; check() } }
+    fun delete() { stop(); scope.launch { watch?.cancel(); watch = null; Gemma.delete(app); KiModel.gemma = null; upgrade = false; loading = false; state = State.CHECK; check() } }
 
     fun stop() { job?.cancel(); busy = false }
     fun dismiss() { action = null }

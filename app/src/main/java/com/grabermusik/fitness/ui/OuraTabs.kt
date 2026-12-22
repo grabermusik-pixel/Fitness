@@ -617,34 +617,6 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
     }
 }
 
-// ================= Seite: Aktivität
-@Composable
-fun ActivityScreen(d: AppData, nav: Nav) {
-    val p = LocalPal.current
-    val act = remember(d) { Daily.activityScore(d) }
-    val t = d.day(today())
-    Page {
-        BackRow("Heute", nav.back)
-        T("Aktivität", 15, FontWeight.Medium, p.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
-        act?.let { (s, parts) ->
-            Row(verticalAlignment = Alignment.Bottom) { T("$s", 64, FontWeight.Light); Spacer(Modifier.width(10.dp)); T(statusOf(s).first.uppercase(), 14, FontWeight.SemiBold, statusOf(s).second, modifier = Modifier.padding(bottom = 14.dp)) }
-            Headline(Daily.targetText(d).first, 30)
-            T(Daily.targetText(d).second, 15, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
-            CardBox(pad = 18.dp) {
-                T("AKTIVITÄTSFAKTOREN", 12, FontWeight.SemiBold, p.muted)
-                parts.forEach { c -> ContribRow(c.name, c.value, c.score) }
-            }
-        } ?: Lbl("Noch keine Aktivitätsdaten.")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Aktive Kalorien", "${(t.activeKcal ?: 0.0).roundToInt()} kcal", "Ziel ${Daily.kcalTarget(d).roundToInt()}", modifier = Modifier.weight(1f))
-            StatTile("Schritte", (t.steps ?: 0L).toInt().de(), modifier = Modifier.weight(1f))
-        }
-        DailyActivityCard(d, nav)
-        CardioWeekCard(d)
-        CaloriesCard(d)
-    }
-}
-
 val VITAL_TILES = listOf("Tagesform" to listOf("Tagesformbewertung", "Symptommelder"),
     "Schlaf" to listOf("Schlafwert", "Innere Uhr", "Schlafzeitenkonstanz", "Schlafdefizit", "Atmung nachts"),
     "Aktivität" to listOf("Aktivitätsbewertung", "Aktivitätsziel", "Cardio-Anstrengung"),

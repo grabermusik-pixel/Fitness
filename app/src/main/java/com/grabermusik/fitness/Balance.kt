@@ -73,7 +73,9 @@ object Balance {
 
     /** Darf es nach einem ruhigen Tag mehr sein? Nur wenn der Körper bereit ist – Ruhe wegen Krankheit ist kein Freibrief. */
     private fun ready(d: AppData, date: String): Boolean { val c = if (d.day(date).carry) dateMinus(date, 1) else date
-        return (d.day(date).form ?: 0) >= 70 && Scores.monitor(d, date).level == 0 && (0L..2L).none { Situ.sickDay(d, dateMinus(c, it)) } }
+        return (d.day(date).form ?: 0) >= 70 && Scores.monitor(d, date).level == 0 &&
+            // Nach einer vollen Woche oder solange die Erholung noch läuft, gibt ein einzelner ruhiger Tag kein grünes Licht
+            (date != today() || Insights.status(d).let { it.recoveryH < 12 && it.name !in setOf("Viel trainiert", "Überlastung", "Angestrengt") }) && (0L..2L).none { Situ.sickDay(d, dateMinus(c, it)) } }
     fun level(d: AppData, date: String = today()): Int { if (!d.settings.adaptGoals) return 0; val l = state(d, date)?.level ?: return 0; return if (l < 0 && !ready(d, date)) 0 else l }
     fun factor(d: AppData, date: String = today()) = when (level(d, date)) { 2 -> 0.8; 1 -> 0.9; -1 -> 1.1; else -> 1.0 }
 
