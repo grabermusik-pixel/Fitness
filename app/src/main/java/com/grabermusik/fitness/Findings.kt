@@ -15,6 +15,7 @@ data class Finding(val id: String, val date: String, val area: String = "", val 
     val spare: List<String> = emptyList(),         // Muskelgruppen, die du laut Arzt schonen sollst
     val active: Boolean = true,                    // Vorgaben gelten noch
     val explained: String = "",                    // Erklärung des Berichts
+    val care: Boolean = true,                      // Empfehlungen aus dem Bericht im Training anwenden
     val pasted: Boolean = false)                   // eingefügt (z. B. von Claude) statt von der KI auf dem Handy
 
 object Findings {
@@ -43,11 +44,12 @@ Fragen an deinen Arzt: genau drei kurze Fragen, die zum Bericht passen."""
 
     /** Was der Helfer wissen muss: Vorgaben des Arztes zuerst, dazu kurz die Auswertung. */
     fun facts(d: AppData): String = d.findings.filter { it.active }.joinToString("\n") { f -> listOfNotNull(f.title.ifBlank { f.area }.ifBlank { "Befund" } + " (" + f.date + ")", f.advice.takeIf { it.isNotBlank() }?.let { "Vorgabe vom Arzt: ${it.take(400)}" },
-        f.spare.takeIf { it.isNotEmpty() }?.let { "Nicht trainieren: ${it.joinToString(", ")}" }, f.explained.takeIf { it.isNotBlank() }?.let { "Auswertung: ${it.take(700)}" }).joinToString(". ") }
+        f.spare.takeIf { it.isNotEmpty() }?.let { "Nicht trainieren: ${it.joinToString(", ")}" }, f.explained.takeIf { it.isNotBlank() }?.let { "Auswertung: ${it.take(700)}" },
+        Care.rules(f).takeIf { f.care && it.isNotEmpty() }?.joinToString(" ") { r -> "Laut Bericht ${r.name}. Eher geeignet: ${r.good.joinToString("; ")}. Vorerst meiden: ${r.careful.joinToString("; ")}. " + Care.notes(f).joinToString(" ") }).joinToString(". ") }
 
     /** Anfrage zum Mitnehmen in einen anderen Chat. Name, Geburtsdatum und Nummern solltest du vorher herausnehmen – offensichtliche entfernt die App. */
     fun question(f: Finding) = "Bitte erkläre mir diesen Befund in einfachen Worten, ohne eigene Diagnose. Nenne mir drei Fragen für meinen Arzt.\n\n" + anonym(f.report)
-    fun anonym(t: String) = t.lines().filterNot { l -> Regex("(?i)(patient|name|geb\\.|geboren|geburtsdatum|versicherten|krankenkasse|anschrift|straße|telefon|tel\\.|pat\\.?-?\\s?(id|nr))").containsMatchIn(l) }.joinToString("\n")
+    fun anonym(t: String) = t.lines().filterNot { l -> Regex("(?i)(patient|name|geb\\.|geboren|geburtsdatum|versicherten|krankenkasse|anschrift|straße|telefon|tel\\.|fax|geehrte|kollege|dr\\. med|str\\.|\\d{5}\\s+\\p{Lu}|www\\.|pat\\.?-?\\s?(id|nr))").containsMatchIn(l) }.joinToString("\n")
 
     /** Muskelgruppen, die nach deinen ärztlichen Vorgaben gerade nicht trainiert werden */
     fun spared(d: AppData): Set<String> = d.findings.filter { it.active }.flatMap { it.spare }.toSet()

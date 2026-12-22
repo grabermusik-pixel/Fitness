@@ -18,7 +18,7 @@ class KiOnDevice {
             workouts = listOf(Workout("a", "Heimtrainer", ms(0, 0, 5), 33.0, kcal = 210.0, avgHr = 118.0), Workout("b", "Krafttraining", ms(2, 17, 40), 62.0, kcal = 380.0, avgHr = 112.0, sets = 14), Workout("c", "Laufen", ms(4, 18, 10), 41.0, distanceKm = 6.4, kcal = 520.0, avgHr = 148.0), Workout("e", "Gehen", ms(8, 12, 0), 35.0, distanceKm = 2.9)),
             journal = mapOf(d(1) to listOf("Sauna"), d(3) to listOf("Auftritt / lange Nacht")), manualNaps = mapOf(d(1) to listOf("14:00–14:30")))
         // Bericht als Bild und als PDF in den Medienspeicher legen und wie ein Nutzer übernehmen
-        val txt = listOf("MRT der Lendenwirbelsäule nativ", "Patient: Max Mustermann", "LWK 5/SWK 1: Bandscheibenvorfall links", "mit Kontakt zur Nervenwurzel S1.", "Spinalkanal normal weit.", "Beurteilung: Protrusion LWK 4/5.")
+        val txt = listOf("MRT der Lendenwirbelsäule nativ", "Patient: Max Mustermann", "Ventrolisthese LWK 4/LWK 5, Osteochondrose,", "Bandscheibenvorwölbung.", "Beurteilung: Spondylolyse LWK 4/5 (Grad 2).", "Einengungen der Neuroforamina.")
         fun draw(cv: android.graphics.Canvas) { cv.drawColor(android.graphics.Color.WHITE); val pt = android.graphics.Paint().apply { textSize = 26f; color = android.graphics.Color.BLACK }; txt.forEachIndexed { i, l -> cv.drawText(l, 40f, 80f + i * 44f, pt) } }
         fun put(mime: String, name: String, w: (java.io.OutputStream) -> Unit): android.net.Uri { val v = android.content.ContentValues().apply { put("_display_name", name); put("mime_type", mime) }
             val u = c.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!; c.contentResolver.openOutputStream(u)!!.use(w); return u }
@@ -27,8 +27,8 @@ class KiOnDevice {
         val pdf = put("application/pdf", "b.pdf") { o -> val d2 = android.graphics.pdf.PdfDocument(); val pg = d2.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(600, 400, 1).create()); draw(pg.canvas); d2.finishPage(pg); d2.writeTo(o); d2.close() }
         val files = Findings.import(c, img) + Findings.import(c, pdf)
         val read = kotlinx.coroutines.runBlocking { Findings.read(c, files) }; android.util.Log.i("KITEST", "GELESEN " + read.replace('\n', '|'))
-        org.junit.Assert.assertEquals(2, files.size); org.junit.Assert.assertTrue(read, read.split("Bandscheibenvorfall").size == 3)
+        org.junit.Assert.assertEquals(2, files.size); org.junit.Assert.assertTrue(read, Care.rules(Finding("x", "", report = read)).size == 1 && Care.grade(read) == 2 && Care.narrow(read))
         val g = java.io.File(c.cacheDir, "g.jpg"); org.junit.Assert.assertTrue(Vision.import(c, img, g))
-        val find = Finding("f1", d(4), "Rücken", "MRT Lendenwirbelsäule", files, read, "Nicht schwer heben, viel gehen", listOf("Rücken"), explained = "Kurz gesagt: Zwischen dem letzten Lendenwirbel und dem Kreuzbein berührt eine Bandscheibe eine Nervenwurzel.", pasted = true)
-        Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))) }; Thread.sleep(4000) }
+        val find = Finding("f1", d(4), "Rücken", "MRT Lendenwirbelsäule", files, read, "", emptyList())
+        Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))).let { x -> x.copy(gymPlan = Gym.plan(x, emptyList(), "Muskelaufbau", 45)) } }; Thread.sleep(4000) }
 }

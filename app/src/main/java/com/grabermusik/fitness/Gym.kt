@@ -35,6 +35,7 @@ object Gym {
     fun expand(sel: Collection<String>) = sel.flatMap { AREAS[it] ?: listOf(it) }.distinct()
     val GOALS = listOf("Muskelaufbau", "Kraft", "Kraftausdauer", "Beweglichkeit")
     const val STRETCH = "Dehnen"
+    const val STABLE = "Stabilität"
     /** Dehnstation: Position halten statt Gewicht bewegen. Die genaue Haltung zeigt die Abbildung am Gerät. */
     private fun stretch(key: String, name: String, groups: List<String>, feel: String) = Kind(key, name, groups, STRETCH, false, 0.0,
         listOf("Ohne Schuhe trainieren", "Haltung wie auf der Abbildung oder Anleitung am Gerät", "Polster zuerst in die leichteste Raste, Raste als Einstellung notieren"),
@@ -137,6 +138,15 @@ object Gym {
             listOf("Unterarme unter den Schultern, Körper gerade"),
             listOf("Bauch und Po anspannen, Position halten (Wiederholungen = Sekunden ÷ 5)"),
             listOf("Hüfte hoch oder durchhängen")),
+        // Rumpfstabilität: kommt nur in den Plan, wenn ein Befund dafür spricht
+        Kind("vierfuessler", "Vierfüßlerstand (Arm und Bein strecken)", listOf("Bauch", "Rücken"), STABLE, false, 0.0,
+            listOf("Hände unter den Schultern, Knie unter der Hüfte", "Bauch anspannen, Rücken gerade"),
+            listOf("Einen Arm und das gegenüberliegende Bein langsam ausstrecken", "2–3 Sekunden halten, dann Seite wechseln"),
+            listOf("Ins Hohlkreuz sinken", "Becken zur Seite drehen")),
+        Kind("bruecke", "Brücke", listOf("Po", "Bauch"), STABLE, false, 0.0,
+            listOf("Rückenlage, Füße hüftbreit aufgestellt", "Bauch anspannen"),
+            listOf("Becken heben, bis Oberkörper und Oberschenkel eine Linie bilden", "2–3 Sekunden halten, langsam senken"),
+            listOf("Becken höher drücken als die gerade Linie", "Luft anhalten")),
         Kind("kurzhantel_rudern", "Kurzhantel-Rudern", listOf("Rücken", "Arme"), "Freie Gewichte", true, 2.0,
             listOf("Eine Hand und ein Knie auf der Bank, Rücken gerade"),
             listOf("Hantel zur Hüfte ziehen, Ellbogen eng", "Langsam ablassen"),
@@ -195,19 +205,26 @@ object Gym {
         val form = d.day(today()).form; val radar = Scores.monitor(d, today()).level
         val bal = Balance.level(d)
         val easy = (form != null && form < 55) || radar >= 1 || bal > 0
-        val count = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
+        val slots = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
         // Was du laut Arzt schonen sollst, kommt in keinem Plan vor – auch nicht als Nebenmuskel einer anderen Übung
         val spare = Findings.spared(d); val gs = expand(groups).ifEmpty { GROUPS }.filter { it !in spare }
         val doctor = d.findings.filter { it.active && it.advice.isNotBlank() }.joinToString(" ") { it.advice.trim() }.take(300).takeIf { it.isNotBlank() }?.let { "Vorgabe vom Arzt: $it" }
-        fun allowed(k: Kind) = k.groups.none { it in spare }
+        // Diagnose aus dem Bericht: ungünstige Übungen weglassen, dafür Rumpfstabilität an den Anfang
+        val care = Care.active(d); val skip = care.flatMap { it.skip }.toSet(); val gentle = care.any { it.gentle }
+        fun allowed(k: Kind) = k.groups.none { it in spare } && k.key !in skip
+        val stable = if (care.isEmpty() || gs.isEmpty()) emptyList() else Care.STABLE.mapNotNull { kind(it) }.filter { allowed(it) }.take(if (minutes <= 30) 2 else 3)
+            .map { k -> if (k.key == "plank") GymItem("k:plank", k.key, k.name, 2, 20, 30, 45, hold = true) else GymItem("k:" + k.key, k.key, k.name, 2, 8, 10, 45) }
+        val careNote = care.takeIf { it.isNotEmpty() }?.let { "Wegen ${it.joinToString(" und ") { r -> r.name }}: Rumpf zuerst, keine schweren Sätze. Nicht ins Hohlkreuz gehen und bei Schmerz oder Ausstrahlung ins Bein aufhören." }
+        val pain = care.isNotEmpty() && "Rückenschmerzen" in d.symptoms[today()].orEmpty()
         // Dehngeräte: eigene Einheit („Beweglichkeit“) oder als Abschluss nach dem Krafttraining – 2 × 30 Sekunden halten
         val stretches = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type == STRETCH && allowed(it) && it.groups.any { g -> g in gs } }?.let { k -> GymItem("m:" + m.id, k.key, m.name, 2, 30, 30, 15, hold = true) } }
         if (goal == "Beweglichkeit") return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, stretches.take(when { minutes <= 30 -> 8; minutes <= 45 -> 10; else -> 12 }),
-            if (stretches.isEmpty()) "Für diese Muskelgruppen hast du noch kein Dehngerät gespeichert. Fotografiere es zuerst." else listOfNotNull(doctor, "Vorher 5 Minuten locker aufwärmen. Es darf ziehen, aber nicht wehtun.").joinToString("\n"))
+            if (stretches.isEmpty()) "Für diese Muskelgruppen hast du noch kein Dehngerät gespeichert. Fotografiere es zuerst." else listOfNotNull(doctor, careNote, "Vorher 5 Minuten locker aufwärmen. Es darf ziehen, aber nicht wehtun.").joinToString("\n"))
         // Kandidaten: eigene Geräte, dann freie Übungen; je Gruppe abwechselnd, große Übungen zuerst
+        val count = (slots - (stable.size + 1) / 2).coerceAtLeast(2)
         data class C(val key: String, val kind: Kind, val title: String, val own: Boolean)
         val own = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type != STRETCH && allowed(it) }?.let { C("m:" + m.id, it, m.name, true) } }
-        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" && it.type != STRETCH && allowed(it) }.map { C("k:" + it.key, it, it.name, false) }
+        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" && it.type != STRETCH && it.type != STABLE && stable.none { s -> s.kind == it.key } && allowed(it) }.map { C("k:" + it.key, it, it.name, false) }
         val pool = (own + free)
         val picked = mutableListOf<C>()
         // erst je Gruppe die beste große Übung, dann auffüllen
@@ -219,7 +236,7 @@ object Gym {
             picked += c
         }
         val items = picked.sortedByDescending { it.kind.big }.map { c ->
-            val (sets0, reps, rest) = scheme(goal, c.kind.big)
+            val (sets0, reps, rest) = if (gentle) Triple(if (goal == "Kraftausdauer") 2 else 3, if (goal == "Kraftausdauer") 15 to 20 else 10 to 15, 90) else scheme(goal, c.kind.big)
             val sets = if (easy) (sets0 - 1).coerceAtLeast(2) else sets0
             GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, kg = nextKg(d, c.key, c.kind.step, reps.first, reps.second, easy))
         }
@@ -232,7 +249,7 @@ object Gym {
             items.size < count -> "Für diese Muskelgruppen hast du noch wenige Geräte gespeichert."
             else -> null
         }
-        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items + stretches.take(if (minutes <= 30) 1 else 2), listOfNotNull(doctor, spare.takeIf { it.isNotEmpty() && gs.isNotEmpty() }?.let { "Ausgelassen: ${it.joinToString(", ")}." }, note).joinToString("\n").ifBlank { null })
+        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, stable + (if (pain) emptyList() else items) + stretches.take(if (minutes <= 30) 1 else 2), listOfNotNull(doctor, careNote, if (pain) "Du hast heute Rückenschmerzen eingetragen: nur Rumpfübungen, keine Geräte. Lockeres Gehen oder Radfahren passt, wenn es nicht wehtut." else null, spare.takeIf { it.isNotEmpty() && gs.isNotEmpty() }?.let { "Ausgelassen: ${it.joinToString(", ")}." }, note).joinToString("\n").ifBlank { null })
     }
 
     /** Training abschließen: Sätze ins Protokoll, Training in den Verlauf, Anstrengung als Einschätzung fürs Krafttraining. */

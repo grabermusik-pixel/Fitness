@@ -149,6 +149,10 @@ object Coach {
         Balance.level(data).takeIf { it > 0 }?.let { lv -> out += Rec("ausgleich", if (lv == 2) "Heute bewusst ruhig" else "Heute einen Gang runter", "${Balance.text(data)}. Lockere Bewegung statt hartem Training.", Balance.insight(data), if (lv == 2) 0.9 else 0.72, "belastung") }
         if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus Tagesform und Vortag", 0.55, "belastung")
         if (st.focus.isNotEmpty() && st.focus[0] < 0.5) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
+        // Befund: Rumpfstabilität, solange sie diese Woche noch zu kurz kam
+        Care.active(data).firstOrNull()?.let { r -> val since = dateMinus(today(), 6)
+            val n = data.gymLog.filter { it.date >= since && it.key.removePrefix("k:") in Care.STABLE }.map { it.date }.distinct().size
+            if (n < 3) out += Rec("ruecken", "10 Minuten für einen stabilen Rumpf", "Vierfüßlerstand, Brücke und Unterarmstütz, je 2 Sätze. Diese Woche ${if (n == 0) "noch nicht gemacht" else "an $n von 3 Tagen gemacht"}.", "Dein Befund: ${r.name}", 0.74, "studio") }
         // Schlaf
         Insights.bedtime(data)?.let { b ->
             out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt > 30) 0.85 else 0.55, "schlaf")

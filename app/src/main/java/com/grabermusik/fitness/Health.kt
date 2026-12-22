@@ -211,7 +211,7 @@ class HealthRepo(private val ctx: Context) {
         val hs = try { hourly(LocalDate.now(), LocalDate.now(), zone, s)[k] } catch (e: Exception) { null }
         val fill = try { ringFill(LocalDate.now(), LocalDate.now(), zone, s)?.get(k) } catch (e: Exception) { null }
         store.update { d -> val day = d.days[k] ?: Day(k); d.copy(days = d.days + (k to day.copy(hourSteps = hs ?: day.hourSteps, ringHours = if (hs != null) ringHoursTmp[k]?.sorted().orEmpty() else day.ringHours,
-            steps = fill?.first ?: r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = listOfNotNull(fill?.second ?: r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal, day.oActiveKcal).maxOrNull(),
+            steps = fill?.first ?: r[StepsRecord.COUNT_TOTAL] ?: day.steps, activeKcal = listOfNotNull(fill?.second ?: r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: day.activeKcal, day.oActiveKcal).maxOrNull().let { WorkoutMerge.dayKcal(it, d.workouts, LocalDate.now()) },
             floors = r[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: day.floors, distanceM = r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: day.distanceM,
             activeMin = WorkoutMerge.activeMin(WorkoutMerge.dedupe(d.workouts), LocalDate.now())))) }
         return last
@@ -651,13 +651,18 @@ class HealthRepo(private val ctx: Context) {
 
         // Trainings
         val hcWorkouts = mutableListOf<Workout>()
+        val basal = store.value.days.values.sortedByDescending { it.date }.firstNotNullOfOrNull { it.comp["Grundumsatz"]?.takeIf { b -> b in 900.0..3500.0 } } ?: 1750.0
         safe(errors, "Trainings") {
             val recs = read(ExerciseSessionRecord::class, startI, endI, origin(s, "Training")); seen("Training", recs)
             recs.forEach { r ->
                 val range = TimeRangeFilter.between(r.startTime, r.endTime)
                 val a = safe(errors, "Trainingsdetails") {
-                    client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX), range))
+                    client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, TotalCaloriesBurnedRecord.ENERGY_TOTAL, HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX), range))
                 }
+                // Die Uhr meldet je nach Training nur die gesamten Kalorien: dann den Grundumsatz dieser Minuten abziehen
+                val wMin = Duration.between(r.startTime, r.endTime).toMinutes().toDouble()
+                val active = a?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories
+                val rest = a?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.let { WorkoutMerge.activeOf(it, wMin, basal) }
                 hcWorkouts += Workout(
                     id = "hc-" + r.metadata.id,
                     // eigene Zuordnung hat Vorrang; Radfahrten der Uhr zählen so, wie du es eingestellt hast (z. B. E-Bike)
@@ -665,7 +670,7 @@ class HealthRepo(private val ctx: Context) {
                     start = r.startTime.toEpochMilli(),
                     durationMin = Duration.between(r.startTime, r.endTime).toMinutes().toDouble(),
                     distanceKm = a?.get(DistanceRecord.DISTANCE_TOTAL)?.inKilometers?.takeIf { it > 0.01 },
-                    kcal = a?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories,
+                    kcal = listOfNotNull(active, rest).maxOrNull(),
                     avgHr = a?.get(HeartRateRecord.BPM_AVG)?.toDouble(),
                     maxHr = a?.get(HeartRateRecord.BPM_MAX)?.toDouble(),
                     source = sourceName(r.metadata.dataOrigin.packageName),
@@ -692,7 +697,7 @@ class HealthRepo(private val ctx: Context) {
                 if (failed("Distanz")) x = x.copy(distanceM = o.distanceM)
                 if (failed("Etagen")) x = x.copy(floors = o.floors)
                 return x }
-            val withMin = days.mapValues { (k, v) -> keepOld(k, v).copy(activeMin = WorkoutMerge.activeMin(merged, LocalDate.parse(k))) }
+            val withMin = days.mapValues { (k, v) -> keepOld(k, v).let { x -> val dt = LocalDate.parse(k); x.copy(activeMin = WorkoutMerge.activeMin(merged, dt), activeKcal = WorkoutMerge.dayKcal(x.activeKcal, merged, dt)) } }
             old.copy(days = old.days + withMin, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
         }
         return errors

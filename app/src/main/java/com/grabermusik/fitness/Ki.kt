@@ -226,7 +226,7 @@ object SelfCheck {
         d.days.keys.filter { it > t }.forEach { out += Issue(it, "Eintrag in der Zukunft") }
         val w = d.workouts.filter { it.start >= System.currentTimeMillis() - days * 86_400_000L }.sortedBy { it.start }
         w.zipWithNext().forEach { (a, b) -> val o = minOf(a.start + a.durationMin * 60_000, b.start + b.durationMin * 60_000) - b.start
-            if (a.durationMin > 0 && b.durationMin > 0 && o > 0.6 * minOf(a.durationMin, b.durationMin) * 60_000) out += Issue(java.time.Instant.ofEpochMilli(b.start).atZone(ZoneId.systemDefault()).toLocalDate().toString(), "Zwei Trainings überschneiden sich: ${a.sport} (${a.source}) und ${b.sport} (${b.source})") }
+            if (a.durationMin > 0 && b.durationMin > 0 && o > 0 && WorkoutMerge.same(a, b) && WorkoutMerge.same(b, a)) out += Issue(java.time.Instant.ofEpochMilli(b.start).atZone(ZoneId.systemDefault()).toLocalDate().toString(), "Zwei Trainings überschneiden sich: ${a.sport} (${a.source}) und ${b.sport} (${b.source})") }
         return out
     }
     fun report(l: List<Issue>, version: String) = "Selbstprüfung Fitness $version\n" + if (l.isEmpty()) "keine Auffälligkeiten" else l.joinToString("\n") { "${it.date}: ${it.text}" }

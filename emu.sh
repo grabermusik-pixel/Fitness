@@ -6,6 +6,6 @@ timeout 120 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnit
 shot() { sleep 5; timeout 20 adb exec-out screencap -p > $O/$1.png; }
 go() { adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es route "$1" > /dev/null; }
 adb logcat -d | grep KITEST | cut -c1-600 >> $O/log.txt
-go befunde; sleep 9; shot bef1; go befund:f1; sleep 9; shot bef2; adb shell input swipe 600 1500 600 400 600; shot bef3; adb shell input swipe 600 1500 600 300 600; shot bef4
-adb shell am force-stop $P; go geraet:x; sleep 9; shot ger
+go befund:f1; sleep 9; shot b1; for n in 2 3 4; do adb shell input swipe 600 1500 600 350 700; shot b$n; done
+go studio; sleep 9; shot b5; adb shell input swipe 600 1500 600 500 700; shot b6
 adb logcat -d | grep -E "FATAL|AndroidRuntime: |Fatal signal" | head -30 | cut -c1-250 >> $O/log.txt; echo fertig >> $O/log.txt
