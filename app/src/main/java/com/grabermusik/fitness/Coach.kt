@@ -106,6 +106,12 @@ object Coach {
         }
     }
 
+    /** Wie die heutige Belastung die Tagesform morgen verschiebt, gegenüber einem üblichen Tag. null = kein spürbarer Zusammenhang gelernt.
+     *  Die Vorhersage selbst kommt nur aus der Analyse – zwei verschiedene Zahlen für morgen wären verwirrend. */
+    fun loadEffect(m: Model): List<Pair<Int, Int>>? { val j = m.feats.indexOfFirst { it.name == "Belastung" }; if (j < 0) return null
+        val l = listOf(4, 8, 12, 16).map { it to ((it - m.mean[j]) / m.sd[j] * m.coef[j]).roundToInt() }
+        return l.takeIf { x -> x.maxOf { it.second } - x.minOf { it.second } >= 2 } }
+
     // ---------------- Gewichtstrend
     data class Trend(val perWeek: Double, val now: Double, val etaDays: Int?, val text: String)
     fun weightTrend(data: AppData): Trend? {
@@ -161,7 +167,7 @@ object Coach {
             if (n < 3) out += Rec("ruecken", "10 Minuten für einen stabilen Rumpf", "Vierfüßlerstand, Brücke und Unterarmstütz, je 2 Sätze. Diese Woche ${if (n == 0) "noch nicht gemacht" else "an $n von 3 Tagen gemacht"}.", "Dein Befund: ${r.name}", 0.74, "studio") }
         // Schlaf
         Insights.bedtime(data)?.let { b ->
-            out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt > 30) 0.85 else 0.55, "schlaf")
+            out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt >= 120) 0.85 else 0.55, "schlaf")
         }
         // Gelerntes aus dem Modell: schädlichste Gewohnheit
         model?.effects?.filter { it.unit == "ja" && it.impact < -2 && it.name in AVOIDABLE }?.take(2)?.forEach { e ->

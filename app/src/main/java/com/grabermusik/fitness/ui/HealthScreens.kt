@@ -52,7 +52,7 @@ fun SyncLine(vm: MainVm, d: AppData) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { vm.sync() }.heightIn(min = 32.dp)) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (d.lastError == null) p.accent else p.warn))
         Spacer(Modifier.width(8.dp))
-        Lbl(if (vm.syncing) "Wird abgeglichen …" else "Abgleich $ago" + (d.lastError?.let { " · $it" } ?: ""))
+        Lbl(if (vm.syncing) "Wird abgeglichen …" else "Abgleich $ago" + (d.lastError?.let { " · ${readableError(it)}" } ?: ""))
     }
 }
 
@@ -86,16 +86,18 @@ fun FormScreen(d: AppData, nav: Nav) {
             }
         }
         val parts = when (tab) { "Tagesform" -> r.formParts; "Schlaf" -> r.sleepParts; else -> r.energyParts }
+        // Was am meisten Punkte kostet, hängt auch davon ab, wie stark der Baustein zählt
+        val worst = parts.filter { it.weight > 0 && it.score < 85 }.maxByOrNull { (100 - it.score) * it.weight }
         T(when (tab) {
-            "Tagesform" -> verdict(r.form) + (parts.minByOrNull { it.score }?.let { ". Am meisten kostet: ${it.name}." } ?: "")
-            "Schlaf" -> (if ((r.sleep ?: 0) >= 85) "Sehr guter Schlaf" else if ((r.sleep ?: 0) >= 70) "Guter Schlaf" else "Unruhige oder kurze Nacht") + (parts.filter { it.weight > 0 }.minByOrNull { it.score }?.let { ". Schwächster Punkt: ${it.name}." } ?: "")
-            else -> if ((r.energy ?: 0) >= 60) "Noch genug im Tank für ein Training." else "Der Tank wird leer. Plane Ruhe ein."
+            "Tagesform" -> verdict(r.form) + (worst?.let { ". Am meisten kostet: ${it.name}." } ?: "")
+            "Schlaf" -> (if ((r.sleep ?: 0) >= 85) "Sehr guter Schlaf" else if ((r.sleep ?: 0) >= 70) "Guter Schlaf" else "Unruhige oder kurze Nacht") + (worst?.let { ". Am meisten kostet: ${it.name}." } ?: "")
+            else -> if ((r.energy ?: 0) >= 60) "Noch genug Energie für heute." else "Der Tank wird leer. Plane Ruhe ein."
         }, 14)
         CardBox(pad = 14.dp) {
             if (parts.isEmpty()) Lbl("Noch keine Daten für heute.")
             parts.forEachIndexed { i, c ->
                 Row(verticalAlignment = Alignment.Bottom) {
-                    T(c.name, 14, FontWeight.SemiBold, modifier = Modifier.weight(1f)); if (c.weight > 0) Lbl("${c.weight} %  ")
+                    T(c.name, 14, FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Lbl(c.value)
                 }
                 Spacer(Modifier.height(6.dp))
@@ -106,7 +108,7 @@ fun FormScreen(d: AppData, nav: Nav) {
         if (t.ouraReadiness != null || t.ouraSleep != null) CardBox(pad = 14.dp) {
             Lbl("Zum Vergleich aus der Oura-App"); T("Tagesform ${t.ouraReadiness ?: "–"} · Schlaf ${t.ouraSleep ?: "–"}", 15, FontWeight.SemiBold)
         }
-        Lbl(if (tab == "Energie") "Startet morgens aus Tagesform und Schlaf, sinkt mit Aktivität und Wachzeit." else "Jeder Faktor wird mit deiner eigenen 14-Tage-Basis verglichen. Ab 85 optimal, 70 bis 84 gut, darunter Achtung.")
+        Lbl(if (tab == "Energie") "Startet morgens aus Tagesform und Schlaf, sinkt mit Aktivität und Wachzeit." else "Ruhepuls, HRV und Atmung werden mit deinen eigenen letzten Wochen verglichen. Lange Balken sind gut. Ab 85 optimal, 70 bis 84 gut, darunter Achtung.")
     }
 }
 

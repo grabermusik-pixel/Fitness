@@ -122,11 +122,14 @@ object Brain {
             val eff = if (v.binary) f.coef[j] / f.sd[j] else f.coef[j]
             val min = when (f.target.name) { "Tiefschlaf" -> 4.0; "HRV" -> 1.5; "Ruhepuls" -> 0.8; else -> 1.5 }
             if (abs(eff) < min) null
-            else Link(v.name, f.target.name, eff, f.target.unit, if (v.binary) "an Tagen damit" else "bei ${fmt(f.sd[j])} ${v.unit} mehr", (eff > 0) == f.target.higherIsBetter, f.n)
+            else Link(v.name, f.target.name, eff, f.target.unit, if (v.binary) "an Tagen damit" else if (v.name == "Späte Bettzeit") "je ${dur(f.sd[j] * 60)} später" else "bei ${show(v, f.sd[j])} mehr", (eff > 0) == f.target.higherIsBetter, f.n)
         }
     }.sortedByDescending { abs(it.effect) / when (it.target) { "Tiefschlaf" -> 4.0; "Ruhepuls" -> 0.8; else -> 1.5 } }
 
     private fun fmt(v: Double) = if (abs(v) >= 10) v.roundToInt().toString() else ((v * 10).roundToInt() / 10.0).toString().replace('.', ',')
+
+    /** Wert in lesbarer Einheit: „30 min“ statt „1,0 30 Min.“, „7.300“ statt „7,3 1.000“ */
+    private fun show(v: Var, x: Double) = when (v.unit) { "30 Min." -> dur(x * 30); "1.000" -> "${(x * 1000 / 100).roundToInt() * 100}".toInt().de() + " Schritte"; "100 kcal" -> "${(x * 100).roundToInt().de()} kcal"; "Std." -> if (v.name == "Späte Bettzeit") Insights.clock(x + 23) + " Uhr" else dur(x * 60); else -> "${fmt(x)} ${v.unit}" }
 
     data class Driver(val name: String, val points: Double, val value: String)
     /** Was hat den heutigen Wert bewegt? Beitrag jedes Auslösers von gestern, in Einheiten des Zielwerts. */
@@ -134,7 +137,7 @@ object Brain {
         val n = a.day(date); val d = a.day(dateMinus(date, 1))
         return f.vars.indices.mapNotNull { j -> val v = f.vars[j]; val x = raw(a, v, d, n) ?: return@mapNotNull null
             val pts = (x - f.mean[j]) / f.sd[j] * f.coef[j]
-            if (abs(pts) < 0.8) null else Driver(v.name, pts, if (v.binary) (if (x > 0.5) "ja" else "nein") else "${fmt(x)} ${v.unit} (üblich ${fmt(f.mean[j])})")
+            if (abs(pts) < 0.8) null else Driver(v.name, pts, if (v.binary) (if (x > 0.5) "ja" else "nein") else "${show(v, x)} (üblich ${show(v, f.mean[j])})")
         }.sortedByDescending { abs(it.points) }
     }
 

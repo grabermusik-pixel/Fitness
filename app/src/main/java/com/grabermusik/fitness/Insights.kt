@@ -168,8 +168,8 @@ object Insights {
         if (wakes.size < 3) return null
         val wake = wakes[wakes.size / 2]
         val goal = Daily.base(data, "Schlaf")
-        val debt = (0L..6L).map { d(data, it) }.filterNot { Situ.nightPending(data, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + Daily.napTotal(data, x.date) } }.sumOf { (goal - it).coerceAtLeast(0.0) } / 7
-        val need = goal + debt.coerceAtMost(60.0)
+        val debt = Daily.sleepDebt(data)?.second ?: 0.0
+        val need = goal + (debt / 3).coerceAtMost(45.0)
         val lat = (0L..13L).mapNotNull { e.latency(d(data, it)) }.avg() ?: 15.0
         val awake = (0L..13L).mapNotNull { e.awake(d(data, it)) }.avg()?.coerceAtMost(60.0) ?: 30.0
         val usual = (0L..13L).mapNotNull { Situ.bed(d(data, it)) }.sorted().let { if (it.isEmpty()) 23.0 else it[it.size / 2] }

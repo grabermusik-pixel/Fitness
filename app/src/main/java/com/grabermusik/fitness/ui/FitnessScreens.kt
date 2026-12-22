@@ -124,9 +124,10 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
                 (pace?.let { if (sportDef(w.sport)?.speed == true) "${(60 / it).de(1)} km/h" else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–") to (if (sportDef(w.sport)?.speed == true) "Tempo" else "min/km"),
                 (w.avgHr?.roundToInt()?.toString() ?: "–") to "Ø Puls", (w.maxHr?.roundToInt()?.toString() ?: "–") to "Max. Puls", (w.kcal?.roundToInt()?.de() ?: "–") to "aktive kcal",
             ).filter { it.first != "–" }
-            cells.chunked(3).forEachIndexed { i, row ->
+            val per = if (cells.size == 4) 2 else 3
+            cells.chunked(per).forEachIndexed { i, row ->
                 if (i > 0) Spacer(Modifier.height(12.dp))
-                Row { row.forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 20, FontWeight.SemiBold); Lbl(l) } }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } }
+                Row { row.forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 20, FontWeight.SemiBold); Lbl(l) } }; repeat(per - row.size) { Spacer(Modifier.weight(1f)) } }
             }
             w.sets?.let { Spacer(Modifier.height(10.dp)); Lbl("$it " + when (sportDef(w.sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
         }
