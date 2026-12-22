@@ -24,24 +24,24 @@ import com.grabermusik.fitness.*
 fun KiDownload(vm: MainVm) {
     val ki = vm.ki; val p = LocalPal.current
     var sure by remember { mutableStateOf(false) }
-    if (ki.state == KiSession.State.LOADABLE) {
-        T("KI einmalig laden", 16, FontWeight.SemiBold); Lbl("Lädt Googles offenes Modell Gemma 4 (2,6 GB). Danach läuft alles ohne Internet, deine Daten bleiben auf dem Handy.")
+    if (!ki.loading) {
+        T(if (ki.upgrade) "Besseres Modell laden" else "KI einmalig laden", 16, FontWeight.SemiBold); Lbl(if (ki.upgrade) "Gemma 4 E4B (3,5 GB) antwortet genauer. Bis es geladen ist, hilft dir das kleinere weiter; danach wird das kleinere gelöscht." else "Lädt Googles offenes Modell Gemma 4 E4B (3,5 GB). Danach läuft alles ohne Internet, deine Daten bleiben auf dem Handy.")
         ki.note?.let { T(it, 13, color = p.warn) }
         Spacer(Modifier.height(8.dp))
         if (!sure) BigButton("KI laden") { if (ki.metered() && !ki.offline()) sure = true else ki.download(false) }
         else {
-            T("Du bist im Mobilfunk. Der Download verbraucht 2,6 GB von deinem Datenvolumen.", 14); Spacer(Modifier.height(8.dp))
+            T("Du bist im Mobilfunk. Der Download verbraucht bis zu 3,5 GB von deinem Datenvolumen.", 14); Spacer(Modifier.height(8.dp))
             BigButton("Trotzdem jetzt laden") { sure = false; ki.download(true) }; Spacer(Modifier.height(6.dp))
             OutlineButton("Im WLAN laden") { sure = false; ki.download(false) }
         }
         return
     }
-    Lbl(if (ki.checking) "Geladen – die Datei wird geprüft …" else "KI wird geladen · ${(ki.loadedMb / 1000.0).de(2)} von ${(ki.totalMb / 1000.0).de(2)} GB")
+    Lbl(if (ki.checking) "Geladen – die Datei wird geprüft …" else (if (ki.upgrade) "Besseres Modell wird geladen · " else "KI wird geladen · ") + "${(ki.loadedMb / 1000.0).de(2)} von ${(ki.totalMb / 1000.0).de(2)} GB")
     Spacer(Modifier.height(6.dp)); Bar((ki.loadedMb / ki.totalMb.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f), height = 6.dp)
     ki.wait?.let { Spacer(Modifier.height(6.dp)); T(it, 14, color = p.warn) } ?: Lbl("Läuft im Hintergrund weiter, du kannst die App schließen.")
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOfNotNull<Pair<String, () -> Unit>>(if (ki.wait == "Wartet auf ein WLAN.") "Jetzt über Mobilfunk laden (2,6 GB)" to { ki.download(true) } else null, "Abbrechen" to { ki.cancelLoad() }).forEach { (t, f) ->
+        listOfNotNull<Pair<String, () -> Unit>>(if (ki.wait == "Wartet auf ein WLAN.") "Jetzt über Mobilfunk laden (bis 3,5 GB)" to { ki.download(true) } else null, "Abbrechen" to { ki.cancelLoad() }).forEach { (t, f) ->
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(p.line).clickable { f() }.padding(horizontal = 12.dp, vertical = 9.dp)) { T(t, 13, FontWeight.SemiBold) } }
     }
 }
@@ -56,7 +56,7 @@ fun KiBox(vm: MainVm, d: AppData, act: Actions, go: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp)) {
         when (ki.state) {
             KiSession.State.CHECK -> Lbl("Prüfe die KI auf deinem Handy …")
-            KiSession.State.READY -> Lbl("KI bereit (${ki.engine}) · läuft nur auf diesem Handy")
+            KiSession.State.READY -> { Lbl("KI bereit (${ki.engine}) · läuft nur auf diesem Handy"); if (ki.upgrade) { Spacer(Modifier.height(10.dp)); KiDownload(vm) } }
             KiSession.State.LOADABLE, KiSession.State.LOADING -> KiDownload(vm)
         }
         Spacer(Modifier.height(10.dp))
@@ -106,7 +106,7 @@ fun KiScreen(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
                     OutlineButton("Bericht kopieren") { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Selbstprüfung", SelfCheck.report(issues, try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }))); vm.toast = "Bericht kopiert" } } }
         }
         if (vm.ki.state == KiSession.State.READY && vm.ki.hasGemma()) { var ask by remember { mutableStateOf(false) }
-            if (!ask) OutlineButton("KI-Modell löschen (2,6 GB)") { ask = true } else OutlineButton("Wirklich löschen?") { ask = false; vm.ki.delete() } }
+            if (!ask) OutlineButton("KI-Modell löschen") { ask = true } else OutlineButton("Wirklich löschen?") { ask = false; vm.ki.delete() } }
         if (d.aiChat.isNotEmpty()) CardBox(pad = 16.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) { T("Verlauf", 16, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { it.copy(aiChat = emptyList()) } }) }
             d.aiChat.reversed().take(12).forEach { m -> Spacer(Modifier.height(12.dp)); T(m.q, 13, color = p.muted); T(m.a, 14, lh = 1.4f) }

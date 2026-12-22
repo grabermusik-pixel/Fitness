@@ -24,7 +24,7 @@ object Ki {
 Regeln:
 - Beantworte genau die Frage in höchstens drei kurzen Sätzen. Der erste Satz ist die Antwort, danach der wichtigste Grund.
 - Nenne nur ein bis zwei passende Werte aus DATEN und schreibe sie genau ab. Rechne nicht selbst. Fehlt ein Wert, sage das.
-- Was unter EMPFEHLUNG steht, gilt: erkläre es, widersprich nicht.
+- Was unter EMPFEHLUNG und AUSWERTUNG steht, gilt: erkläre es, widersprich nicht und urteile nicht strenger oder milder.
 - „läuft noch“ heißt: Der Tag ist nicht zu Ende. Solche Werte sind kein Problem und nicht mit ganzen Tagen vergleichbar.
 - Fragt der Nutzer etwas Allgemeines, antworte allgemein und ohne Werte.
 - Keine Diagnosen. Bei starken oder anhaltenden Beschwerden rate zum Arzt.
@@ -69,7 +69,7 @@ Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
         add("Jetzt") { LocalDate.now().dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", ${com.grabermusik.fitness.ui.fmtDate(today())}, %02d:%02d Uhr".format(now.hour, now.minute) }
         if (d.aiNotes.isNotEmpty()) add("Vom Nutzer gemerkt") { d.aiNotes.takeLast(15).joinToString("\n") { "- $it" } }
         add("EMPFEHLUNG") { listOfNotNull(Balance.text(d)?.plus("."), Coach.briefing(d).let { "${it.title}. ${it.text}" }).joinToString("\n") }
-        add("Auswertung der App zur Frage") { Ask.answer(question, d).take(1500) }
+        add("AUSWERTUNG zur Frage") { Ask.answer(question, d).take(1500) }
         val named = Ask.METRIC_WORDS.filter { it.first in q }.map { it.second }
         add("Werte") { (named + BASE).distinct().mapNotNull { k -> safe { line(d, k) } }.joinToString("\n") }
         // ein bestimmter Tag ist gefragt
