@@ -218,7 +218,7 @@ object Gym {
         val items = picked.sortedByDescending { it.kind.big }.map { c ->
             val (sets0, reps, rest) = scheme(goal, c.kind.big)
             val sets = if (easy) (sets0 - 1).coerceAtLeast(2) else sets0
-            GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, nextKg(d, c.key, c.kind.step, reps.first, reps.second, easy))
+            GymItem(c.key, c.kind.key, c.title, sets, reps.first, reps.second, rest, kg = nextKg(d, c.key, c.kind.step, reps.first, reps.second, easy))
         }
         val note = when {
             radar >= 1 -> "Dein Health Radar zeigt Anzeichen von Belastung: je ein Satz weniger und kein höheres Gewicht."
