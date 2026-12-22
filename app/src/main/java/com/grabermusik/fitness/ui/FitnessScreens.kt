@@ -1,0 +1,318 @@
+package com.grabermusik.fitness.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.grabermusik.fitness.*
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.roundToInt
+
+fun workoutDate(w: Workout): LocalDateTime = Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).toLocalDateTime()
+fun workoutTitle(w: Workout) = w.sport + (w.distanceKm?.let { " · ${it.de(1)} km" } ?: "")
+fun workoutSub(w: Workout): String {
+    val dt = workoutDate(w); val d = dt.toLocalDate()
+    val day = when (d) { LocalDate.now() -> "Heute"; LocalDate.now().minusDays(1) -> "Gestern"; else -> d.format(DateTimeFormatter.ofPattern("EE, d. MMM", Locale.GERMANY)) }
+    return "$day · ${w.durationMin.roundToInt()} min" + (w.avgHr?.let { " · Ø ${it.roundToInt()} bpm" } ?: "") + " · ${w.source}"
+}
+
+fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.heightIn(min = 44.dp).clickable(onClick = onClick)
+
+@Composable
+fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
+    val p = LocalPal.current
+    var sport by remember { mutableStateOf(d.settings.favorites.firstOrNull() ?: "Laufen") }
+    val (fields, note) = fieldsOf(sport)
+    val ms = Plan.nextMile(sport, d.workouts)
+    Page {
+        BackRow("Fitness", nav.back)
+        H1("Training")
+        Row { Lbl("Favoriten", modifier = Modifier.weight(1f)); T("Alle Sportarten", 12, FontWeight.SemiBold, p.accentText, Modifier.clickableNoRipple { nav.go("sportarten") }) }
+        Pills((d.settings.favorites + d.settings.customSports).distinct(), { it == sport }) { sport = it }
+        CardBox(pad = 14.dp) {
+            Lbl("Das wird erfasst")
+            Spacer(Modifier.height(8.dp))
+            Pills(fields, { false }) { }
+            Spacer(Modifier.height(8.dp)); Lbl(note)
+            if (ms != null) {
+                Spacer(Modifier.height(12.dp)); HorizontalDividerLine(); Spacer(Modifier.height(10.dp))
+                Row { T("Nächster Meilenstein: ${ms.mile.label}", 13, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("${(ms.frac * 100).roundToInt()} %") }
+                Spacer(Modifier.height(8.dp)); Bar(ms.frac.toFloat()); Spacer(Modifier.height(6.dp)); Lbl(ms.haveText)
+            }
+        }
+        CardBox(pad = 14.dp, border = p.accent) {
+            T("Auf der Uhr starten", 16, FontWeight.SemiBold)
+            Lbl("Trainings laufen ausschließlich auf der Pixel Watch: Fitness-App öffnen, zu „Training“ wischen und $sport wählen. Deine Favoriten stehen dort ganz oben.")
+            Spacer(Modifier.height(6.dp))
+            Lbl("Die Uhr misst Puls, Zonen, GPS und Kalorien und sagt Zwischenstände an. Nach dem Ende erscheint das Training automatisch hier.")
+        }
+        OutlineButton("Training von Hand nachtragen") { nav.go("nachtragen:Training") }
+    }
+}
+
+@Composable
+fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
+    val p = LocalPal.current
+    val w = d.workouts.firstOrNull { it.id == id } ?: run { Page { BackRow("Fitness", nav.back); Lbl("Training nicht gefunden.") }; return }
+    val dt = workoutDate(w)
+    val ms = Plan.milestones(w.sport, d.workouts)
+    val before = Plan.milestones(w.sport, d.workouts.filter { it.id != w.id })
+    val newMiles = ms.filterIndexed { i, m -> m.done && !before[i].done }
+    Page {
+        BackRow("Fitness", nav.back)
+        H1(w.sport)
+        Lbl("${dt.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM, HH:mm", Locale.GERMANY))} · ${w.source}")
+        newMiles.forEach { m -> CardBox(Modifier.rise(0), pad = 14.dp, border = p.accent) { T("Neuer Meilenstein", 13, FontWeight.SemiBold, p.accentText); T(m.mile.label, 18, FontWeight.Bold) } }
+        CardBox(Modifier.rise(1)) {
+            val pace = if ((w.distanceKm ?: 0.0) > 0.05) w.durationMin / w.distanceKm!! else null
+            val cells = listOf(
+                (w.distanceKm?.let { "${it.de(1)} km" } ?: "–") to "Distanz", hm(w.durationMin) to "Zeit",
+                (pace?.let { if (sportDef(w.sport)?.speed == true) "${(60 / it).de(1)} km/h" else "%d:%02d".format(it.toInt(), ((it % 1) * 60).toInt()) } ?: "–") to (if (sportDef(w.sport)?.speed == true) "Tempo" else "min/km"),
+                (w.avgHr?.roundToInt()?.toString() ?: "–") to "Ø Puls", (w.maxHr?.roundToInt()?.toString() ?: "–") to "Max. Puls", (w.kcal?.roundToInt()?.de() ?: "–") to "kcal",
+            )
+            cells.chunked(3).forEachIndexed { i, row ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                Row { row.forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 20, FontWeight.SemiBold); Lbl(l) } } }
+            }
+            w.sets?.let { Spacer(Modifier.height(10.dp)); Lbl("$it " + when (sportDef(w.sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
+        }
+        if (w.zoneMin.isNotEmpty()) CardBox(pad = 14.dp) {
+            Lbl("Minuten in Pulszonen"); Spacer(Modifier.height(8.dp))
+            val cols = listOf(p.line2, p.blue2, p.blue, p.accent, p.warn)
+            Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { w.zoneMin.forEachIndexed { i, m -> if (m > 0) Box(Modifier.weight(m.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(cols[i.coerceAtMost(4)])) } }
+            Spacer(Modifier.height(6.dp)); Row { w.zoneMin.forEachIndexed { i, m -> Lbl("Z${i + 1} · ${m.roundToInt()}", modifier = Modifier.weight(1f)) } }
+        }
+        Plan.nextMile(w.sport, d.workouts)?.let { m -> CardBox(pad = 14.dp, onClick = { nav.go("erfolge") }) {
+            Row { T("Nächster Meilenstein: ${m.mile.label}", 13, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("${(m.frac * 100).roundToInt()} %") }
+            Spacer(Modifier.height(8.dp)); Bar(m.frac.toFloat()); Spacer(Modifier.height(6.dp)); Lbl(m.haveText)
+        } }
+        CardBox(pad = 14.dp) {
+            T("Wie anstrengend war es?", 15, FontWeight.SemiBold); Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..5).forEach { n -> Pill("$n", w.rpe == n, Modifier.weight(1f)) { vm.update { a -> a.copy(workouts = a.workouts.map { if (it.id == w.id) it.copy(rpe = n) else it }) } } } }
+            Spacer(Modifier.height(8.dp))
+            Lbl(w.rpe?.let { "$it von 5, ${listOf("", "sehr leicht", "leicht", "mittel", "hart", "sehr hart")[it]}. Fließt in deine Trainingsbelastung ein." } ?: "Tippe eine Zahl an.")
+        }
+        w.note?.takeIf { it.isNotBlank() }?.let { CardBox(pad = 14.dp) { Lbl("Notiz"); T(it, 14) } }
+        SportPicker("Sportart ändern (jetzt: ${w.sport})") { n ->
+            vm.update { a -> a.copy(workouts = a.workouts.map { if (it.id == w.id) it.copy(sport = n) else it }, sportOverride = a.sportOverride + (w.id to n)) }
+            vm.toast = "Als $n gespeichert"
+        }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        BigButton("Als Bild teilen") {
+            val pace = if ((w.distanceKm ?: 0.0) > 0.05) w.durationMin / w.distanceKm!! else null
+            val stats = listOfNotNull("Zeit" to hm(w.durationMin) + " Std.", pace?.let { "Tempo" to "%d:%02d /km".format(it.toInt(), ((it % 1) * 60).toInt()) },
+                w.avgHr?.let { "Ø Puls" to "${it.roundToInt()} bpm" }, w.kcal?.let { "Kalorien" to "${it.roundToInt()} kcal" })
+            val (big, unit) = w.distanceKm?.takeIf { it > 0.05 }?.let { it.de(2) to "km" } ?: (w.durationMin.roundToInt().toString() to "min")
+            ShareCard.share(ctx, p.accent.toArgbInt(), newMiles.firstOrNull()?.let { "Neuer Meilenstein · ${it.mile.label}" } ?: dt.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), w.sport, big, unit, stats)
+        }
+        if (!w.id.startsWith("hc-")) OutlineButton("Training löschen") { vm.update { a -> a.copy(workouts = a.workouts.filter { it.id != w.id }) }; nav.back() }
+    }
+}
+
+@Composable
+fun HistoryScreen(d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    var filt by remember { mutableStateOf("Alle") }
+    var month by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
+    val sports = listOf("Alle") + d.workouts.map { it.sport }.distinct().take(5)
+    val list = d.workouts.filter { filt == "Alle" || it.sport == filt }
+    val inMonth = list.filter { workoutDate(it).toLocalDate().withDayOfMonth(1) == month }
+    val col = mapOf("Laufen" to p.accent, "Radfahren" to p.blue, "Krafttraining" to p.warn, "Schwimmen" to p.blue3, "Gehen" to p.blue2)
+    Page {
+        BackRow("Fitness", nav.back)
+        H1("Verlauf")
+        Pills(sports, { it == filt }) { filt = it }
+        CardBox(pad = 10.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundBtn("‹") { month = month.minusMonths(1) }
+                T(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY)), 15, FontWeight.SemiBold, modifier = Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
+                RoundBtn("›") { month = month.plusMonths(1) }
+            }
+            Row(Modifier.padding(vertical = 6.dp)) { listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Lbl(it, modifier = Modifier.weight(1f).wrapContentWidth()) } }
+            val offset = month.dayOfWeek.value - 1
+            val len = month.lengthOfMonth()
+            (0 until ((offset + len + 6) / 7)).forEach { r ->
+                Row {
+                    (0..6).forEach { c ->
+                        val day = r * 7 + c - offset + 1
+                        Column(Modifier.weight(1f).height(42.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            if (day in 1..len) {
+                                val date = month.withDayOfMonth(day)
+                                val w = inMonth.firstOrNull { workoutDate(it).toLocalDate() == date }
+                                Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).border(2.dp, if (date == LocalDate.now()) p.text else Color.Transparent, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                                    T("$day", 13, FontWeight.SemiBold, if (date.isAfter(LocalDate.now())) p.muted else p.text)
+                                }
+                                Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (w != null) col[w.sport] ?: p.accent else Color.Transparent))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        CardBox(pad = 14.dp) {
+            Row {
+                listOf(inMonth.size.toString() to "Trainings", hm(inMonth.sumOf { it.durationMin }) to "Zeit", inMonth.sumOf { it.distanceKm ?: 0.0 }.de(1) + " km" to "Distanz").forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v, 18, FontWeight.SemiBold); Lbl(l) } }
+            }
+        }
+        CardBox(pad = 12.dp) {
+            Lbl("Bestwerte")
+            val bests = d.workouts.groupBy { it.sport }.mapNotNull { (s, ws) ->
+                val bd = ws.maxByOrNull { it.distanceKm ?: 0.0 }?.distanceKm
+                if (bd != null && bd > 0.1) "$s · längste Strecke" to "${bd.de(1)} km" else ws.maxByOrNull { it.durationMin }?.let { "$s · längste Einheit" to hm(it.durationMin) + " Std." }
+            }
+            if (bests.isEmpty()) Lbl("Noch keine Trainings.")
+            bests.forEachIndexed { i, (a, b) -> Row2(a, b, i == bests.size - 1) }
+        }
+        list.take(30).forEach { w -> CardBox(onClick = { nav.go("workout:${w.id}") }, pad = 14.dp) { T(workoutTitle(w), 15, FontWeight.SemiBold); Lbl(workoutSub(w)) } }
+    }
+}
+
+@Composable
+fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
+    var mode by remember { mutableStateOf(start) }
+    var sport by remember { mutableStateOf("Laufen") }
+    var date by remember { mutableStateOf(today()) }
+    var time by remember { mutableStateOf(LocalTime.now().withSecond(0).withNano(0).toString()) }
+    var dur by remember { mutableStateOf("45") }
+    var dist by remember { mutableStateOf("") }
+    var kcal by remember { mutableStateOf("") }
+    var hr by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
+    var fat by remember { mutableStateOf("") }
+    var rhr by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val scale = remember { mutableStateMapOf<String, String>() }
+    Page {
+        BackRow("Zurück", nav.back)
+        H1("Nachtragen")
+        Segmented(listOf("Training", "Messwert"), mode) { mode = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field("Datum (JJJJ-MM-TT)", date, { date = it }, Modifier.weight(1f))
+            Field("Uhrzeit", time, { time = it }, Modifier.weight(1f))
+        }
+        if (mode == "Training") {
+            Pills((mySports(d) + d.settings.customSports + sport).distinct().take(14), { it == sport }) { sport = it }
+            SportPicker("Andere Sportart wählen") { sport = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Field("Dauer in Minuten", dur, { dur = it }, Modifier.weight(1f), KeyboardType.Number)
+                Field("Distanz in km", dist, { dist = it }, Modifier.weight(1f), KeyboardType.Decimal)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Field("Kalorien", kcal, { kcal = it }, Modifier.weight(1f), KeyboardType.Number)
+                Field("Ø Puls", hr, { hr = it }, Modifier.weight(1f), KeyboardType.Number)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Field("Gewicht in kg", weight, { weight = it }, Modifier.weight(1f), KeyboardType.Decimal)
+                Field("Körperfett in %", fat, { fat = it }, Modifier.weight(1f), KeyboardType.Decimal)
+            }
+            Field("Ruhepuls", rhr, { rhr = it }, keyboard = KeyboardType.Number)
+            ScaleEntry(scale)
+            Lbl("Wird als „Eigene Eingabe“ gespeichert. Welche Quelle zählt, legst du unter Quellen fest.")
+        }
+        Field("Notiz", note, { note = it }, singleLine = false)
+        BigButton("Speichern") {
+            val ld = try { LocalDate.parse(date.trim()) } catch (e: Exception) { null }
+            val lt = try { LocalTime.parse(time.trim()) } catch (e: Exception) { LocalTime.NOON }
+            if (ld == null) { vm.toast = "Datum bitte als JJJJ-MM-TT"; return@BigButton }
+            if (mode == "Training") {
+                val m = parseDe(dur) ?: run { vm.toast = "Dauer fehlt"; return@BigButton }
+                val w = Workout("m-" + UUID.randomUUID(), sport, ld.atTime(lt).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), m, parseDe(dist), parseDe(kcal) ?: estimateKcal(sport, m, currentWeight(d)), parseDe(hr), null, "Eigene Eingabe", note = note)
+                vm.update { it.copy(workouts = WorkoutMerge.dedupe(listOf(w) + it.workouts)) }
+            } else {
+                val ms = Measure(ld.toString(), lt.toString(), parseDe(weight), parseDe(fat), parseDe(rhr), note, comp = scale.mapNotNull { (k, v) -> parseDe(v)?.let { k to it } }.toMap())
+                if (ms.weight == null && ms.bodyFat == null && ms.restingHr == null) { vm.toast = "Bitte einen Wert eintragen"; return@BigButton }
+                vm.update { it.copy(measures = it.measures + ms) }
+            }
+            vm.toast = "Gespeichert"; nav.back()
+        }
+    }
+}
+
+/** Aufklappbare Auswahl aus allen Sportarten, nach Gruppen und mit Suche. */
+@Composable
+fun SportPicker(label: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }
+    OutlineButton(if (open) "Schließen" else label) { open = !open }
+    if (open) CardBox(pad = 12.dp) {
+        Field("Suchen", q, { q = it })
+        SPORT_GROUPS.forEach { g ->
+            val list = SPORT_CATALOG.filter { it.group == g && (q.isBlank() || it.name.contains(q.trim(), true)) }.map { it.name }
+            if (list.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Lbl(g); Spacer(Modifier.height(4.dp)); Pills(list, { false }) { onPick(it); open = false; q = "" } }
+        }
+    }
+}
+
+@Composable
+fun SportsScreen(vm: MainVm, d: AppData, nav: Nav) {
+    val p = LocalPal.current
+    var custom by remember { mutableStateOf("") }
+    var q by remember { mutableStateOf("") }
+    fun toggle(s: String) = vm.update { it.copy(settings = it.settings.copy(favorites = if (s in it.settings.favorites) it.settings.favorites - s else it.settings.favorites + s)) }
+    Page {
+        BackRow("Zurück", nav.back)
+        H1("Sportarten")
+        Lbl("${SPORT_CATALOG.size} Aktivitäten in ${SPORT_GROUPS.size} Gruppen. Angetippte Sportarten sind Favoriten: Sie stehen beim Start auf Handy und Uhr ganz oben, und der Trainingsplan baut sie ein.")
+        Field("Suchen, z. B. Tennis", q, { q = it })
+        SPORT_GROUPS.forEach { g ->
+            val list = SPORT_CATALOG.filter { it.group == g && (q.isBlank() || it.name.contains(q.trim(), true)) }
+            if (list.isNotEmpty()) CardBox(pad = 12.dp) {
+                Row { T(g, 15, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("${list.count { it.name in d.settings.favorites }} Favoriten") }
+                Spacer(Modifier.height(8.dp))
+                Pills(list.map { it.name }, { it in d.settings.favorites }) { toggle(it) }
+            }
+        }
+        if (d.settings.customSports.isNotEmpty()) CardBox(pad = 12.dp) {
+            T("Eigene", 15, FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
+            Pills(d.settings.customSports, { it in d.settings.favorites }) { toggle(it) }
+        }
+        CardBox(pad = 14.dp) {
+            T("Radfahrten der Pixel Watch zählen als", 15, FontWeight.SemiBold)
+            Lbl("Die Uhr kennt nur „Radfahren“. Fährst du meist E-Bike, stell es hier um – dann stimmen Kalorien und Meilensteine.")
+            Spacer(Modifier.height(8.dp))
+            Pills(listOf("Radfahren", "E-Bike", "Rennrad", "Gravelbike", "Mountainbike", "E-Mountainbike"), { it == d.settings.bikeAs }) { b -> vm.update { it.copy(settings = it.settings.copy(bikeAs = b)) }; vm.sync() }
+        }
+        CardBox(pad = 14.dp) {
+            T("Eigene Aktivität anlegen", 15, FontWeight.SemiBold); Spacer(Modifier.height(8.dp))
+            Field("Name, z. B. Kegeln", custom, { custom = it })
+            Spacer(Modifier.height(8.dp))
+            BigButton("Anlegen", enabled = custom.isNotBlank()) {
+                val n = custom.trim(); vm.update { it.copy(settings = it.settings.copy(customSports = (it.settings.customSports + n).distinct(), favorites = (it.settings.favorites + n).distinct())) }; custom = ""
+            }
+        }
+        Lbl("Auto-Pause auf der Uhr")
+        CardBox(pad = 12.dp) { Toggle("Auto-Pause", "Stoppt an der Ampel und startet von selbst", d.settings.autoPause) { v -> vm.update { it.copy(settings = it.settings.copy(autoPause = v)) } } }
+    }
+}
+
+@Composable fun HorizontalDividerLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPal.current.line))

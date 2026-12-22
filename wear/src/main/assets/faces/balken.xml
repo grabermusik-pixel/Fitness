@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="10:08:32" />
+  <UserConfigurations>
+    <ColorConfiguration id="akzent" displayName="akzent" defaultValue="0">
+      <ColorOption id="0" displayName="c_gruen" colors="#FF5FD4A0" />
+      <ColorOption id="1" displayName="c_blau" colors="#FF6FA8FF" />
+      <ColorOption id="2" displayName="c_orange" colors="#FFF2B544" />
+      <ColorOption id="3" displayName="c_pink" colors="#FFFF6FA5" />
+      <ColorOption id="4" displayName="c_violett" colors="#FFB08CFF" />
+      <ColorOption id="5" displayName="c_weiss" colors="#FFFFFFFF" />
+      <ColorOption id="6" displayName="c_rot" colors="#FFFF6B5E" />
+      <ColorOption id="7" displayName="c_tuerkis" colors="#FF4DD8E6" />
+      <ColorOption id="8" displayName="c_gelb" colors="#FFFFE066" />
+      <ColorOption id="9" displayName="c_limette" colors="#FFB6F23C" />
+    </ColorConfiguration>
+    <ColorConfiguration id="hintergrund" displayName="hintergrund" defaultValue="4">
+      <ColorOption id="0" displayName="b_nacht" colors="#FF0A1622" />
+      <ColorOption id="1" displayName="b_schwarz" colors="#FF000000" />
+      <ColorOption id="2" displayName="b_wald" colors="#FF0C2A1E" />
+      <ColorOption id="3" displayName="b_wein" colors="#FF331018" />
+      <ColorOption id="4" displayName="b_aubergine" colors="#FF1C1030" />
+      <ColorOption id="5" displayName="b_anthrazit" colors="#FF202327" />
+      <ColorOption id="6" displayName="b_ozean" colors="#FF06262E" />
+      <ColorOption id="7" displayName="b_kaffee" colors="#FF2E1D10" />
+    </ColorConfiguration>
+    <ListConfiguration id="schrift" displayName="schrift" defaultValue="0">
+      <ListOption id="0" displayName="f_outfit" />
+      <ListOption id="1" displayName="f_rajdhani" />
+      <ListOption id="2" displayName="f_bebas" />
+      <ListOption id="3" displayName="f_orbitron" />
+      <ListOption id="4" displayName="f_playfair" />
+      <ListOption id="5" displayName="f_system" />
+    </ListConfiguration>
+  </UserConfigurations>
+  <Scene backgroundColor="#FF000000">
+    <PartDraw x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Rectangle x="0" y="0" width="450" height="450"><Fill color="[CONFIGURATION.hintergrund.0]" /></Rectangle>
+      <Ellipse x="-75" y="-140" width="600" height="600"><Fill color="#00FFFFFF"><RadialGradient centerX="300" centerY="300" radius="300" colors="#24FFFFFF #00FFFFFF" positions="0.0 1.0" /></Fill></Ellipse>
+    </PartDraw>
+    <PartText x="125" y="36" width="200" height="22">
+      <Text align="CENTER"><Font family="outfit_medium" size="15" color="#FF9AA4AE"><Template>%s %s. %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font></Text>
+    </PartText>
+    <ListConfiguration id="schrift">
+      <ListOption id="0">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="outfit_semibold" size="86" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="outfit_light" size="86" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="1">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="rajdhani_semibold" size="96" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="rajdhani_light" size="96" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="2">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="bebas" size="99" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="bebas" size="99" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="3">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="orbitron_bold" size="53" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="orbitron_regular" size="53" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="4">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="playfair_bold" size="77" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="playfair_regular" size="77" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+      <ListOption id="5">
+        <DigitalClock x="25" y="52" width="400" height="92">
+          <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="END" x="0" y="0" width="195" height="92" alpha="255"><Font family="SYNC_TO_DEVICE" size="81" weight="BOLD" color="#FFFFFFFF" /></TimeText>
+          <TimeText format="mm" align="START" x="205" y="0" width="195" height="92" alpha="255"><Font family="SYNC_TO_DEVICE" size="81" color="[CONFIGURATION.akzent.0]" /></TimeText>
+        </DigitalClock>
+      </ListOption>
+    </ListConfiguration>
+    <ComplicationSlot slotId="5" displayName="s_coach" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY" x="72" y="148" width="306" height="28" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.CoachComplication" primaryProviderType="LONG_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="306" height="28" cornerRadius="14" />
+      <Complication type="LONG_TEXT">
+          <PartText x="0" y="2" width="306" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="16" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartText x="0" y="2" width="306" height="24"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="16" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="1" displayName="s_b1" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="81" y="182" width="72" height="190" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.FormComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.25, 1) * 140" /><Fill color="[CONFIGURATION.akzent.0]" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="2" displayName="s_b2" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="153" y="182" width="72" height="190" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.EnergyComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.25, 1) * 140" /><Fill color="#FF6FA8FF" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="3" displayName="s_b3" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="225" y="182" width="72" height="190" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.StrainComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.25, 1) * 140" /><Fill color="#FFF2B544" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="4" displayName="s_b4" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" x="297" y="182" width="72" height="190" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.StepsComplication" primaryProviderType="RANGED_VALUE" />
+      <BoundingRoundBox x="0" y="0" width="72" height="190" cornerRadius="18" />
+      <Complication type="RANGED_VALUE">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartDraw x="19" y="0" width="34" height="140" pivotX="0.5" pivotY="0.5" angle="180"><RoundRectangle x="0" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Transform target="height" value="clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) * 1.0) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] + 0.0001), 0.25, 1) * 140" /><Fill color="#FF4DD8E6" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="72" height="140"><RoundRectangle x="19" y="0" width="34" height="140" cornerRadiusX="17" cornerRadiusY="17"><Fill color="#17FFFFFF" /></RoundRectangle></PartDraw>
+          <PartText x="0" y="144" width="72" height="28"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="21" color="#FFFFFFFF"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+          <PartText x="0" y="171" width="72" height="16"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_medium" size="11" color="#FF9AA4AE"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+    <ComplicationSlot slotId="6" displayName="s_taste" supportedTypes="MONOCHROMATIC_IMAGE SHORT_TEXT EMPTY" x="205" y="384" width="40" height="40" isCustomizable="TRUE">
+      <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.grabermusik.fitness/com.grabermusik.fitness.AskComplication" primaryProviderType="MONOCHROMATIC_IMAGE" />
+      <BoundingOval x="0" y="0" width="40" height="40" />
+      <Complication type="MONOCHROMATIC_IMAGE">
+          
+          <PartImage x="8" y="8" width="24" height="24" tintColor="[CONFIGURATION.akzent.0]"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+          
+          <PartText x="0" y="9" width="40" height="22"><Text align="CENTER" ellipsis="TRUE"><Font family="outfit_semibold" size="16" color="[CONFIGURATION.akzent.0]"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text></PartText>
+      </Complication>
+    </ComplicationSlot>
+  </Scene>
+</WatchFace>

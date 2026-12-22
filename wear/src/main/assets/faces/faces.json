@@ -1,0 +1,336 @@
+{
+ "faces": [
+  {
+   "id": "zahlen",
+   "title": "Zahlen",
+   "fonts": true,
+   "bg": 0,
+   "slots": [
+    {
+     "id": 0,
+     "label": "Randring",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Zeile 1",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 2,
+     "label": "Zeile 2",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 3,
+     "label": "Zeile 3",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 4,
+     "label": "Zeile 4",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "ringe",
+   "title": "Ringe",
+   "fonts": true,
+   "bg": 4,
+   "slots": [
+    {
+     "id": 0,
+     "label": "Ring außen",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Ring Mitte",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 2,
+     "label": "Ring innen",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 4,
+     "label": "Wert oben",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "karten",
+   "title": "Karten",
+   "fonts": true,
+   "bg": 6,
+   "slots": [
+    {
+     "id": 1,
+     "label": "Karte oben links",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 2,
+     "label": "Karte oben rechts",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 3,
+     "label": "Karte unten links",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 4,
+     "label": "Karte unten rechts",
+     "prov": "StepsComplication"
+    },
+    {
+     "id": 0,
+     "label": "Wert unten",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "analog",
+   "title": "Analog",
+   "fonts": false,
+   "bg": 5,
+   "slots": [
+    {
+     "id": 1,
+     "label": "Anzeige links",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 2,
+     "label": "Anzeige rechts",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 3,
+     "label": "Anzeige unten",
+     "prov": "StrainComplication"
+    }
+   ]
+  },
+  {
+   "id": "minimal",
+   "title": "Minimal",
+   "fonts": true,
+   "bg": 1,
+   "slots": [
+    {
+     "id": 1,
+     "label": "Balken",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 4,
+     "label": "Wert oben",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "tacho",
+   "title": "Tacho",
+   "fonts": true,
+   "bg": 5,
+   "slots": [
+    {
+     "id": 0,
+     "label": "Tacho",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Feld links",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 2,
+     "label": "Feld Mitte",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 3,
+     "label": "Feld rechts",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "balken",
+   "title": "Balken",
+   "fonts": true,
+   "bg": 4,
+   "slots": [
+    {
+     "id": 1,
+     "label": "Balken 1",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 2,
+     "label": "Balken 2",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 3,
+     "label": "Balken 3",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 4,
+     "label": "Balken 4",
+     "prov": "StepsComplication"
+    }
+   ]
+  },
+  {
+   "id": "orbit",
+   "title": "Orbit",
+   "fonts": true,
+   "bg": 0,
+   "slots": [
+    {
+     "id": 0,
+     "label": "Ring außen",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Ring Mitte",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 2,
+     "label": "Ring innen",
+     "prov": "StrainComplication"
+    },
+    {
+     "id": 4,
+     "label": "Wert oben",
+     "prov": "NowComplication"
+    }
+   ]
+  },
+  {
+   "id": "segmente",
+   "title": "Segmente",
+   "fonts": true,
+   "bg": 1,
+   "slots": [
+    {
+     "id": 0,
+     "label": "Randring",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Feld links",
+     "prov": "EnergyComplication"
+    },
+    {
+     "id": 2,
+     "label": "Feld rechts",
+     "prov": "StrainComplication"
+    }
+   ]
+  },
+  {
+   "id": "heute",
+   "title": "Heute",
+   "fonts": true,
+   "bg": 6,
+   "slots": [
+    {
+     "id": 7,
+     "label": "Bogen oben",
+     "prov": "KcalComplication"
+    },
+    {
+     "id": 0,
+     "label": "Kreis 1",
+     "prov": "FormComplication"
+    },
+    {
+     "id": 1,
+     "label": "Kreis 2",
+     "prov": "SleepComplication"
+    },
+    {
+     "id": 2,
+     "label": "Kreis 3",
+     "prov": "ActivityComplication"
+    },
+    {
+     "id": 3,
+     "label": "Kreis 4",
+     "prov": "PulseComplication"
+    },
+    {
+     "id": 4,
+     "label": "Kreis 5",
+     "prov": "StressComplication"
+    }
+   ]
+  }
+ ],
+ "accents": [
+  "Grün",
+  "Blau",
+  "Orange",
+  "Pink",
+  "Violett",
+  "Weiß",
+  "Rot",
+  "Türkis",
+  "Gelb",
+  "Limette"
+ ],
+ "accentColors": [
+  "#FF5FD4A0",
+  "#FF6FA8FF",
+  "#FFF2B544",
+  "#FFFF6FA5",
+  "#FFB08CFF",
+  "#FFFFFFFF",
+  "#FFFF6B5E",
+  "#FF4DD8E6",
+  "#FFFFE066",
+  "#FFB6F23C"
+ ],
+ "backgrounds": [
+  "Nachtblau",
+  "Schwarz",
+  "Waldgrün",
+  "Weinrot",
+  "Aubergine",
+  "Anthrazit",
+  "Ozean",
+  "Kaffee"
+ ],
+ "bgColors": [
+  "#FF0A1622",
+  "#FF000000",
+  "#FF0C2A1E",
+  "#FF331018",
+  "#FF1C1030",
+  "#FF202327",
+  "#FF06262E",
+  "#FF2E1D10"
+ ],
+ "fonts": [
+  "Outfit – modern",
+  "Rajdhani – technisch",
+  "Bebas – schmal und kräftig",
+  "Orbitron – futuristisch",
+  "Playfair – klassisch",
+  "Standard der Uhr"
+ ]
+}
