@@ -126,15 +126,16 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     var ver by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }
-    var key by remember { mutableStateOf(d.settings.geminiKey) }
+    LaunchedEffect(Unit) { vm.ki.check() }
+    val ready = vm.ki.state == KiSession.State.READY
     val scope = rememberCoroutineScope()
     val target = remember { photoFile(ctx, "$mid.jpg") }
     fun recognize() {
-        if (d.settings.geminiKey.isBlank() || photo == null) return
+        if (!ready || photo == null) return
         busy = true; info = null
         scope.launch {
             try {
-                val r = withContext(Dispatchers.IO) { Vision.recognize(target, d.settings.geminiKey) }
+                val r = withContext(Dispatchers.Default) { Vision.recognize(target) }
                 kind = r.kind ?: "frei"; name = r.name; groups = r.groups; big = r.kind?.let { k -> Gym.kind(k)?.big } ?: r.big; how = r.how
                 info = (if (r.sure < 0.6) "Nicht ganz sicher – bitte prüfen. " else "Erkannt. ") + (r.note ?: "")
             } catch (e: Exception) { info = e.message ?: "Erkennung fehlgeschlagen" }
@@ -149,16 +150,13 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
         Headline(if (old == null) "Neues Gerät" else old.name, 30)
         Box(Modifier.fillMaxWidth().clickable { shoot() }) { MachinePhoto(photo, 220.dp, Modifier.fillMaxWidth(), ver) }
         Lbl(if (photo == null) "Tippe auf das Feld, um das Gerät zu fotografieren." else "Tippe auf das Foto, um es neu aufzunehmen.")
-        if (d.settings.geminiKey.isBlank()) CardBox(pad = 16.dp, border = p.accent) {
+        if (!ready) { if (vm.ki.state != KiSession.State.CHECK) CardBox(pad = 16.dp) {
             T("Geräte automatisch erkennen", 16, FontWeight.SemiBold)
-            Lbl("Dafür nutzt die App Google Gemini. Hol dir einmal einen kostenlosen Schlüssel unter aistudio.google.com/apikey und füge ihn hier ein. Das Foto wird zur Erkennung verkleinert an Google geschickt, der Schlüssel bleibt auf deinem Handy.")
-            Spacer(Modifier.height(8.dp))
-            Field("Gemini-Schlüssel", key, { key = it.trim() })
-            Spacer(Modifier.height(8.dp))
-            BigButton("Speichern und erkennen", enabled = key.length > 20) {
-                vm.update { a -> a.copy(settings = a.settings.copy(geminiKey = key)) }
-                scope.launch { delay(300); recognize() }
-            }
+            when (vm.ki.state) {
+                KiSession.State.LOADABLE -> { Lbl("Dafür braucht die App einmal das KI-Modell auf dem Handy. Fotos bleiben auf dem Gerät."); Spacer(Modifier.height(8.dp)); BigButton("KI laden") { vm.ki.download() } }
+                KiSession.State.LOADING -> Lbl("KI wird geladen" + if (vm.ki.totalMb > 0) " · ${vm.ki.loadedMb} von ${vm.ki.totalMb} MB" else " …")
+                else -> Lbl("Das KI-Modell fehlt auf diesem Handy. Wähle das Gerät unten selbst aus.")
+            } }
         } else if (photo != null) Row(verticalAlignment = Alignment.CenterVertically) {
             T(when { busy -> "Erkenne Gerät …"; info != null -> info!!; else -> "" }, 14, modifier = Modifier.weight(1f), color = if (info?.startsWith("Erkannt") == true) Good else p.text)
             if (!busy) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { recognize() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Erneut erkennen", 12) }

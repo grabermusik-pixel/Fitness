@@ -68,9 +68,6 @@ fun CoachSheet(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
     val p = LocalPal.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val close = { vm.coachOpen = false }
-    var q by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf<Pair<String, String>?>(null) }
-    fun ask(text: String) { if (text.isNotBlank()) { answer = text to Ask.answer(text, d); q = "" } }
     val b = rememberAsync(d) { Coach.briefing(d) }
     val lvl = b?.level ?: 0
     val tone = when (lvl) { 2 -> Color(0xFFE9967A); 1 -> Color(0xFFE2D58A); else -> Color(0xFF6CCFAE) }
@@ -122,25 +119,13 @@ fun CoachSheet(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
                     }
                 }
                 // Fragen
-                Section(Glyph.SPARK, "Frag deine Daten")
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp)) {
-                    Field("Zum Beispiel: Warum habe ich schlecht geschlafen?", q, { q = it })
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).border(1.dp, p.line2, RoundedCornerShape(24.dp)).clickable { act.speak { said -> ask(said) } }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { T("Sprechen", 15, FontWeight.SemiBold) }
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (q.isNotBlank()) p.text else p.line).clickable(enabled = q.isNotBlank()) { ask(q) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) { T("Fragen", 15, FontWeight.SemiBold, if (q.isNotBlank()) p.bg else p.muted) }
-                    }
-                    answer?.let { (a, t) -> Spacer(Modifier.height(14.dp)); T(a, 13, color = p.muted); Spacer(Modifier.height(4.dp)); T(t, 16, lh = 1.45f) }
-                }
-                if (answer == null) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Warum ist meine Tagesform so?", "Wie war meine Woche?", "Bin ich überlastet?", "Was beeinflusst meinen Schlaf?").forEach { s ->
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(p.card).clickable { ask(s) }.padding(horizontal = 14.dp, vertical = 10.dp)) { T(s, 14) } }
-                }
+                Section(Glyph.SPARK, "Frag deinen Helfer")
+                KiBox(vm, d, act) { close(); nav.go(it) }
                 val recs = rememberAsync(d) { Coach.recommendations(d) }.orEmpty().filter { it.title != b?.title }
                 if (recs.isNotEmpty()) { Section(Glyph.SUN, "Empfehlungen"); recs.take(4).forEach { r -> RecRow(vm, d, r, Nav({ close(); nav.go(it) }, nav.back, nav.tab)) } }
                 Section(Glyph.TREE, "Mehr vom Coach")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(Triple("Was ich gelernt habe", "Einflüsse und Vorhersage", "coach"), Triple("Wochenrückblick", "Die letzten 7 Tage", "woche")).forEach { (t1, t2, r) ->
+                    listOf(Triple("Was ich gelernt habe", "Einflüsse und Vorhersage", "coach"), Triple("Helfer", "Gemerktes, Selbstprüfung, Verlauf", "ki")).forEach { (t1, t2, r) ->
                         Column(Modifier.weight(1f).height(130.dp).clip(RoundedCornerShape(28.dp)).background(p.card).clickable { close(); nav.go(r) }.padding(18.dp)) {
                             T(t1, 16); Spacer(Modifier.weight(1f)); T(t2, 13, color = p.text.copy(alpha = 0.6f)) }
                     }

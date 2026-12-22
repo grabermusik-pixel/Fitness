@@ -14,7 +14,7 @@ object Ask {
     val EXAMPLES = listOf("Warum war meine Tagesform gestern so schlecht?", "Wie habe ich heute geschlafen?", "Wann sollte ich heute ins Bett?", "Was beeinflusst meinen Schlaf?",
         "Wie war meine Woche?", "Wie viele Schritte diese Woche gegen letzte?", "Was war mein bester Schlafwert im Monat?", "Wie hoch war mein Ruhepuls gestern?", "Wann bewege ich mich am meisten?", "Wie fit ist mein Herz?", "Bin ich überlastet?", "Wie entwickelt sich mein Gewicht?")
 
-    private fun findDate(q: String, d: AppData): LocalDate? {
+    internal fun findDate(q: String, d: AppData): LocalDate? {
         // Nach Mitternacht läuft dein Tag weiter: „gestern“ ist dann vorgestern im Kalender
         val now = LocalDate.now(); val t = LocalDate.parse(Situ.currentDate(d))
         if ("vorgestern" in q) return t.minusDays(2)
@@ -28,7 +28,7 @@ object Ask {
 
     private fun name(x: LocalDate) = when (x) { LocalDate.now() -> "Heute"; LocalDate.now().minusDays(1) -> "Gestern"; else -> x.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY) + ", " + x.dayOfMonth + "." + x.monthValue + "." }
 
-    private val METRIC_WORDS = listOf("schritt" to "Schritte", "ruhepuls" to "Ruhepuls", "hrv" to "HRV", "kalorien" to "Aktive Kalorien", "kilometer" to "Distanz", "distanz" to "Distanz", "strecke" to "Distanz",
+    internal val METRIC_WORDS = listOf("schritt" to "Schritte", "ruhepuls" to "Ruhepuls", "hrv" to "HRV", "kalorien" to "Aktive Kalorien", "kilometer" to "Distanz", "distanz" to "Distanz", "strecke" to "Distanz",
         "etagen" to "Etagen", "stockwerk" to "Etagen", "belastung" to "Belastung", "tagesform" to "Tagesform", "schlafwert" to "Schlafwert", "energie" to "Energie", "körperfett" to "Körperfett", "gewicht" to "Gewicht",
         "atmung" to "Atmung", "temperatur" to "Temperatur", "stress" to "Stress", "geschlafen" to "Schlaf", "schlaf" to "Schlaf", "aktive minuten" to "Aktive Minuten", "puls" to "Ruhepuls")
     private val QUERY_WORDS = listOf("wie viel", "wieviel", "wie hoch", "wie lang", "schnitt", "beste", "bester", "höchst", "meiste", "rekord", "niedrigst", "schlechtest", "wenigste", "vergleich", "gegen", "unterschied", "mehr als", "weniger als")

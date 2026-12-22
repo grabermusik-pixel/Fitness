@@ -7,7 +7,7 @@ plugins {
 val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 android {
     namespace = "com.grabermusik.fitness"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.grabermusik.fitness"
         minSdk = 28
@@ -51,5 +51,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("com.google.mlkit:genai-prompt:1.0.0")   // Gemini Nano auf dem Gerät
     testImplementation("junit:junit:4.13.2")
 }

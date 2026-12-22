@@ -172,7 +172,6 @@ data class Settings(
     val notif: Map<String, Boolean> = emptyMap(),
     val sources: Map<String, String> = emptyMap(),
     val ouraImported: Long = 0,
-    val geminiKey: String = "",          // eigener Schlüssel für die Geräteerkennung per Foto (bleibt auf dem Handy)
     val ouraClientId: String = "",
     val ouraSecret: String = "",
     val ouraAccess: String = "",
@@ -236,6 +235,8 @@ data class AppData(
     val brainSeen: String = "",                           // "Datum|Titel" des zuletzt gelesenen oder weggeklickten „Heute erklärt“          // Datum → vorhergesagte Tagesform (zur Selbstkontrolle der Analyse)
     val detected: List<Detected> = emptyList(),           // von Oura erkannte Aktivitäten, noch nicht bestätigt
     val detectedDone: List<String> = emptyList(),         // bestätigte oder verworfene Erkennungen              // Hinweise, die auch auf der Startseite stehen, bis sie angenommen oder weggeklickt werden          // gesendete Hinweise und ob sie gewirkt haben
+    val aiNotes: List<String> = emptyList(),              // was sich der Helfer auf deinen Wunsch gemerkt hat
+    val aiChat: List<ChatMsg> = emptyList(),              // letzte Fragen und Antworten (nur auf dem Handy)
     val goalLog: List<String> = emptyList(),           // Anpassungen der Tagesziele
     val symptoms: Map<String, List<String>> = emptyMap(), // Datum → Beschwerden
     val trip: Trip? = null,                            // Zeitzonenwechsel für den Jetlag-Plan

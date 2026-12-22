@@ -163,6 +163,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "bioalter" -> BioAgeScreen(d, nav)
         "labor" -> LabsScreen(vm, d, nav)
         "coach" -> CoachScreen(vm, d, nav)
+        "ki" -> KiScreen(vm, d, nav, act)
         "woche" -> WeekScreen(d, nav)
         "rhythmus" -> RhythmScreen(d, nav)
         "schlaf" -> SleepScreen(d, nav, vm)

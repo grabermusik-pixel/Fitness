@@ -33,6 +33,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var napAsk by mutableStateOf<String?>(null)
     var detail by mutableStateOf<String?>(null)
     var coachOpen by mutableStateOf(false)
+    val ki by lazy { KiSession(this, viewModelScope) }
 
     /** Solange die App offen ist: alle 2 Minuten heute neu laden und alles neu berechnen. */
     private var liveStarted = false
