@@ -90,7 +90,8 @@ private fun WorkoutPulse(w: Workout) {
     Row {
         ScrubBox(w.hr.mapIndexed { i, x -> if (x > 0) i.toFloat() / n else null }, { i -> clock(i) + " · ${w.hr[i]} bpm" }, Modifier.weight(1f).height(170.dp)) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                fun y(b: Float) = size.height * (1 - (b - lo) / (hi - lo)); fun x(i: Int) = size.width * i / n
+                fun y(b: Float) = size.height * (1 - (b - lo) / (hi - lo))
+                fun x(i: Int) = size.width * i / n
                 w.zoneLim.forEachIndexed { i, l -> if (l > lo && l < hi) drawLine(ZoneColors[i + 1].copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, y(l.toFloat())), androidx.compose.ui.geometry.Offset(size.width, y(l.toFloat())), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f, 10f))) }
                 val pts = w.hr.withIndex().filter { it.value > 0 }
                 pts.zipWithNext().forEach { (a, b) -> if ((b.index - a.index) * w.hrStep <= 360) drawLine(ZoneColors[w.zoneLim.count { (a.value + b.value) / 2 >= it }.coerceAtMost(3)], androidx.compose.ui.geometry.Offset(x(a.index), y(a.value.toFloat())), androidx.compose.ui.geometry.Offset(x(b.index), y(b.value.toFloat())), 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) }
