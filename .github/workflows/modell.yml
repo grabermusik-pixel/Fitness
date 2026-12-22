@@ -12,8 +12,8 @@ jobs:
       - run: |
           mkdir -p /tmp/out; df -h / | tail -1 > /tmp/out/log.txt; free -m >> /tmp/out/log.txt
           curl -sSL -o /tmp/m.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm; ls -l /tmp/m.litertlm >> /tmp/out/log.txt; sha256sum /tmp/m.litertlm >> /tmp/out/log.txt
-          for v in 0.16.1 0.18.1 0.21.0; do python -m venv /tmp/v$v; /tmp/v$v/bin/pip -q install litert-lm-api==$v pillow
-            for k in text vision gpu_dann_cpu nocache; do echo "=== $v $k" >> /tmp/out/log.txt; rm -rf /tmp/c; mkdir /tmp/c; timeout 400 /tmp/v$v/bin/python t.py $k > /tmp/o 2> /tmp/e; echo "exit $?" >> /tmp/out/log.txt; cat /tmp/o >> /tmp/out/log.txt; grep -iE "error|fail|warn" /tmp/e | tail -12 | cut -c1-500 >> /tmp/out/log.txt; du -sh /tmp/c >> /tmp/out/log.txt; done; done || true
+          curl -sI https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm | grep -i "x-repo-commit\|x-linked" >> /tmp/out/log.txt
+          pip -q install litert-lm-api==0.21.0 pillow; mkdir /tmp/c; timeout 900 python t.py >> /tmp/out/log.txt 2> /tmp/e; echo "exit $?" >> /tmp/out/log.txt; tail -5 /tmp/e | cut -c1-400 >> /tmp/out/log.txt
       - if: always()
         run: |
           cd /tmp/out && git init -q -b modellergebnis && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "Ergebnis ${GITHUB_SHA::7}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modellergebnis
