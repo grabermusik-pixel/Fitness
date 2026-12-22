@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.work.*
 import com.google.ai.edge.litertlm.*
+import com.google.ai.edge.litertlm.Engine as LlmEngine
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -39,14 +40,14 @@ object Gemma {
 
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var engine: Engine? = null
+    private var engine: LlmEngine? = null
     private var idle: Job? = null
 
     /** Grafikchip zuerst (schneller, weniger Speicher). Stürzt er beim Start ab, merkt sich die App das und nimmt den Prozessor. */
-    private fun open(c: Context): Engine {
+    private fun open(c: Context): LlmEngine {
         engine?.let { return it }
         val pr = c.getSharedPreferences("ki", Context.MODE_PRIVATE)
-        fun make(b: Backend, v: Backend) = Engine(EngineConfig(file(c).path, b, visionBackend = v, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki").apply { mkdirs() }.path)).also { it.initialize() }
+        fun make(b: Backend, v: Backend) = LlmEngine(EngineConfig(file(c).path, b, visionBackend = v, maxNumTokens = 4096, maxNumImages = 1, cacheDir = File(c.cacheDir, "ki").apply { mkdirs() }.path)).also { it.initialize() }
         val e = if (pr.getBoolean("gpu_bad", false) || pr.getBoolean("gpu_try", false)) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); make(Backend.CPU(), Backend.CPU()) }
             else { pr.edit().putBoolean("gpu_try", true).commit()
                 try { make(Backend.GPU(), Backend.GPU()) } catch (_: Throwable) { pr.edit().putBoolean("gpu_bad", true).putBoolean("gpu_try", false).commit(); make(Backend.CPU(), Backend.CPU()) } }
@@ -112,30 +113,14 @@ class KiLoadWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
     private suspend fun front(pct: Int) { try { setForeground(info(pct)) } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
     private fun fail(m: String) = Result.failure(workDataOf("msg" to m))
 
-    private class Source(val url: String, val size: Long, val sha: String)
-    /** Folgt den Weiterleitungen und merkt sich dabei Größe und Prüfsumme, die der Server für die aktuelle Datei nennt. */
-    private fun source(): Source {
-        var u = Gemma.URL_MODEL; var size = 0L; var sha = ""
-        repeat(6) {
-            val h = URL(u).openConnection() as HttpURLConnection
-            try { h.requestMethod = "HEAD"; h.instanceFollowRedirects = false; h.connectTimeout = 20_000; h.readTimeout = 20_000
-                val code = h.responseCode
-                h.getHeaderField("X-Linked-Size")?.toLongOrNull()?.let { size = it }
-                h.getHeaderField("X-Linked-Etag")?.trim('"')?.takeIf { it.length == 64 }?.let { sha = it }
-                if (code in 300..399) { val next = URL(URL(u), h.getHeaderField("Location")).toString(); if (!next.startsWith("https://")) throw IOException("unsichere Weiterleitung"); u = next; if (URL(next).host != "huggingface.co") return done(u, size, sha) }
-                else if (code in 200..299) return done(u, size, sha) else throw IOException("Server antwortet mit $code")
-            } finally { h.disconnect() }
-        }
-        throw IOException("zu viele Weiterleitungen")
-    }
-    private fun done(u: String, size: Long, sha: String) = if (size > 0 && sha.isNotEmpty()) Source(u, size, sha) else Source(u, Gemma.SIZE, Gemma.SHA)
-
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    companion object { private val single = Mutex() }   // nie zwei Downloads in dieselbe Datei (z. B. beim Wechsel auf Mobilfunk)
+    override suspend fun doWork(): Result = single.withLock { load() }
+    private suspend fun load(): Result = withContext(Dispatchers.IO) {
         val c = applicationContext; if (Gemma.ready(c)) return@withContext Result.success()
         val part = Gemma.part(c)
         try {
             front((part.length() * 100 / Gemma.SIZE).toInt())
-            val src = source()
+            val src = KiSource.resolve()
             if (part.length() > src.size) part.delete()
             val need = src.size - part.length() + 1_500_000_000L
             if (part.parentFile!!.usableSpace < need) return@withContext fail("Zu wenig Speicher: Es fehlen ${((need - part.parentFile!!.usableSpace) / 1e9).de(1)} GB.")
@@ -162,4 +147,25 @@ class KiLoadWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         } catch (e: CancellationException) { throw e }
         catch (e: IOException) { if (runAttemptCount < 60) Result.retry() else fail("Laden abgebrochen: ${e.message}") }
     }
+}
+
+/** Findet die eigentliche Download-Adresse. */
+object KiSource {
+    class Source(val url: String, val size: Long, val sha: String)
+    /** Folgt den Weiterleitungen und merkt sich dabei Größe und Prüfsumme, die der Server für die aktuelle Datei nennt. */
+    fun resolve(): Source {
+        var u = Gemma.URL_MODEL; var size = 0L; var sha = ""
+        repeat(6) {
+            val h = URL(u).openConnection() as HttpURLConnection
+            try { h.requestMethod = "HEAD"; h.instanceFollowRedirects = false; h.connectTimeout = 20_000; h.readTimeout = 20_000
+                val code = h.responseCode
+                h.getHeaderField("X-Linked-Size")?.toLongOrNull()?.let { size = it }
+                h.getHeaderField("X-Linked-Etag")?.trim('"')?.takeIf { it.length == 64 }?.let { sha = it }
+                if (code in 300..399) { val next = URL(URL(u), h.getHeaderField("Location")).toString(); if (!next.startsWith("https://")) throw IOException("unsichere Weiterleitung"); u = next; if (URL(next).host != "huggingface.co") return done(u, size, sha) }
+                else if (code in 200..299) return done(u, size, sha) else throw IOException("Server antwortet mit $code")
+            } finally { h.disconnect() }
+        }
+        throw IOException("zu viele Weiterleitungen")
+    }
+    private fun done(u: String, size: Long, sha: String) = if (size > 0 && sha.isNotEmpty()) Source(u, size, sha) else Source(u, Gemma.SIZE, Gemma.SHA)
 }
