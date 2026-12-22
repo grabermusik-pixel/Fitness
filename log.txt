@@ -1,0 +1,67 @@
+/dev/mapper/cow-root  145G   56G   90G  39% /
+               total        used        free      shared  buff/cache   available
+Mem:           15700        1335       13070          43        1627       14365
+Swap:           3071           0        3071
+-rw-r--r-- 1 runner runner 3486040064 Dec 22 12:20 /tmp/m.litertlm
+5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d  /tmp/m.litertlm
+access-control-expose-headers: X-Repo-Commit,X-HF-Warning,X-Request-Id,X-Error-Code,X-Error-Message,X-Total-Count,ETag,Link,Accept-Ranges,Content-Range,X-Linked-Size,X-Linked-ETag,X-Xet-Hash,RateLimit,RateLimit-Policy
+x-repo-commit: b36a48015f01c40eb6f973fc4dd3b7e67d1f734e
+x-linked-size: 3486040064
+x-linked-etag: "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d"
+=====
+ Kurz gesagt: Dein MRT zeigt, dass die Bandscheibe zwischen dem vieren und fünften Lendenwirbel leicht vorwölbt und die Bandscheibe zwischen dem fünften Lenden- und dem ersten Sakralwirbel einen Vorfall hat, der die Nervenwurzel leicht berührt. Es gibt auch erste Anzeichen von Arthrose an den kleinen Gelenken der Wirbelsäule.
+
+Fachwörter:
+MRT: Magnetresonanztomographie, ein bildgebendes Verfahren, das Bilder des Inneren des Körpers macht.
+LWS: Lendenwirbelsäule, der untere Teil deiner Wirbelsäule.
+Lordose: Die natürliche, sanfte Krümmung der Wirbelsäule nach vorne.
+Wirbelkörper: Die knöchernen Bausteine deiner Wirbelsäule.
+Dehydrierte Bandscheibe: Eine Bandscheibe, die Wasser verloren hat und daher weniger elastisch ist.
+Protrusion: Eine leichte Vorwölbung der Bandscheibe.
+Kompression: Ein Druck auf etwas.
+Bandscheibenvorfall: Eine Bandscheibe, die aus ihrer normalen Position herausgedrückt ist.
+Nervenwurzel: Die Nervenstränge, die aus der Wirbelsäule herausgehen.
+Spondylarthrose: Eine Arthrose (Gelenkverschleiß) der Wirbelsäule.
+Facettengelenke: Kleine Gelenke zwischen den Wirbeln, die für die Bewegung sorgen.
+Spinalkanal: Der Kanal, durch den das Rückenmark verläuft.
+Conus medullaris: Der untere Teil des Rückenmarks.
+NPP: Nucleus pulposus prolapsus, ein Fachbegriff für einen Bandscheibenvorfall.
+Reizung: Eine leichte Entzündung oder Beeinflussung eines Nervs.
+
+Fragen an deinen Arzt:
+1. Was bedeutet die "möglicher Reizung der Wurzel S1 links" für mich?
+2. Wie weit ist die "Protrusion LWK 4/5" von den Nerven entfernt?
+3. Was sind die nächsten Schritte bei den "beginnenden Spondylarthrose der Facettengelenke"? 
+(40s)
+=====
+ Kurz gesagt: Auf dem Röntgenbild deines rechten Knies wurde keine Knochenbrüche gefunden. Auch die Gelenkstruktur und die umliegenden Weichteile sehen normal aus.
+
+Fachwörter:
+Fraktur: Ein Knochenbruch.
+Gelenkspalt: Der Raum zwischen den Knochen in einem Gelenk.
+Arthrose: Ein Verschleiß der Gelenke.
+Weichteile: Die nicht-knöchernen Teile des Körpers, wie Muskeln und Sehnen.
+
+Fragen an deinen Arzt:
+Was bedeutet "Kein Nachweis einer Fraktur"?
+Was genau ist mit "Gelenkspalt normal weit" gemeint?
+Gibt es etwas, das ich mir zu den Weichteilen merken soll? 
+(15s)
+=====
+ Kurz gesagt: Der Bericht ist leider nicht leserlich, aber es geht um dein Kniegelenk und den Meniskus. Du musst deinen Arzt fragen, was das bedeutet.
+
+Fachwörter:
+Kniegelenk: Das Gelenk in deinem Knie.
+Meniskus: Ein Knorpelpolster im Knie.
+
+Fragen an deinen Arzt:
+Was bedeutet der Befund?
+Was ist mit dem Meniskus?
+Was soll ich jetzt tun? 
+(10s)
+exit 0
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797942041.008514    2356 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1797942043.825007    2362 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+W0000 00:00:1797942081.436946    2356 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+W0000 00:00:1797942096.000947    2356 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
