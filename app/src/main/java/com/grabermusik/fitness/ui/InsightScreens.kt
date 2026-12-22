@@ -154,7 +154,7 @@ fun JournalScreen(vm: MainVm, d: AppData, nav: Nav) {
             Pills(Insights.HABITS, { it in cur }) { h -> vm.update { it.copy(journal = it.journal + (day to (if (h in cur) cur - h else cur + h))) } }
         }
         Lbl("Was es mit dir macht")
-        if (eff.isEmpty()) Lbl("Sobald eine Gewohnheit an mindestens drei Tagen mit und drei Tagen ohne eingetragen ist, siehst du hier ihre Wirkung auf die folgende Nacht.")
+        if (eff.isEmpty()) Lbl("Hier erscheint, was sich bei dir deutlich auswirkt. Dafür braucht es je Gewohnheit mindestens vier Tage mit und vier ohne. Kleine Unterschiede zeigt die App nicht, sie können Zufall sein.")
         eff.forEach { e ->
             CardBox(pad = 14.dp) {
                 Row { T(e.habit, 15, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("${e.n} Tage") }

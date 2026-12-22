@@ -49,7 +49,7 @@ object Coach {
         // Merkmale ohne Varianz oder mit zu wenigen Werten weglassen
         val keep = feats.indices.filter { j ->
             val v = rows.map { it.first[j] }.filter { !it.isNaN() }
-            v.size >= rows.size * 0.5 && v.size >= 8 && (v.maxOrNull()!! - v.minOrNull()!!) > 1e-6
+            v.size >= rows.size * 0.5 && v.size >= 8 && (feats[j].unit != "ja" || (v.count { it > 0.5 } >= 4 && v.count { it < 0.5 } >= 4)) && (v.maxOrNull()!! - v.minOrNull()!!) > 1e-6
         }
         if (keep.isEmpty()) return null
         val fs = keep.map { feats[it] }
@@ -111,7 +111,8 @@ object Coach {
     fun weightTrend(data: AppData): Trend? {
         val e = Eff(data.settings, data)
         val pts = (0L..41L).mapNotNull { n -> e.weight(data.day(dateMinus(today(), n)))?.let { -n.toDouble() to it } }
-        if (pts.size < 4) return null
+        // Aus wenigen Tagen lässt sich kein Tempo je Woche ablesen: ein halbes Kilo Wasser sähe dann aus wie zwei Kilo pro Woche
+        if (pts.size < 4 || pts.maxOf { it.first } - pts.minOf { it.first } < 10) return null
         val mx = pts.map { it.first }.average(); val my = pts.map { it.second }.average()
         val slope = pts.sumOf { (it.first - mx) * (it.second - my) } / pts.sumOf { (it.first - mx) * (it.first - mx) }.coerceAtLeast(1e-6)
         val now = my + slope * (0 - mx)
@@ -121,7 +122,9 @@ object Coach {
         val text = when {
             goal == null -> if (abs(pw) < 0.1) "Gewicht stabil." else "Trend ${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg pro Woche."
             abs(goal - now) < 0.3 -> "Zielgewicht erreicht – jetzt halten."
-            eta != null -> "Bei diesem Tempo erreichst du ${goal.de(1)} kg in etwa ${eta / 7} Wochen (${LocalDate.now().plusDays(eta.toLong()).let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }})."
+            abs(pw) < 0.05 -> "Gewicht stabil. Bis zu deinem Ziel fehlen ${abs(goal - now).de(1)} kg."
+            eta != null && eta > 730 -> "Du bewegst dich langsam in Richtung ${goal.de(1)} kg (${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg/Woche)."
+            eta != null -> "Bei diesem Tempo erreichst du ${goal.de(1)} kg in etwa ${(eta / 7.0).roundToInt().coerceAtLeast(1).let { if (it == 1) "1 Woche" else "$it Wochen" }} (${LocalDate.now().plusDays(eta.toLong()).let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }})."
             else -> "Der Trend geht gerade vom Ziel weg (${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg/Woche)."
         }
         return Trend(pw, now, eta, text)
@@ -136,21 +139,24 @@ object Coach {
         val st = Insights.status(data)
         val tg = Insights.strainTarget(data, t.form)
         val model = train(data)
+        // Spricht etwas für Schonung, empfiehlt die App nicht gleichzeitig mehr Training
+        val tired = st.name in setOf("Überlastung", "Angestrengt"); val radar = Scores.monitor(data, today()).level
+        val calm = calmToday(data)
         // Training
         when (st.name) {
             "Überlastung", "Angestrengt" -> out += Rec("ruhetag", "Heute Ruhetag oder locker", "Deine Belastung liegt deutlich über dem Gewohnten. Spaziergang statt Training.", "Trainingszustand: ${st.name}", 0.95, "belastung")
             "Viel trainiert" -> out += Rec("ruhetag", if (t.form != null && t.form >= 70) "Viel trainiert, aber gut erholt" else "Viel trainiert", st.text, "Trainingszustand: Viel trainiert", 0.6, "belastung")
-            "Abbau" -> out += Rec("mehrtraining", "Eine Einheit mehr diese Woche", "Du trainierst weniger als sonst. 30 Minuten locker reichen, um die Form zu halten.", "Trainingszustand: Abbau", 0.6, "belastung")
+            "Abbau" -> if (!calm) out += Rec("mehrtraining", "Eine Einheit mehr diese Woche", "Du trainierst weniger als sonst. 30 Minuten locker reichen, um die Form zu halten.", "Trainingszustand: Abbau", 0.6, "belastung")
             else -> {}
         }
-        if (Scores.adaptation(data, today()))
+        if (!tired && radar == 0 && Balance.level(data) <= 0 && Scores.adaptation(data, today()))
             out += Rec("anpassung", "Dein Körper passt sich an", "HRV und Ruhepuls liegen beide unter deinem Schnitt. Sinkt der Ruhepuls mit, ist das meist Anpassung an das Training und keine Erschöpfung. Fühlst du dich gut, kannst du normal trainieren.", "HRV und Ruhepuls der letzten 3 Nächte", 0.7, "belastung")
         val s = Insights.strain(t.trimpAll) ?: 0.0
         Balance.level(data).takeIf { it > 0 }?.let { lv -> out += Rec("ausgleich", if (lv == 2) "Heute bewusst ruhig" else "Heute einen Gang runter", "${Balance.text(data)}. Lockere Bewegung statt hartem Training.", Balance.insight(data), if (lv == 2) 0.9 else 0.72, "belastung") }
-        if (s < tg.low && LocalDate.now().let { java.time.LocalTime.now().hour } < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus Tagesform und Vortag", 0.55, "belastung")
+        if (s < tg.low && !tired && radar == 0 && Balance.level(data) <= 0 && java.time.LocalTime.now().hour < 20) out += Rec("ziel-belastung", "Belastungsziel heute: ${tg.low.roundToInt()}–${tg.high.roundToInt()}", tg.text + ". Bisher ${s.de(1)}.", "Aus Tagesform und Vortag", 0.55, "belastung")
         if (st.focus.isNotEmpty() && st.focus[0] < 0.5) out += Rec("zone2", "Mehr lockere Ausdauer", "Weniger als die Hälfte deines Trainings war locker. Plane eine ruhige Einheit in Zone 2 ein.", "Belastungsfokus der letzten 4 Wochen", 0.45, "belastung")
         // Befund: Rumpfstabilität, solange sie diese Woche noch zu kurz kam
-        Care.active(data).firstOrNull()?.let { r -> val since = dateMinus(today(), 6)
+        Care.active(data).firstOrNull()?.takeIf { radar < 2 && "Rücken" !in Findings.spared(data) }?.let { r -> val since = dateMinus(today(), 6)
             val n = data.gymLog.filter { it.date >= since && it.key.removePrefix("k:") in Care.STABLE }.map { it.date }.distinct().size
             if (n < 3) out += Rec("ruecken", "10 Minuten für einen stabilen Rumpf", "Vierfüßlerstand, Brücke und Unterarmstütz, je 2 Sätze. Diese Woche ${if (n == 0) "noch nicht gemacht" else "an $n von 3 Tagen gemacht"}.", "Dein Befund: ${r.name}", 0.74, "studio") }
         // Schlaf
@@ -158,7 +164,7 @@ object Coach {
             out += Rec("bett", "Heute zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} schlafen", SleepLearn.tonight(data)?.reason ?: "Für ${hm(b.need)} Std. Schlaf bis ${Insights.clock(b.wake)}.", "Gelernt aus deinen Nächten und Aufstehzeiten", if (b.debt > 30) 0.85 else 0.55, "schlaf")
         }
         // Gelerntes aus dem Modell: schädlichste Gewohnheit
-        model?.effects?.filter { it.unit == "ja" && it.impact < -2 }?.take(2)?.forEach { e ->
+        model?.effects?.filter { it.unit == "ja" && it.impact < -2 && it.name in AVOIDABLE }?.take(2)?.forEach { e ->
             out += Rec("gewohnheit-${e.name}", "${e.name} meiden", "An Tagen mit „${e.name}“ liegt deine Tagesform danach im Schnitt ${abs(e.impact).roundToInt()} Punkte niedriger.", "Gelernt aus ${model.n} Tagen", 0.7 + (abs(e.impact) / 40).coerceAtMost(0.25), "coach")
         }
         model?.effects?.firstOrNull { it.name == "Späte Bettzeit" && it.perUnit < -1.5 }?.let { e ->
@@ -174,12 +180,9 @@ object Coach {
         if (sx.cumulative == "Hoch") out += Rec("erholungswoche", "Eine ruhigere Woche einplanen", sx.cumulativeText, "Kumulativer Stress: ${sx.cumulative}", 0.8, "stress")
         // Körper
         val body = Body.latest(data, 60)
-        body["Viszerales Fett"]?.second?.let { if (it >= 10) out += Rec("viszeral", "Bauchfett senken", "Viszerales Fett ${it.de(1)}. Regelmäßige Ausdauer in Zone 2 und weniger Zucker wirken hier am stärksten.", "Fitdays-Waage", 0.6, "koerper") }
-        body["Körperwasser"]?.second?.let { if (it < Body.range(Body.def("Körperwasser"), data.settings).first ?: 55.0) out += Rec("trinken", "Mehr trinken", "Körperwasser ${it.de(1)} % liegt unter dem Normbereich. Etwa 35 ml je kg Körpergewicht am Tag.", "Fitdays-Waage", 0.5, "koerper") }
-        val w = body["Gewicht"]?.second
-        if (w != null && (body["Proteine"]?.second ?: 18.0) < 16.0) out += Rec("eiweiss", "Mehr Eiweiß", "Dein Proteinanteil ist niedrig. Ziel: ${(w * 1.6).roundToInt()}–${(w * 2.0).roundToInt()} g Eiweiß am Tag.", "Fitdays-Waage", 0.55, "koerper")
+        body["Viszerales Fett"]?.second?.let { if (it >= 10) out += Rec("viszeral", "Bauchfett senken", "Viszerales Fett ${it.de(1)}. Regelmäßige Ausdauer in Zone 2 wirkt hier am stärksten.", "Fitdays-Waage", 0.6, "koerper") }
         Body.recomp(data)?.takeIf { it.lean < -0.5 && it.fat < 0 }?.let { out += Rec("muskeln", "Muskeln schützen", it.text, "Fettmasse und fettfreie Masse der letzten 4 Wochen", 0.7, "koerper") }
-        weightTrend(data)?.let { tr -> data.goal?.takeIf { it.type == "Gewicht" }?.let { g -> if (tr.etaDays == null && abs(g.target - tr.now) >= 0.3) out += Rec("gewicht", "Gewichtsziel aus dem Blick", tr.text, "Regression über 6 Wochen", 0.6, "koerper") } }
+        weightTrend(data)?.let { tr -> data.goal?.takeIf { it.type == "Gewicht" }?.let { g -> if (tr.etaDays == null && abs(tr.perWeek) >= 0.05 && abs(g.target - tr.now) >= 0.3) out += Rec("gewicht", "Gewichtsziel aus dem Blick", tr.text, "Regression über 6 Wochen", 0.6, "koerper") } }
         // Biologisches Alter: größter Hebel
         Insights.bioAge(data)?.parts?.firstOrNull { it.years > 0.8 }?.let { p ->
             out += Rec("bio-${p.name}", "Größter Hebel: ${p.name}", "${p.name} (${p.value}) macht dich biologisch etwa ${p.years.de(1)} Jahre älter.", "Biologisches Alter", 0.5, "bioalter")
@@ -188,6 +191,15 @@ object Coach {
         // Feedback: 👍 hebt, 👎 senkt die Rangfolge dieser Art von Empfehlung
         return out.distinctBy { it.id }.sortedByDescending { score(data, it) }
     }
+
+    /** Gewohnheiten, die du selbst in der Hand hast. „Auftritt meiden“ oder „Krank meiden“ wäre kein sinnvoller Rat. */
+    val AVOIDABLE = setOf("Alkohol", "Koffein nach 14 Uhr", "Spät gegessen", "Bildschirm im Bett", "Training am Abend", "Sauna")
+    /** Heute eher schonen? Eine Stelle für alle Empfehlungen, damit sie sich nicht widersprechen. */
+    fun calmToday(d: AppData): Boolean = (d.day(today()).form ?: 100) < 55 || Scores.monitor(d, today()).level >= 1 || Balance.level(d) > 0 ||
+        Insights.status(d).name in setOf("Überlastung", "Angestrengt") || (Care.active(d).isNotEmpty() && "Rückenschmerzen" in d.symptoms[today()].orEmpty())
+    /** Heute schon trainiert? Ein Zielbereich ab 0 (Ruhetag) gilt nicht von selbst als Training. */
+    fun trainedToday(d: AppData): Boolean { val t = d.day(today()); val tg = Insights.strainTarget(d, t.form)
+        return (t.activeMin ?: 0.0) >= 15 || (tg.low > 0 && (Insights.strain(t.trimpAll) ?: 0.0) >= tg.low) }
 
     fun kind(r: Rec) = r.id.substringBefore('-')
     fun score(data: AppData, r: Rec): Double {
@@ -217,7 +229,7 @@ object Coach {
         val strain = Insights.strain(t.trimpAll) ?: 0.0
         val bed = Insights.bedtime(d)
         val run = RunCoach.today(d)
-        val trained = (t.activeMin ?: 0.0) >= 15 || strain >= tg.low
+        val trained = trainedToday(d)
 
         // 2. Abend: Schlaf
         val hh = if (h < 4) h + 24 else h; val bf = bed?.let { if (it.from < 12) it.from + 24 else it.from } ?: 0.0; val bt = bed?.let { if (it.to < 12) it.to + 24 else it.to } ?: 0.0
@@ -247,7 +259,7 @@ object Coach {
             val miss = (goal - steps).roundToInt()
             return Brief("Bewegung", "${(exp - steps).roundToInt().de()} Schritte hinter deinem üblichen Stand", "Bis zum Ziel fehlen ${miss.de()}. Ein Spaziergang von ${(miss / 110).coerceIn(10, 90)} Minuten holt das auf.", "Tagesrhythmus", "rhythmus", 1)
         }
-        if (!trained && (t.form ?: 0) >= 70 && Balance.level(d) <= 0 && h in 15.0..19.5 && java.time.LocalDate.now().dayOfWeek.value != d.settings.restDay)
+        if (!trained && (t.form ?: 0) >= 70 && !calmToday(d) && h in 15.0..19.5 && java.time.LocalDate.now().dayOfWeek.value != d.settings.restDay)
             return Brief("Training", run?.title ?: "Gutes Fenster für Training", "Tagesform ${t.form}. Ziel heute: Belastung ${tg.low.roundToInt()}–${tg.high.roundToInt()}, bisher ${strain.de(1)}. Starte auf der Uhr.", "Training", if (run != null) "laufcoach" else "training", 1)
         if (steps >= goal) return Brief("Heute", "Schrittziel geschafft", "${steps.roundToInt().de()} Schritte." + (if (trained) " Training ist auch erledigt – der Rest des Tages gehört der Erholung." else ""), null, null, 0)
         // 5. Sonst: die wichtigste Empfehlung oder ein ruhiges „alles im Plan“
@@ -259,7 +271,7 @@ object Coach {
     val FOCUS = linkedMapOf(
         "Besser schlafen" to setOf("bett", "schlaf", "frueher", "gewohnheit", "tagebuch"),
         "Fitter werden" to setOf("ziel", "zone2", "mehrtraining", "ruhetag", "bio"),
-        "Abnehmen" to setOf("gewicht", "viszeral", "eiweiss", "muskeln", "ziel"),
+        "Abnehmen" to setOf("gewicht", "viszeral", "muskeln", "ziel"),
         "Stress senken" to setOf("atmen", "erholungswoche", "bett", "schlaf"),
         "Länger gesund" to setOf("bio", "viszeral", "zone2", "schlaf"),
     )
@@ -282,6 +294,8 @@ object Coach {
         val trainH = minOf(17.5, bedH - 4)
         if (form != null && form < 55) out += PlanItem(trainH, "Erholung statt Training", "Tagesform $form. 30 Minuten spazieren, mehr nicht.", "form")
         else if (rest) out += PlanItem(trainH, "Ruhetag", "Heute ist dein Ruhetag. Lockere Bewegung ist willkommen.")
+        else if (trainedToday(d)) { }      // schon erledigt: kein zweites Training vorschlagen
+        else if (tg.high <= 6 || (calmToday(d) && run == null)) out += PlanItem(trainH, "Locker bleiben", tg.text + ". Spazieren oder lockeres Radfahren reicht.", "belastung")
         else out += PlanItem(trainH, run?.title ?: "Training", (run?.text ?: "Belastungsziel ${tg.low.roundToInt()}–${tg.high.roundToInt()}. ${tg.text}.") + " Start auf der Uhr.", if (run != null) "laufcoach" else "training")
         out += PlanItem(bedH - 9, "Letzter Kaffee", "Koffein wirkt bis zu 9 Stunden nach.")
         out += PlanItem(bedH - 3, "Letzte große Mahlzeit", "Danach nur noch leicht essen – das hilft dem Tiefschlaf.")
@@ -298,7 +312,9 @@ object Coach {
         (r.formParts + r.sleepParts).filter { it.weight > 0 }.distinctBy { it.name }.forEach {
             if (it.score >= 85) out += Factor(it.name, it.value, true) else if (it.score < 60) out += Factor(it.name, it.value, false)
         }
-        Insights.effects(d).forEach { e -> val v = e.sleep ?: e.form ?: return@forEach
+        // nur was du gestern wirklich gemacht hast, wirkt heute
+        val did = Situ.stored(d).journal[dateMinus(Situ.currentDate(d), 1)].orEmpty()
+        Insights.effects(d).filter { it.habit in did }.forEach { e -> val v = e.sleep ?: e.form ?: return@forEach
             if (abs(v) >= 3) out += Factor(e.habit, "${if (v > 0) "+" else "−"}${abs(v).roundToInt()} Punkte an Tagen damit", v > 0) }
         return out
     }

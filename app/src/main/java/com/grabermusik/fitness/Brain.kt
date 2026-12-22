@@ -158,7 +158,7 @@ object Brain {
         val zs = z(yStrain, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) Insights.strain(d.trimpAll) else null })
         val zst = z(if (watchWorn(y)) y.stressNet else null, hist(a, dateMinus(date, 1)) { d -> if (watchWorn(d)) d.stressNet else null })
         fun n1(v: Double) = ((v * 10).roundToInt() / 10.0).toString().replace('.', ',')
-        fun ev(name: String, v: Double?, unit: String, zz: Double?) = if (v == null || zz == null) null else "$name ${v.roundToInt()} $unit (${if (zz >= 0) "+" else "−"}${n1(abs(zz))} σ gegenüber 30 Tagen)"
+        fun ev(name: String, v: Double?, unit: String, zz: Double?) = if (v == null || zz == null) null else "$name ${if (unit == "/min") n1(v) else v.roundToInt().toString()} $unit, ${if (zz >= 2) "deutlich höher als" else if (zz >= 0.7) "höher als" else if (zz <= -2) "deutlich niedriger als" else if (zz <= -0.7) "niedriger als" else "wie"} üblich"
 
         // 1) Körper kämpft mit etwas: Temperatur + Herz/Atmung zeigen gemeinsam in dieselbe Richtung
         val body = listOf((zr ?: 0.0) >= 1.0, (zh ?: 0.0) <= -1.0, (zp ?: 0.0) >= 1.0).count { it }

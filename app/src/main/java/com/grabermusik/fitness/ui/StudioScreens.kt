@@ -69,7 +69,8 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
             Pills(Gym.GROUPS, { it in groups }) { g -> groups = if (g in groups) groups - g else groups + g }
             Spacer(Modifier.height(14.dp)); Lbl("Ziel")
             Spacer(Modifier.height(6.dp)); Pills(Gym.GOALS, { it == goal }) { goal = it }
-            Lbl(when (goal) { "Kraft" -> "Schwer, wenige Wiederholungen (4–8), lange Pausen"; "Beweglichkeit" -> "Nur Dehngeräte: je 2 × 30 Sekunden halten"; "Kraftausdauer" -> "Leichter, viele Wiederholungen (15–20), kurze Pausen"; else -> "Mittelschwer, 8–12 Wiederholungen" })
+            if (goal != "Beweglichkeit" && Care.active(d).any { it.gentle }) Lbl("Wegen deines Befunds: Rumpf zuerst, dann ${if (goal == "Kraftausdauer") "15–20" else "10–15"} Wiederholungen mit mäßigem Gewicht")
+            else Lbl(when (goal) { "Kraft" -> "Schwer, wenige Wiederholungen (4–8), lange Pausen"; "Beweglichkeit" -> "Nur Dehngeräte: je 2 × 30 Sekunden halten"; "Kraftausdauer" -> "Leichter, viele Wiederholungen (15–20), kurze Pausen"; else -> "Mittelschwer, 8–12 Wiederholungen" })
             Spacer(Modifier.height(14.dp)); Lbl("Zeit")
             Spacer(Modifier.height(6.dp)); Pills(Gym.TIMES.map { "$it Min." }, { it == "$time Min." }) { time = it.removeSuffix(" Min.").toInt() }
             Spacer(Modifier.height(16.dp))

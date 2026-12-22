@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +90,12 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     if (vm.coachOpen) CoachSheet(vm, d, nav, act)
     // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
     val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "tagesziele", "analyse", "verlauf", "aktivitaet", "plan")
+    // Beim Weiterlesen nach unten weicht der Coach-Knopf aus, damit er keine Werte verdeckt; beim Hochblättern ist er wieder da
+    var away by remember(route) { mutableStateOf(false) }
+    val scroll = remember(route) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (available.y < -4f) away = true else if (available.y > 4f) away = false; return androidx.compose.ui.geometry.Offset.Zero } } }
+    val coachBtn: @Composable (Modifier) -> Unit = { m -> androidx.compose.animation.AnimatedVisibility(!away, m, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) { CoachBubble(vm, d) } }
     if (wide) {
         Row(Modifier.fillMaxSize().systemBarsPadding()) {
             Column(Modifier.width(88.dp).fillMaxHeight().background(p.nav).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,13 +105,13 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
                 Spacer(Modifier.weight(1f))
                 TabItem("Mehr", Icons.Filled.Settings, route == "einstellungen", Modifier.width(80.dp)) { nav.go("einstellungen") }
             }
-            Box(Modifier.weight(1f)) { content(Modifier.fillMaxSize()); if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(20.dp)) }
+            Box(Modifier.weight(1f).nestedScroll(scroll)) { content(Modifier.fillMaxSize()); if (bubble) coachBtn(Modifier.align(Alignment.BottomEnd).padding(20.dp)) }
         }
     } else {
-        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().nestedScroll(scroll)) {
             content(Modifier.fillMaxSize().padding(bottom = 0.dp))
             if (stack.isEmpty()) FloatingTabs(tab, { nav.tab(it) }, { vm.coachOpen = true }, Modifier.align(Alignment.BottomCenter))
-            else if (bubble) CoachBubble(vm, d, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+            else if (bubble) coachBtn(Modifier.align(Alignment.BottomEnd).padding(16.dp))
         }
     }
 }
