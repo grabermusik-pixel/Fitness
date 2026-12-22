@@ -24,6 +24,20 @@ class RulesTest {
         assertEquals("Uhr vor Ring", "hc-1", w2.single().id)
     }
 
+    @Test fun radNachKraftBleibtErhalten() {
+        // 22.12.: Kraft 10:10 und 10:22 (11 min) auf der Uhr, Rad 10:27 (33 min) automatisch erkannt
+        val k1 = Workout("w1", "Krafttraining", at(today, 10, 10), 10.0, kcal = 25.0); val k2 = Workout("w2", "Krafttraining", at(today, 10, 22), 11.5, kcal = 20.0, sets = 3)
+        val rad = Workout("hc-1", "Indoor-Rad", at(today, 10, 27), 33.0, kcal = 139.0, source = "Pixel Watch (Fitbit)")
+        val l = WorkoutMerge.dedupe(listOf(k1, k2, rad)); assertEquals(3, l.size)
+        assertEquals("Überschneidung nur einmal", 49.5, WorkoutMerge.activeMin(l, today), 0.6)
+        val kc = WorkoutMerge.dayKcal(61.0, l, today)!!; assertTrue("$kc", kc in 164.0..184.0)
+        assertEquals("höherer Tageswert bleibt", 400.0, WorkoutMerge.dayKcal(400.0, l, today)!!, 0.01)
+        assertEquals("179 gesamt sind rund 139 aktiv", 139.0, WorkoutMerge.activeOf(179.0, 33.0, 1750.0)!!, 1.0)
+        assertEquals(null, WorkoutMerge.activeOf(41.0, 33.0, 1750.0))
+        // kurzer Gang mitten im Krafttraining bleibt Teil davon
+        assertEquals(1, WorkoutMerge.dedupe(listOf(Workout("w3", "Krafttraining", at(today, 15), 60.0), Workout("hc-2", "Gehen", at(today, 15, 20), 12.0))).size)
+    }
+
     @Test fun aktiveMinutenOhneUeberschneidung() {
         val a = Workout("a", "Laufen", at(today, 10), 60.0); val b = Workout("b", "Laufen", at(today, 10, 30), 60.0)
         assertEquals(90.0, WorkoutMerge.activeMin(listOf(a, b), today), 0.01)

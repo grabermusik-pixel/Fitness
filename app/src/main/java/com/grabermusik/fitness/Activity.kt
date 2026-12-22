@@ -96,14 +96,33 @@ object WorkoutMerge {
     fun dedupe(list: List<Workout>): List<Workout> {
         val out = mutableListOf<Workout>()
         list.sortedWith(compareBy<Workout>({ rank(it) }, { -it.durationMin })).forEach { w ->
-            val dup = out.any { o ->
-                val ov = minOf(end(w), end(o)) - maxOf(w.start, o.start)
-                ov > 0 && ov > 0.5 * minOf(end(w) - w.start, end(o) - o.start)
-            }
-            if (!dup) out += w
+            if (out.none { same(it, w) }) out += w
         }
         return out.sortedByDescending { it.start }
     }
+    private fun strength(s: String) = listOf("Kraft", "Functional", "HIIT").any { s.contains(it, true) }
+    private fun alike(a: String, b: String): Boolean { val x = sportDef(a); val y = sportDef(b)
+        return a == b || x == null || y == null || "Sonstiges" in listOf(a, b) || (strength(a) && strength(b)) || (x.group == y.group && x.group != "Studio") }
+    /** Ist [w] dieselbe Einheit wie das schon übernommene [o]? Gleiche Sportart: sobald sie sich großteils decken.
+     *  Andere Sportart: nur, wenn [w] größtenteils in [o] liegt. Wer nach den Gewichten aufs Rad steigt und das
+     *  Krafttraining etwas später beendet, hat zwei Einheiten gemacht – früher ging das Rad dabei verloren. */
+    fun same(o: Workout, w: Workout): Boolean {
+        val ov = minOf(end(w), end(o)) - maxOf(w.start, o.start); if (ov <= 0) return false
+        val lw = end(w) - w.start; val lo = end(o) - o.start
+        return ov > 0.5 * (if (alike(o.sport, w.sport)) minOf(lw, lo) else lw)
+    }
+    /** Aktive Kalorien aller Trainings eines Tages; überschneidende Zeit zählt einmal, mit dem höheren Verbrauch */
+    fun kcal(list: List<Workout>, date: java.time.LocalDate): Double {
+        val zone = java.time.ZoneId.systemDefault(); val ds = date.atStartOfDay(zone).toInstant().toEpochMilli(); val de = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val l = list.filter { (it.kcal ?: 0.0) > 0 && it.durationMin > 0 && end(it) > ds && it.start < de }
+        val cuts = (l.flatMap { listOf(it.start, end(it)) } + listOf(ds, de)).filter { it in ds..de }.distinct().sorted()
+        return cuts.zipWithNext().sumOf { (a, b) -> (l.filter { it.start <= a && end(it) >= b }.maxOfOrNull { it.kcal!! / it.durationMin } ?: 0.0) * (b - a) / 60_000.0 }
+    }
+    /** Aktive Kalorien aus dem Gesamtverbrauch. Liegt er kaum über dem Grundumsatz, wurde nichts gemessen. */
+    fun activeOf(total: Double, min: Double, basalDay: Double): Double? { val b = basalDay / 1440 * min; return (total - b).takeIf { min > 0 && it > 0.3 * b } }
+    /** Der Tag kann nicht weniger Kalorien haben als seine Trainings. Der höhere Wert zählt, es wird nichts addiert. */
+    fun dayKcal(measured: Double?, list: List<Workout>, date: java.time.LocalDate): Double? = kcal(list, date).let { k -> if (k > (measured ?: 0.0)) k else measured }
+
     /** Aktive Minuten eines Tages: Trainingszeiten ohne Überschneidungen */
     fun activeMin(list: List<Workout>, date: java.time.LocalDate): Double {
         val zone = java.time.ZoneId.systemDefault()
