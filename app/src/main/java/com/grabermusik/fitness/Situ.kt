@@ -84,7 +84,7 @@ object Situ {
             out += Q("schlaf:$t", "Kein Schlaf von letzter Nacht", "Vom Ring ist nichts angekommen. Was war los?", listOf("Ring nicht getragen" to "ringlos", "Nicht geschlafen" to "wach", "Kommt noch" to "spaeter"))
         // Auffällige Werte: gab es einen harmlosen Grund?
         // Wer sich krank gemeldet hat, wird drei Tage lang nicht jeden Morgen wieder gefragt
-        if (Scores.monitor(a, t).level >= 1 && listOf("Alkohol", "Sauna").none { has(a, y, it) || has(a, t, it) } && (0L..3L).none { has(a, dateMinus(t, it), "Krank") })
+        if (Scores.monitor(a, t).level >= 1 && listOf("Alkohol", "Sauna").none { has(a, y, it) || has(a, t, it) } && (0L..3L).none { n -> dateMinus(t, n).let { has(a, it, "Krank") || Symptoms.ill(a, it) } } && a.tags.none { it.date == t })
             out += Q("grund:$t", "Deine Werte sind heute auffällig", "Ruhepuls, HRV oder Temperatur weichen ab. Gab es gestern einen Grund dafür? Die Antwort steht dann als Erklärung dabei – die Bewertung bleibt.", listOf("Alkohol" to "alkohol", "Sauna / heißes Bad" to "sauna", "Ich bin krank" to "krank", "Nichts davon" to "nein"))
         // Keine Rückfrage mehr nach einem Auftritt: Stress und späte Schlafenszeit zählen so, wie sie gemessen wurden.
         // Die Markierung „Auftritt / lange Nacht“ schaltet nur noch die Hinweise am Abend ab.
@@ -182,5 +182,5 @@ object Situ {
         else -> null
     }
     /** Tage, die nicht in deine Normalwerte gehören: krank gemeldet oder deutlich erhöhte Temperatur. */
-    fun sickDay(a: AppData, date: String) = has(a, date, "Krank") || (a.days[date]?.tempDev ?: 0.0) >= 0.6
+    fun sickDay(a: AppData, date: String) = has(a, date, "Krank") || Symptoms.ill(a, date) || (a.days[date]?.tempDev ?: 0.0) >= 0.6
 }

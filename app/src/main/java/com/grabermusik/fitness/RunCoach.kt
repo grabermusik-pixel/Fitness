@@ -22,11 +22,11 @@ object RunCoach {
     /** Geschätztes 5-km-Tempo (min/km) aus deinen besten Läufen der letzten 60 Tage (Riegel-Formel). */
     fun pace5k(d: AppData): Pair<Double, String> {
         val since = System.currentTimeMillis() - 60 * 86_400_000L
-        val runs = d.workouts.filter { it.sport == "Laufen" && it.start >= since && (it.distanceKm ?: 0.0) >= 2.0 && it.durationMin > 8 }
+        val runs = d.workouts.filter { it.sport == "Laufen" && it.start >= since && (it.distanceKm ?: 0.0) >= 2.0 && it.durationMin > 8 && it.durationMin / it.distanceKm!! in 2.7..12.0 }   // unmögliche Tempi sind GPS-Fehler oder Fahrten
         val best = runs.minOfOrNull { w -> val t5 = w.durationMin * (5.0 / w.distanceKm!!).pow(1.06); t5 / 5 }
         if (best != null) return best to "aus ${runs.size} Läufen"
         val vo2 = Insights.status(d).vo2
-        if (vo2 != null) return (2.7 + 330 / vo2).coerceIn(3.5, 9.0) to "aus deiner VO₂max geschätzt"
+        if (vo2 != null) return ((0.7 + 163 / vo2) * 1.05).coerceIn(3.0, 9.0) to "aus deiner VO₂max geschätzt"
         return 6.5 to "Startwert – wird nach deinen ersten Läufen genauer"
     }
 
@@ -34,6 +34,12 @@ object RunCoach {
     fun paces(p5: Double) = Paces(p5 * 1.22 to p5 * 1.35, p5 * 1.25 to p5 * 1.38, p5 * 1.05 to p5 * 1.10, p5 * 0.97 to p5 * 1.01, p5 * 0.90 to p5 * 0.95)
 
     private fun goalKm(g: String) = when (g) { "5 km" -> 5.0; "10 km" -> 10.0; "Halbmarathon" -> 21.1; "Marathon" -> 42.2; else -> 8.0 }
+    /** Lauftage der Woche; fällt einer auf deinen Ruhetag, rückt er auf den nächsten freien Tag. */
+    fun runDays(n: Int, rest: Int): List<DayOfWeek> {
+        val ds = days(n); val r = ds.firstOrNull { it.value == rest } ?: return ds
+        val free = listOf(-1, 1, -2, 2, -3, 3).map { DayOfWeek.of((rest - 1 + it + 7) % 7 + 1) }.firstOrNull { it !in ds } ?: return ds
+        return (ds - r + free).sortedBy { it.value }
+    }
     private fun days(n: Int) = when (n) { 2 -> listOf(DayOfWeek.WEDNESDAY, DayOfWeek.SUNDAY); 3 -> listOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY, DayOfWeek.SUNDAY); 4 -> listOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY); else -> listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) }
 
     private fun warm() = Step("warm", "Einlaufen", seconds = 600)
@@ -57,12 +63,13 @@ object RunCoach {
         if (s.runGoal.isBlank()) return emptyList()
         val pc = paces(pace5k(d).first)
         val start = s.runStart.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) } ?: ref
-        val wk = ChronoUnit.WEEKS.between(start, ref).toInt().coerceAtLeast(0)
+        // Wochen ab Montag zählen – sonst wechselt der Plan mitten in der Woche
+        val wk = ChronoUnit.WEEKS.between(start.with(DayOfWeek.MONDAY), ref.with(DayOfWeek.MONDAY)).toInt().coerceAtLeast(0)
         val deload = wk % 4 == 3
         val f = (1 + 0.08 * (wk - wk / 4)).coerceAtMost(2.0) * (if (deload) 0.8 else 1.0)
         val gk = goalKm(s.runGoal)
         val longKm = ((gk * 0.55).coerceIn(5.0, 12.0) * f).coerceAtMost(if (gk > 21) 32.0 else gk * 1.15).let { (it * 2).roundToInt() / 2.0 }
-        val ds = days(s.runDays)
+        val ds = runDays(s.runDays, s.restDay)
         val pool = mutableListOf<RunSession>()
         val tag = "$wk"
         when (s.runGoal) {
@@ -81,10 +88,13 @@ object RunCoach {
     /** Einheit für heute, angepasst an die Tagesform. */
     fun today(d: AppData): RunSession? {
         val s = week(d).firstOrNull { it.first == LocalDate.now().dayOfWeek }?.second ?: return null
-        val f = d.day(today()).form ?: return s
+        // Das Health Radar geht vor: bei deutlicher Belastung kein Lauf, bei leichter nur locker
+        val radar = Scores.monitor(d, today()).level
+        if (radar >= 2) return null
+        val f = d.day(today()).form ?: if (radar == 1) 65 else return s
         return when {
             f < 55 -> null
-            f < 70 && s.steps.any { it.kind == "run" && (it.paceMin ?: 9.0) < paces(pace5k(d).first).easy.first } -> easy(s.id + "-leicht", 25, paces(pace5k(d).first), "Lockerer Lauf statt ${s.title}")
+            (f < 70 || radar == 1) && s.steps.any { it.kind == "run" && (it.paceMin ?: 9.0) < paces(pace5k(d).first).easy.first } -> easy(s.id + "-leicht", 25, paces(pace5k(d).first), "Lockerer Lauf statt ${s.title}")
             else -> s
         }
     }

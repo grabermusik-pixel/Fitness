@@ -120,6 +120,7 @@ object Coach {
         val pw = slope * 7
         val text = when {
             goal == null -> if (abs(pw) < 0.1) "Gewicht stabil." else "Trend ${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg pro Woche."
+            abs(goal - now) < 0.3 -> "Zielgewicht erreicht – jetzt halten."
             eta != null -> "Bei diesem Tempo erreichst du ${goal.de(1)} kg in etwa ${eta / 7} Wochen (${LocalDate.now().plusDays(eta.toLong()).let { "${it.dayOfMonth}.${it.monthValue}.${it.year}" }})."
             else -> "Der Trend geht gerade vom Ziel weg (${if (pw > 0) "+" else "−"}${abs(pw).de(2)} kg/Woche)."
         }
@@ -172,7 +173,7 @@ object Coach {
         val w = body["Gewicht"]?.second
         if (w != null && (body["Proteine"]?.second ?: 18.0) < 16.0) out += Rec("eiweiss", "Mehr Eiweiß", "Dein Proteinanteil ist niedrig. Ziel: ${(w * 1.6).roundToInt()}–${(w * 2.0).roundToInt()} g Eiweiß am Tag.", "Fitdays-Waage", 0.55, "koerper")
         Body.recomp(data)?.takeIf { it.lean < -0.5 && it.fat < 0 }?.let { out += Rec("muskeln", "Muskeln schützen", it.text, "Fettmasse und fettfreie Masse der letzten 4 Wochen", 0.7, "koerper") }
-        weightTrend(data)?.let { tr -> data.goal?.takeIf { it.type == "Gewicht" }?.let { g -> if (tr.etaDays == null) out += Rec("gewicht", "Gewichtsziel aus dem Blick", tr.text, "Regression über 6 Wochen", 0.6, "koerper") } }
+        weightTrend(data)?.let { tr -> data.goal?.takeIf { it.type == "Gewicht" }?.let { g -> if (tr.etaDays == null && abs(g.target - tr.now) >= 0.3) out += Rec("gewicht", "Gewichtsziel aus dem Blick", tr.text, "Regression über 6 Wochen", 0.6, "koerper") } }
         // Biologisches Alter: größter Hebel
         Insights.bioAge(data)?.parts?.firstOrNull { it.years > 0.8 }?.let { p ->
             out += Rec("bio-${p.name}", "Größter Hebel: ${p.name}", "${p.name} (${p.value}) macht dich biologisch etwa ${p.years.de(1)} Jahre älter.", "Biologisches Alter", 0.5, "bioalter")

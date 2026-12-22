@@ -199,7 +199,7 @@ object WearSync {
             stressMin = t.stressNet, recMin = t.recoveryMin, bedtime = bed?.let { Insights.clock(it.from) }, bioAge = Insights.bioAge(d)?.age, coachTitle = brief?.title, coachText = brief?.text, summary = try { Coach.summary(d) } catch (e: Exception) { emptyList() },
             plan = try { Coach.dayPlan(d).map { "${Insights.clock(it.hour)} ${it.title}" } } catch (e: Exception) { emptyList() },
             energyNote = try { Scores.compute(d, today()).energyParts.filter { it.value.startsWith("−") }.maxByOrNull { it.score }?.let { "Größter Verbrauch: ${it.name}" } } catch (e: Exception) { null },
-            habits = Insights.HABITS.take(9), journalToday = d.journal[today()],
+            habits = Insights.HABITS.take(9), journalToday = d.journal[Situ.currentDate(d)],
             // läuft der Tag nach Mitternacht weiter, gehört die Schlafenszeit zum Vortag
             bedAt = bed?.let { b -> val f = if (b.from < 12) b.from + 24 else b.from
                 java.time.LocalDate.now().minusDays(if (t.carry) 1 else 0).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + (f * 3_600_000).toLong() },
@@ -245,8 +245,9 @@ class PhoneListener : WearableListenerService() {
                 "/workout" -> { val w = J.decodeFromString(Workout.serializer(), s); store.update { d -> d.copy(workouts = WorkoutMerge.dedupe(listOf(w) + d.workouts.filter { it.id != w.id })) } }
                 "/weight" -> { val m = J.decodeFromString(Measure.serializer(), s); store.update { d -> d.copy(measures = d.measures + m) } }
                 "/tag" -> { val t = J.decodeFromString(DayTag.serializer(), s); store.update { d -> d.copy(tags = d.tags.filter { it.date != t.date } + t) } }
-                "/ask" -> { WearSync.put(this, "/answer", mapOf("q" to s, "a" to Ask.answer(s, store.value))); return }
-                "/journal" -> { val l = s.split("\n"); val day = l.first(); store.update { d -> d.copy(journal = d.journal + (day to l.drop(1).filter { it.isNotBlank() })) } }
+                "/ask" -> { WearSync.put(this, "/answer", mapOf("q" to s, "a" to Ask.answer(s, Situ.lateView(store.value)))); return }
+                "/journal" -> { val l = s.split("\n"); // nach Mitternacht gehört der Eintrag zum laufenden Tag, nicht zum neuen Kalendertag
+                    val day = l.first().let { if (it == today()) Situ.currentDate(Situ.lateView(store.value)) else it }; store.update { d -> d.copy(journal = d.journal + (day to l.drop(1).filter { it.isNotBlank() })) } }
                 "/sync" -> runBlocking(Dispatchers.IO) { withTimeoutOrNull(25_000) { Engine.syncAll(this@PhoneListener) } }
                 "/battery" -> { val (lv, ch) = s.split("|"); store.update { d -> d.copy(watchBattery = lv.toIntOrNull(), watchCharging = ch == "true", watchBatteryAt = System.currentTimeMillis()) }; return }
             }
@@ -273,6 +274,8 @@ class CoachReplyReceiver : android.content.BroadcastReceiver() {
         if (type.startsWith("nap:")) {
             val k = type.substringAfter(':')
             when (ans) { "ja" -> store.update { it.copy(napOk = it.napOk + (k to true)) }; "nein" -> store.update { it.copy(napOk = it.napOk + (k to false)) } }
+            // sofort neu rechnen – sonst zählt der bestätigte Tagschlaf erst beim nächsten Abgleich
+            store.update { Scores.recomputeRecent(it, 2) }; WearSync.push(ctx)
             return
         }
         store.update { d ->

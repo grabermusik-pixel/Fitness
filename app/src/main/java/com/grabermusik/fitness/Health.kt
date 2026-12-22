@@ -175,7 +175,7 @@ class HealthRepo(private val ctx: Context) {
     }
 
     /** Stundenweise: die Uhr hat Vorrang; Stunden, in denen sie nichts gemessen hat (abgelegt, beim Laden), füllt der Ring.
-     *  Nie doppelt gezählt. Ring nur 7–23 Uhr und Schritte erst ab 50 je Stunde (Umdrehen im Bett ist kein Gehen). */
+     *  Nie doppelt gezählt. Ring nur solange du wach bist und Schritte erst ab 50 je Stunde (Umdrehen im Bett ist kein Gehen). */
     private suspend fun ringFill(from: LocalDate, to: LocalDate, zone: ZoneId, s: Settings): Map<String, Pair<Long, Double?>>? {
         if ((s.sources["Schritte"] ?: "auto") != "auto") return null
         val ringPk = (known["Schritte"].orEmpty() + known["Kalorien"].orEmpty()).firstOrNull { it.contains("ouraring", true) } ?: return null
@@ -228,10 +228,15 @@ class HealthRepo(private val ctx: Context) {
         val startI = from.atStartOfDay(zone).toInstant()
         val endI = to.plusDays(1).atStartOfDay(zone).toInstant()
         val days = mutableMapOf<String, Day>()
-        fun upd(d: String, f: (Day) -> Day) { days[d] = f(days[d] ?: (store.value.days[d] ?: Day(d)).copy(
+        val firstKey = from.toString()
+        // Tage vor dem Zeitraum nie anfassen: Für die erste Nacht wird ab dem Vortag gelesen. Ein Tagschlaf oder Ruhepuls von dort
+        // hätte den Vortag sonst auf „nur Tagschlaf“ zurückgesetzt und Schritte, Schlaf und Gewicht gelöscht.
+        fun upd(d: String, f: (Day) -> Day) { if (d < firstKey) return; days[d] = f(days[d] ?: (store.value.days[d] ?: Day(d)).copy(
             steps = null, distanceM = null, activeKcal = null, totalKcal = null, floors = null, activeMin = null,
             restingHr = null, hrv = null, resp = null, weight = null, bodyFat = null, sleepMin = null, deepMin = null, comp = emptyMap(),
-            remMin = null, awakeMin = null, inBedMin = null, wakeUps = null, sleepMid = null, latencyMin = null)) }
+            remMin = null, awakeMin = null, inBedMin = null, wakeUps = null, sleepMid = null, latencyMin = null, hyp = null, wakeH = null, bedH = null, napMin = null, napText = null)) }
+        // Nachtwerte der ersten Nacht beginnen am Abend davor
+        val nightI = startI.minus(Duration.ofHours(6))
         var d = from
         while (!d.isAfter(to)) { upd(d.toString()) { it }; d = d.plusDays(1) }
 
@@ -283,7 +288,7 @@ class HealthRepo(private val ctx: Context) {
         safe(errors, "Temperatur") {
             // Alle Geräte, die Temperatur messen (Ring nachts, Uhr wenn getragen): je Gerät und Nacht ein Mittel,
             // dann der Mittelwert über die Geräte. Misst nur eines, zählt dieses eine.
-            val recs = read(SkinTemperatureRecord::class, startI, endI, emptySet()); seen("Temperatur", recs)
+            val recs = read(SkinTemperatureRecord::class, nightI, endI, emptySet()); seen("Temperatur", recs)
             val src = { r: SkinTemperatureRecord -> r.metadata.dataOrigin.packageName }
             // Geräte ohne Abweichungswerte: Abweichung zur eigenen Basis des Geräts im Zeitraum
             val absBase = recs.filter { it.deltas.isEmpty() && it.baseline != null }.groupBy(src)
@@ -297,11 +302,11 @@ class HealthRepo(private val ctx: Context) {
                 }.toMap()
                 if (perDevice.isNotEmpty()) upd(k) { day ->
                     // Ouras eigener Wert aus dem Export ersetzt den Ring-Wert und wird mit den anderen Geräten gemittelt
-                    val vals = perDevice.filterKeys { !(day.ouraReadiness != null && day.tempDevOura != null && it.contains("ouraring", true)) }.values.toMutableList()
-                    day.tempDevOura?.let { if (day.ouraReadiness != null) vals += it }
-                    val dev = vals.average()
+                    val vals = perDevice.filterKeys { !(day.ouraReadiness != null && day.tempDevOura != null && it.contains("ouraring", true)) }.values.toList()
+                    // Geräte ohne den Ring merken; Ouras Wert kommt getrennt dazu – sonst zählt der Ring je nach Abgleich einmal oder zweimal
+                    val dev = vals.takeIf { it.isNotEmpty() }?.average(); val oura = day.tempDevOura?.takeIf { day.ouraReadiness != null }
                     // eigene Eingabe zählt wie ein weiteres Gerät
-                    day.copy(tempDevice = dev, tempDev = listOfNotNull(dev, day.tempManual).average(),
+                    day.copy(tempDevice = dev, tempDev = listOfNotNull(dev, oura, day.tempManual).average(),
                         tempSrc = perDevice.keys.joinToString(" + ") { sourceName(it) } + (if (day.tempManual != null) " + Eingabe" else ""))
                 }
             }
@@ -373,7 +378,10 @@ class HealthRepo(private val ctx: Context) {
                     val mainIsNap = main.startTime.atZone(zone).hour in 9..20 && Duration.between(main.startTime, main.endTime).toMinutes() < 180
                     val naps = l.filter { (it !== main || mainIsNap) && it.startTime.atZone(zone).hour in 9..21 && Duration.between(it.startTime, it.endTime).toMinutes() >= 15 }
                     naps.forEach { napEps.getOrPut(k) { mutableListOf() } += SleepMerge.Nap(it.startTime, it.endTime, asleep(it)) }
-                    val nightParts = l.filter { it !in naps }
+                    // Abends eingenickt und mindestens 90 Min. später richtig ins Bett: das Nickerchen ist nicht der Beginn der Nacht
+                    val doze = if (mainIsNap) emptyList() else l.filter { it !== main && it !in naps && Duration.between(it.startTime, it.endTime).toMinutes() < 90 && Duration.between(it.endTime, main.startTime).toMinutes() >= 90 }
+                    doze.filter { asleep(it) >= 10 }.forEach { napEps.getOrPut(k) { mutableListOf() } += SleepMerge.Nap(it.startTime, it.endTime, asleep(it)) }
+                    val nightParts = l.filter { it !in naps && it !in doze }
                     if (nightParts.isNotEmpty()) nightEps.getOrPut(k) { mutableListOf() } += nightOf(src, nightParts.maxByOrNull { Duration.between(it.startTime, it.endTime) }!!, nightParts)
                 }
             }
@@ -406,16 +414,16 @@ class HealthRepo(private val ctx: Context) {
             val h = t.atZone(zone).hour; return h >= 21 || h < 10
         }
         safe(errors, "HRV") {
-            val recs = read(HeartRateVariabilityRmssdRecord::class, startI, endI, origin(s, "HRV")); seen("HRV", recs)
+            val recs = read(HeartRateVariabilityRmssdRecord::class, nightI, endI, origin(s, "HRV")); seen("HRV", recs)
             pref("HRV", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(hrv = v.map { r -> r.heartRateVariabilityMillis }.average()) } }
         }
         // Sauerstoffsättigung: nachts vom Ring
         safe(errors, "SpO2") {
-            val recs = read(OxygenSaturationRecord::class, startI, endI, origin(s, "SpO2")); seen("SpO2", recs)
+            val recs = read(OxygenSaturationRecord::class, nightI, endI, origin(s, "SpO2")); seen("SpO2", recs)
             pref("SpO2", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } }
         }
         safe(errors, "Atmung") {
-            val recs = read(RespiratoryRateRecord::class, startI, endI, origin(s, "Atmung")); seen("Atmung", recs)
+            val recs = read(RespiratoryRateRecord::class, nightI, endI, origin(s, "Atmung")); seen("Atmung", recs)
             pref("Atmung", recs).groupBy { nightDate(it.time) }.forEach { (k, all) -> val v = all.filter { inNight(k, it.time) }; if (v.isNotEmpty()) upd(k) { it.copy(resp = v.map { r -> r.rate }.average()) } }
         }
         safe(errors, "Ruhepuls") {
@@ -513,7 +521,7 @@ class HealthRepo(private val ctx: Context) {
                 val smp = (night0 + day0).filter { !it.time.isBefore(ds) && it.time.isBefore(de) }.sortedBy { it.time }
                 if (smp.size < 30) continue
                 // Ruhepuls als Bezug; Messfehler (z. B. 0) ignorieren
-                val rhr = listOf(days[k]?.restingHr, days[dateMinus(k, 1)]?.restingHr, store.value.days[dateMinus(k, 1)]?.restingHr).firstOrNull { it != null && it in 30.0..110.0 } ?: 60.0
+                val rhr = listOf(days[k]?.restingHr, days[dateMinus(k, 1)]?.restingHr, store.value.days[dateMinus(k, 1)]?.restingHr, store.value.days[k]?.oRhr, store.value.days[dateMinus(k, 1)]?.oRhr, (2L..14L).firstNotNullOfOrNull { n -> store.value.days[dateMinus(k, n)]?.let { it.restingHr ?: it.oRhr } }).firstOrNull { it != null && it in 30.0..110.0 } ?: 60.0
                 val moving = HashSet<Long>(); val anyStep = HashSet<Long>(); val light = HashSet<Long>()
                 pref("Schritte", read(StepsRecord::class, ds, de, emptySet())).forEach { r ->
                     val mins = maxOf(1L, Duration.between(r.startTime, r.endTime).toMinutes())
@@ -670,7 +678,21 @@ class HealthRepo(private val ctx: Context) {
             val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() }
             val rpe = old.workouts.associate { it.id to it.rpe }
             val merged = WorkoutMerge.dedupe(keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) })
-            val withMin = days.mapValues { (k, v) -> v.copy(activeMin = WorkoutMerge.activeMin(merged, LocalDate.parse(k))) }
+            // Ist ein einzelner Abruf fehlgeschlagen (Health Connect bremst manchmal), bleiben die bisherigen Werte stehen statt zu verschwinden
+            fun failed(w: String) = errors.any { it.startsWith("$w:") }
+            fun keepOld(k: String, v: Day): Day { val o = old.days[k] ?: return v; var x = v
+                if (failed("Schlaf")) x = x.copy(sleepMin = o.sleepMin, deepMin = o.deepMin, remMin = o.remMin, awakeMin = o.awakeMin, inBedMin = o.inBedMin, wakeUps = o.wakeUps, sleepMid = o.sleepMid, latencyMin = o.latencyMin, hyp = o.hyp, wakeH = o.wakeH, bedH = o.bedH, napMin = o.napMin, napText = o.napText)
+                if (failed("HRV")) x = x.copy(hrv = o.hrv)
+                if (failed("Atmung")) x = x.copy(resp = o.resp)
+                if (failed("Ruhepuls") || failed("Ruhepuls nachts")) x = x.copy(restingHr = x.restingHr ?: o.restingHr)
+                if (failed("Gewicht")) x = x.copy(weight = o.weight, comp = x.comp.ifEmpty { o.comp })
+                if (failed("Körperfett")) x = x.copy(bodyFat = o.bodyFat)
+                if (failed("Schritte") || failed("Auffüllen")) x = x.copy(steps = listOfNotNull(x.steps, o.steps).maxOrNull())
+                if (failed("Kalorien") || failed("Auffüllen")) x = x.copy(activeKcal = listOfNotNull(x.activeKcal, o.activeKcal).maxOrNull())
+                if (failed("Distanz")) x = x.copy(distanceM = o.distanceM)
+                if (failed("Etagen")) x = x.copy(floors = o.floors)
+                return x }
+            val withMin = days.mapValues { (k, v) -> keepOld(k, v).copy(activeMin = WorkoutMerge.activeMin(merged, LocalDate.parse(k))) }
             old.copy(days = old.days + withMin, workouts = merged, origins = origins, lastSync = System.currentTimeMillis())
         }
         return errors

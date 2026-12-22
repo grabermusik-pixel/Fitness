@@ -14,11 +14,12 @@ object Ask {
     val EXAMPLES = listOf("Warum war meine Tagesform gestern so schlecht?", "Wie habe ich heute geschlafen?", "Wann sollte ich heute ins Bett?", "Was beeinflusst meinen Schlaf?",
         "Wie war meine Woche?", "Wie viele Schritte diese Woche gegen letzte?", "Was war mein bester Schlafwert im Monat?", "Wie hoch war mein Ruhepuls gestern?", "Wann bewege ich mich am meisten?", "Wie fit ist mein Herz?", "Bin ich überlastet?", "Wie entwickelt sich mein Gewicht?")
 
-    private fun findDate(q: String): LocalDate? {
-        val t = LocalDate.now()
+    private fun findDate(q: String, d: AppData): LocalDate? {
+        // Nach Mitternacht läuft dein Tag weiter: „gestern“ ist dann vorgestern im Kalender
+        val now = LocalDate.now(); val t = LocalDate.parse(Situ.currentDate(d))
         if ("vorgestern" in q) return t.minusDays(2)
         if ("gestern" in q) return t.minusDays(1)
-        if ("heute" in q || "heut" in q) return t
+        if ("heute" in q || "heut" in q) return now
         val days = mapOf("montag" to DayOfWeek.MONDAY, "dienstag" to DayOfWeek.TUESDAY, "mittwoch" to DayOfWeek.WEDNESDAY, "donnerstag" to DayOfWeek.THURSDAY, "freitag" to DayOfWeek.FRIDAY, "samstag" to DayOfWeek.SATURDAY, "sonntag" to DayOfWeek.SUNDAY)
         days.entries.firstOrNull { it.key in q }?.let { (_, dw) -> var x = t.minusDays(1); while (x.dayOfWeek != dw) x = x.minusDays(1); return x }
         Regex("(\\d{1,2})\\.(\\d{1,2})\\.?").find(q)?.let { m -> return try { LocalDate.of(t.year, m.groupValues[2].toInt(), m.groupValues[1].toInt()).let { if (it.isAfter(t)) it.minusYears(1) else it } } catch (e: Exception) { null } }
@@ -38,28 +39,30 @@ object Ask {
         val key = METRIC_WORDS.firstOrNull { it.first in q }?.second ?: return null
         val m = com.grabermusik.fitness.ui.metricDefs()[key] ?: return null
         fun f(v: Double) = (if (m.unit == "Std.") hm(v * 60) + " Std." else v.de(m.dec) + if (m.unit.isNotEmpty()) " ${m.unit}" else "")
+        // Der laufende Tag ist bei Tagessummen (Schritte, Kalorien) noch nicht fertig und zählt in Schnitt und Vergleich nicht mit
+        val off = if (m.sum) 1L else 0L
         fun vals(from: Long, n: Long) = (from until from + n).mapNotNull { i -> val k = dateMinus(today(), i); m.value(d, d.day(k))?.let { k to it } }
         val span = when { "jahr" in q -> 365L; "monat" in q -> 30L; "woche" in q -> 7L; else -> null }
         val spanName = when (span) { 365L -> "12 Monate"; 30L -> "30 Tage"; 7L -> "7 Tage"; else -> "" }
-        fun agg(l: List<Pair<String, Double>>) = if (m.sum && span != null) l.sumOf { it.second } else l.map { it.second }.average()
         val extreme = when { listOf("beste", "bester", "höchst", "meiste", "rekord").any { it in q } -> 1; listOf("niedrigst", "schlechtest", "wenigste").any { it in q } -> -1; else -> 0 }
         if (extreme != 0) {
-            val l = vals(0, span ?: 90).ifEmpty { return "Zu $key habe ich in diesem Zeitraum keine Werte." }
+            val l = vals(if (extreme < 0) off else 0L, span ?: 90).ifEmpty { return "Zu $key habe ich in diesem Zeitraum keine Werte." }
             val (k, v) = if (extreme > 0) l.maxBy { it.second } else l.minBy { it.second }
             return "${if (extreme > 0) "Höchster" else "Niedrigster"} Wert bei $key in den letzten ${span ?: 90} Tagen: ${f(v)} am ${fmtDate(k)}."
         }
         if (span != null) {
-            val a = vals(0, span); val b = vals(span, span)
+            val a = vals(off, span); val b = vals(off + span, span)
             if (a.isEmpty()) return "Zu $key habe ich in den letzten $spanName keine Werte."
-            val x = agg(a)
-            val head = "$key, letzte $spanName: ${f(x)}" + (if (m.sum) " insgesamt, ${f(a.map { it.second }.average())} im Schnitt pro Tag" else " im Schnitt") + "."
+            val x = a.map { it.second }.average()
+            val head = "$key, letzte $spanName: ${f(x)} im Schnitt" + (if (m.sum) " pro Tag, ${f(a.sumOf { it.second })} insgesamt (ohne heute)" else "") + "."
             if (b.isEmpty()) return head
-            val y = agg(b); val diff = x - y
+            // Vergleich je Tag, nicht als Summe – sonst zählt eine Woche mit Messlücken automatisch als schlechter
+            val y = b.map { it.second }.average(); val diff = x - y
             val good = m.higherBetter?.let { if (it) diff >= 0 else diff <= 0 }
-            return head + "\nDie $spanName davor: ${f(y)}. Das sind ${if (diff >= 0) "+" else "−"}${f(abs(diff))}" + (if (y != 0.0) " (${if (diff >= 0) "+" else "−"}${abs(diff / y * 100).roundToInt()} %)" else "") +
+            return head + "\nDie $spanName davor: ${f(y)} im Schnitt. Das sind ${if (diff >= 0) "+" else "−"}${f(abs(diff))}" + (if (y != 0.0) " (${if (diff >= 0) "+" else "−"}${abs(diff / y * 100).roundToInt()} %)" else "") +
                 when (good) { true -> " – eine Verbesserung."; false -> " – ein Rückgang."; null -> "." }
         }
-        if ("schnitt" in q) { val l = vals(0, 30); return if (l.isEmpty()) "Zu $key habe ich noch keine Werte." else "$key im Schnitt der letzten 30 Tage: ${f(l.map { it.second }.average())} (${l.size} Tage mit Werten)." }
+        if ("schnitt" in q) { val l = vals(off, 30); return if (l.isEmpty()) "Zu $key habe ich noch keine Werte." else "$key im Schnitt der letzten 30 Tage: ${f(l.map { it.second }.average())} (${l.size} Tage mit Werten)." }
         val x = date ?: LocalDate.now()
         val v = m.value(d, d.day(x.toString())) ?: return "Für ${name(x).lowercase()} habe ich keinen Wert zu $key."
         val avg = vals(1, 30).map { it.second }.takeIf { it.size >= 4 }?.average()
@@ -68,7 +71,7 @@ object Ask {
 
     fun answer(raw: String, d: AppData): String {
         val q = raw.lowercase()
-        val date = findDate(q)
+        val date = findDate(q, d)
         numbers(q, d, date)?.let { return it }
         val e = Eff(d.settings, d)
         fun has(vararg w: String) = w.any { it in q }
@@ -106,15 +109,17 @@ object Ask {
         val sb = StringBuilder("${name(x)}: $what $v")
         base?.let { sb.append(" (Schnitt ${it.roundToInt()}, ${if (v >= it) "+" else "−"}${abs(v - it).roundToInt()})") }
         sb.append(".\n")
-        val parts = (if (what == "Schlafwert") r.sleepParts else r.formParts).sortedBy { it.score }
+        // Was am meisten kostet, hängt auch vom Gewicht ab: 60 Punkte beim Gesamtschlaf wiegen mehr als 40 bei einem kleinen Faktor
+        val parts = (if (what == "Schlafwert") r.sleepParts else r.formParts).filter { it.weight > 0 }.sortedByDescending { it.weight * (100 - it.score) }
+        if (what == "Energie") r.energyParts.forEach { sb.append("• ${it.name}: ${it.value}\n") }
         if (parts.isNotEmpty() && what != "Energie") {
-            sb.append("\nAm meisten gekostet:\n"); parts.take(3).forEach { sb.append("• ${it.name}: ${it.value} (${it.score} Punkte)\n") }
-            parts.lastOrNull()?.let { sb.append("Stärkster Faktor: ${it.name} (${it.score}).\n") }
+            parts.filter { it.score < 90 }.take(3).takeIf { it.isNotEmpty() }?.let { l -> sb.append("\nAm meisten gekostet:\n"); l.forEach { sb.append("• ${it.name}: ${it.value} (${it.score} Punkte)\n") } }
+            parts.maxByOrNull { it.score }?.let { sb.append("Stärkster Faktor: ${it.name} (${it.score}).\n") }
         }
         val reasons = mutableListOf<String>()
         Scores.monitor(d, k).signals.filter { abs(it.z) >= 1.5 }.forEach { reasons += "${it.name} auffällig: ${it.value}" }
         val (_, usualBed) = Rhythm.wakeBed(d)
-        day.bedH?.let { if (it - usualBed >= 0.75) reasons += "spät ins Bett (${Insights.clock(it)} statt sonst ${Insights.clock(usualBed)})" }
+        Situ.bed(day)?.let { if (it - usualBed >= 0.75) reasons += "spät ins Bett (${Insights.clock(it)} statt sonst ${Insights.clock(usualBed)})" }
         Insights.strain(prev.trimpAll)?.let { s -> val avg = (2L..15L).mapNotNull { Insights.strain(d.day(dateMinus(k, it)).trimpAll) }.takeIf { it.size >= 4 }?.average(); if (avg != null && s > avg + 4) reasons += "hohe Belastung am Vortag (${s.de(1)} statt Ø ${avg.de(1)})" }
         d.journal[dateMinus(k, 1)]?.takeIf { it.isNotEmpty() }?.let { reasons += "Tagebuch am Vortag: ${it.joinToString(", ")}" }
         d.symptoms[k]?.takeIf { it.isNotEmpty() }?.let { reasons += "Beschwerden: ${it.joinToString(", ")}" }

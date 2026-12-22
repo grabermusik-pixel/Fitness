@@ -50,7 +50,7 @@ object Body {
         val span = if (lo != null && hi != null) hi - lo else (hi ?: lo ?: 1.0) * 0.2
         return when {
             hi != null && v > hi -> if (m.better > 0) 0 else if (v > hi + span * 0.4) 2 else 1
-            lo != null && v < lo -> if (m.better < 0) 0 else if (v < lo - span * 0.4) 2 else 1
+            lo != null && v < lo -> if (m.better < 0 && m.key != "Körperfett") 0 else if (v < lo - span * 0.4) 2 else 1
             else -> 0
         }
     }
@@ -61,7 +61,8 @@ object Body {
         val e = Eff(data.settings, data)
         val manual = data.measures.filter { it.date == date }.sortedBy { it.time }
         val out = linkedMapOf<String, Double>()
-        day.comp.forEach { (k, v) -> out[k] = v }
+        // stand jemand anderes auf der Waage, gehören auch Muskel-, Wasser- und Fettwerte nicht dir
+        if (date !in data.weightIgnore) day.comp.forEach { (k, v) -> out[k] = v }
         manual.forEach { m -> m.comp.forEach { (k, v) -> out[k] = v } }
         val w = out["Gewicht"] ?: e.weight(day)
         w?.let { out["Gewicht"] = it }
@@ -107,18 +108,21 @@ object Body {
     /** Rekomposition: wie sich Fett und fettfreie Masse über ~30 Tage verändert haben. */
     data class Recomp(val fat: Double, val lean: Double, val text: String)
     fun recomp(data: AppData): Recomp? {
-        val l = latest(data, 30)
-        val (date, fatNow) = l["Fettmasse"] ?: return null
-        val leanNow = l["Fettfreie Masse"]?.second ?: return null
-        val fat0 = before(data, "Fettmasse", date, 28) ?: return null
-        val lean0 = before(data, "Fettfreie Masse", date, 28) ?: return null
+        val (date, _) = latest(data, 30)["Fettmasse"] ?: return null
+        // Einzelne Messungen schwanken (Wasser, Tageszeit): Mittel einer Woche gegen das Mittel zwei Wochen rund vier Wochen davor
+        fun avg(key: String, a: Long, b: Long) = (a..b).mapNotNull { on(data, LocalDate.parse(date).minusDays(it).toString())[key] }.takeIf { it.isNotEmpty() }?.average()
+        val fatNow = avg("Fettmasse", 0, 6) ?: return null; val leanNow = avg("Fettfreie Masse", 0, 6) ?: return null
+        val fat0 = avg("Fettmasse", 25, 38) ?: before(data, "Fettmasse", date, 28) ?: return null
+        val lean0 = avg("Fettfreie Masse", 25, 38) ?: before(data, "Fettfreie Masse", date, 28) ?: return null
         val df = fatNow - fat0; val dl = leanNow - lean0
         val text = when {
             df < -0.3 && dl > -0.2 -> "Ideal: Du verlierst Fett und hältst deine Muskeln."
             df < -0.3 && dl < -0.5 -> "Du nimmst ab, verlierst aber auch Muskeln. Mehr Krafttraining und Eiweiß."
+            df < -0.3 -> "Du nimmst vor allem Fett ab, dazu etwas fettfreie Masse. Eiweiß und Krafttraining halten die Muskeln."
             df > 0.3 && dl > 0.3 -> "Du baust Masse auf – Muskeln und etwas Fett."
             df > 0.3 -> "Die Fettmasse steigt. Mehr Bewegung im Alltag hilft."
             abs(df) <= 0.3 && dl > 0.3 -> "Rekomposition: mehr Muskeln bei gleichem Fett."
+            dl < -0.5 -> "Die fettfreie Masse sinkt, das Fett bleibt gleich. Krafttraining und Eiweiß helfen – oder es ist nur weniger Wasser."
             else -> "Stabil."
         }
         return Recomp(df, dl, text)

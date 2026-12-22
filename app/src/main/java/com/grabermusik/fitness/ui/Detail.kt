@@ -43,7 +43,7 @@ fun metricDefs(): Map<String, MetricDef> {
                     rem?.let { "REM-Schlaf" to hm(it) + " Std." + (sl?.let { s -> " · ${(it / s * 100).roundToInt()} %" } ?: "") },
                     if (sl != null && deep != null && rem != null) "Leichtschlaf" to hm(sl - deep - rem) + " Std." else null,
                     e.awake(d)?.let { "Wach" to "${it.roundToInt()} min" }, e.latency(d)?.let { "Einschlafzeit" to "${it.roundToInt()} min" },
-                    d.wakeUps?.let { "Unterbrechungen" to "$it" }, d.napMin?.let { "Nickerchen ${d.napText ?: ""}".trim() to hm(it) + " Std." }, d.napMin?.let { n -> sl?.let { "Gesamt mit Nickerchen" to hm(it + n) + " Std." } }, e.inBed(d)?.let { ib -> sl?.let { "Effizienz" to "${(it / ib * 100).roundToInt()} %" } })
+                    d.wakeUps?.let { "Unterbrechungen" to "$it" }, Daily.napTotal(a, d.date).takeIf { it > 0 }?.let { "Nickerchen ${d.napText ?: d.oNapText ?: ""}".trim() to hm(it) + " Std." }, Daily.napTotal(a, d.date).takeIf { it > 0 }?.let { n -> sl?.let { "Gesamt mit Nickerchen" to hm(it + n) + " Std." } }, e.inBed(d)?.let { ib -> sl?.let { "Effizienz" to "${(it / ib * 100).roundToInt()} %" } })
             }),
         MetricDef("Ruhepuls", "bpm", 0, false, { LocalPal.current.warn }, explain = "Niedrigster Puls im Schlaf. Steigt bei Krankheit, Alkohol, Stress und spätem Training.",
             value = { a, d -> Eff(a.settings, a).rhr(d) }),
@@ -52,9 +52,9 @@ fun metricDefs(): Map<String, MetricDef> {
         MetricDef("Atmung", "pro min", 1, null, { LocalPal.current.blue }, explain = "Atemzüge pro Minute im Schlaf. Ein Anstieg kann auf Infekte hinweisen.",
             value = { a, d -> Eff(a.settings, a).resp(d) }),
         MetricDef("SpO2", "%", 0, true, { LocalPal.current.blue }, explain = "Sauerstoffsättigung im Blut während der Nacht, gemessen vom Ring. Üblich sind 95 bis 100 %.",
-            value = { _, d -> d.spo2 }),
+            value = { _, d -> d.spo2 ?: d.oSpo2 }),
         MetricDef("VO2max", "", 1, true, { LocalPal.current.accent }, explain = "Maximale Sauerstoffaufnahme, geschätzt von der Uhr. Ein Maß für deine Ausdauer.",
-            value = { _, d -> d.vo2 }),
+            value = { _, d -> d.vo2 ?: d.oVo2 }),
         MetricDef("Temperatur", "°C", 1, null, { LocalPal.current.warn }, explain = "Abweichung der Hauttemperatur von deiner Basis.",
             value = { _, d -> d.tempDev }),
         MetricDef("Schritte", "", 0, true, { LocalPal.current.accent }, sum = true, explain = "Alle Schritte des Tages.", route = "tagesziele",

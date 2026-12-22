@@ -29,8 +29,8 @@ object Rhythm {
 
     /** Übliche Wach- und Schlafzeit aus deinen Nächten. */
     fun wakeBed(d: AppData): Pair<Double, Double> {
-        val w = (0L..20L).mapNotNull { d.day(dateMinus(today(), it)).wakeH }.sorted()
-        val b = (0L..20L).mapNotNull { d.day(dateMinus(today(), it)).bedH }.sorted()
+        val s = Situ.stored(d); val ds = (0L..20L).map { s.day(dateMinus(today(), it)) }.filterNot { Situ.nightPending(s, it.date) }
+        val w = ds.mapNotNull { it.wakeH }.sorted(); val b = ds.mapNotNull { Situ.bed(it) }.sorted()
         return (w.getOrNull(w.size / 2) ?: 7.0) to (b.getOrNull(b.size / 2) ?: 23.0)
     }
 

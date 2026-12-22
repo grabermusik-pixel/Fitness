@@ -100,7 +100,8 @@ private val QUICK = listOf("Alkohol", "Koffein nach 14 Uhr", "Spät gegessen", "
 
 @Composable
 fun QuickTags(vm: MainVm, d: AppData) {
-    val k = today(); val on = d.journal[k].orEmpty()
+    // nach Mitternacht gehört „Alkohol“ zum laufenden Tag – sonst würde die Wirkung der falschen Nacht zugeschrieben
+    val k = Situ.currentDate(d); val on = d.journal[k].orEmpty()
     val effects = remember(d.journal, d.days.size) { Insights.effects(d) }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         T("Heute markieren", 13, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(start = 20.dp))

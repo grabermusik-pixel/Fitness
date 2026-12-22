@@ -96,7 +96,7 @@ object Oura {
             }
             val napsFound = mutableMapOf<String, MutableList<Triple<String, Double, Long>>>()
             get("$base/sleep?$q", t).optJSONArray("data")?.let { a ->
-                val best = mutableMapOf<String, JSONObject>()
+                val best = mutableMapOf<String, JSONObject>(); val seenDays = mutableSetOf<String>()
                 for (i in 0 until a.length()) { val o = a.getJSONObject(i); val d = o.getString("day")
                     // Tagsüber erkannte Schlafpause (auch unbestätigt): automatisch übernehmen
                     try {
@@ -105,10 +105,16 @@ object Oura {
                         val be = java.time.OffsetDateTime.parse(o.getString("bedtime_end")).atZoneSameInstant(zone)
                         val min = o.optInt("total_sleep_duration", 0) / 60.0
                         if (o.optString("type") != "deleted" && o.optString("type") != "long_sleep" && bs.hour in 9..20 && min in 15.0..240.0 && bs.toLocalDate() == be.toLocalDate())
-                            napsFound.getOrPut(bs.toLocalDate().toString()) { mutableListOf() } += Triple("%d:%02d–%d:%02d".format(bs.hour, bs.minute, be.hour, be.minute), min, bs.toEpochSecond())
+                            napsFound.getOrPut((if (be.hour >= 18) be.toLocalDate().plusDays(1) else be.toLocalDate()).toString()) { mutableListOf() } += Triple("%d:%02d–%d:%02d".format(bs.hour, bs.minute, be.hour, be.minute), min, bs.toEpochSecond())
                     } catch (_: Exception) { }
+                    // Als Nacht zählt nur der Hauptschlaf: nie ein gelöschter Eintrag, eine Ruhepause oder ein kurzer Tagschlaf
+                    seenDays += d
+                    val ty = o.optString("type"); val long = o.optInt("total_sleep_duration") >= 180 * 60
+                    if (ty == "deleted" || ty == "rest" || (ty != "long_sleep" && !long)) continue
                     val cur = best[d]
                     if (cur == null || o.optInt("total_sleep_duration") > cur.optInt("total_sleep_duration")) best[d] = o }
+                // nur Tagschlaf an dem Tag: ein früher fälschlich als Nacht gespeicherter Wert wird entfernt
+                (seenDays - best.keys).forEach { d -> add(d) { it.copy(oHrv = null, oRhr = null, oResp = null, oSleepMin = null, oDeepMin = null, oRemMin = null, oAwakeMin = null, oLatencyMin = null, oInBedMin = null) } }
                 best.forEach { (d, o) ->
                     fun n(k: String) = if (o.isNull(k)) null else o.optDouble(k).takeIf { !it.isNaN() }
                     add(d) { it.copy(
@@ -149,13 +155,17 @@ object Oura {
                 found += Detected("oura-" + o.optString("id"), sport, st, (en - st) / 60000.0, o.num("calories"))
             }
             // In Oura gesetzte Tags ins Tagebuch übernehmen (Alkohol, Koffein, spätes Essen …)
-            val ouraTags = mutableMapOf<String, MutableSet<String>>()
+            val ouraTags = mutableMapOf<String, MutableSet<String>>(); val tagIds = mutableListOf<String>()
             opt("enhanced_tag") { o ->
                 val code = (o.optString("tag_type_code") + " " + o.optString("custom_name")).lowercase()
-                val h = when { "alcohol" in code || "alkohol" in code -> "Alkohol"; "caffeine" in code || "coffee" in code || "kaffee" in code -> "Koffein nach 14 Uhr"
-                    "late_meal" in code || "meal" in code -> "Spät gegessen"; "sauna" in code -> "Sauna"; "meditation" in code -> "Meditation"
-                    "travel" in code -> "Reise"; "sick" in code || "ill" in code -> "Krank"; "screen" in code -> "Bildschirm im Bett"; "stress" in code -> "Stress bei der Arbeit"; else -> null }
-                if (h != null) ouraTags.getOrPut(o.optString("start_day")) { mutableSetOf() } += h
+                val hour = try { java.time.OffsetDateTime.parse(o.getString("start_time")).atZoneSameInstant(java.time.ZoneId.systemDefault()).hour } catch (_: Exception) { null }
+                fun word(vararg w: String) = w.any { Regex("(^|[^a-zäöü])$it([^a-zäöü]|$)").containsMatchIn(code) }
+                val h = when { "alcohol" in code || "alkohol" in code -> "Alkohol"; "caffeine" in code || "coffee" in code || "kaffee" in code -> if (hour == null || hour >= 14) "Koffein nach 14 Uhr" else null   // der Kaffee am Morgen zählt nicht
+                    "late_meal" in code || "late meal" in code || ("meal" in code && (hour ?: 0) >= 20) -> "Spät gegessen"; "sauna" in code -> "Sauna"; "meditation" in code -> "Meditation"
+                    "travel" in code -> "Reise"; word("sick", "ill", "illness", "sickness", "krank", "generic_sick") -> "Krank"; "screen" in code -> "Bildschirm im Bett"; "stress" in code -> "Stress bei der Arbeit"; else -> null }
+                // jeder Tag wird nur einmal übernommen – sonst käme ein hier entfernter Eintrag bei jedem Abgleich zurück
+                val tid = "tag-" + o.optString("id"); val day = o.optString("start_day").let { if (hour != null && hour < 4 && it.length == 10) dateMinus(it, 1) else it }
+                if (h != null && tid !in store.value.detectedDone) { ouraTags.getOrPut(day) { mutableSetOf() } += h; tagIds += tid }
             }
             // Wach in der Nacht? Der Ring kennzeichnet jeden Pulswert mit „wach“ oder „Schlaf“. Damit erkennt die App eine
             // durchgemachte Nacht auch dann, wenn du die Uhr nicht trägst.
@@ -192,7 +202,7 @@ object Oura {
                 val det = emptyList<Detected>()
                 val journal = d.journal.toMutableMap()
                 ouraTags.forEach { (k, hs) -> journal[k] = (journal[k].orEmpty() + hs).distinct() }
-                d.copy(days = days, detected = det, workouts = workouts, detectedDone = (d.detectedDone + auto.map { it.id }).takeLast(300), journal = journal, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
+                d.copy(days = days, detected = det, workouts = workouts, detectedDone = (d.detectedDone + auto.map { it.id } + tagIds).distinct().takeLast(600), journal = journal, settings = d.settings.copy(ouraSyncedAt = System.currentTimeMillis(), ouraError = ""))
             }
             null
         } catch (e: Exception) {

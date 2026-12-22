@@ -8,6 +8,9 @@ import kotlin.math.sqrt
 
 /** Beschwerden erfassen und lernen, welche Messmuster vorher auftreten (wie Whoop „Symptome vorhersagen“). */
 object Symptoms {
+    /** Beschwerden, bei denen der Körper wirklich krank ist (Normalwerte aussetzen, nicht nach dem Grund fragen) */
+    val ILL = setOf("Erkältung", "Halsschmerzen", "Fieber", "Gliederschmerzen", "Magen-Darm")
+    fun ill(d: AppData, date: String) = d.symptoms[date].orEmpty().any { it in ILL }
     val LIST = listOf("Erkältung", "Halsschmerzen", "Kopfschmerzen", "Müdigkeit", "Fieber", "Gliederschmerzen", "Magen-Darm", "Allergie", "Migräne", "Rückenschmerzen")
     private val SIG = listOf("Ruhepuls nachts", "HRV", "Körpertemperatur", "Atemfrequenz")
 
@@ -34,9 +37,11 @@ object Symptoms {
     data class Warning(val symptom: String, val similarity: Int, val text: String)
     /** Ähnelt dein heutiges Muster dem vor einer früheren Beschwerde? */
     fun warning(d: AppData): Warning? {
+        // Wer die Beschwerde schon eingetragen hat, braucht keine Vorwarnung mehr davor
+        val current = (0L..3L).flatMap { d.symptoms[dateMinus(today(), it)].orEmpty() }.toSet()
         val now = zs(d, today())
         if (now.values.none { abs(it) >= 1.2 }) return null
-        val best = patterns(d).mapNotNull { p ->
+        val best = patterns(d).filter { it.symptom !in current }.mapNotNull { p ->
             val keys = p.signals.keys.filter { it in now && abs(p.signals[it]!!) >= 0.5 }
             if (keys.size < 2) return@mapNotNull null
             val dot = keys.sumOf { now[it]!! * p.signals[it]!! }

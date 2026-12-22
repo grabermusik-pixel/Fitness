@@ -11,8 +11,8 @@ object Daily {
     private fun sd(xs: List<Double>): Double { if (xs.size < 2) return 0.0; val m = xs.average(); return sqrt(xs.sumOf { (it - m) * (it - m) } / xs.size) }
 
     /** Tagschlaf eines Schlaftags: aus Health Connect, bestätigt erkannt und von dir eingetragen – überall gleich gezählt */
-    fun napTotal(d: AppData, date: String): Double {
-        val x = d.day(date)
+    fun napTotal(d: AppData, date0: String): Double {
+        val x = d.day(date0); val date = if (x.carry) dateMinus(date0, 1) else date0
         fun ok(v: Double?) = v?.takeIf { it.isFinite() }?.coerceIn(0.0, 720.0) ?: 0.0
         /** "13:00–13:40" → Minuten des Tages (Beginn, Ende) */
         fun span(t: String): Pair<Int, Int>? = try {
@@ -44,8 +44,8 @@ object Daily {
     }
 
     /** Tagschlaf gesamt und die Stunde, in der der letzte endete */
-    fun napInfo(d: AppData, date: String): Pair<Double, Int?> {
-        val x = d.day(date)
+    fun napInfo(d: AppData, date0: String): Pair<Double, Int?> {
+        val x = d.day(date0); val date = if (x.carry) dateMinus(date0, 1) else date0
         val texts = listOfNotNull(x.napText, x.oNapText.takeIf { (x.napMin ?: 0.0) < 10 && d.napOk[date] != false }, x.napGuess.takeIf { d.napOk[date] == true && (x.napMin ?: 0.0) < 10 }) + d.manualNaps[date].orEmpty()
         val end = texts.flatMap { it.split(",") }.mapNotNull { it.substringAfterLast('–').trim().substringBefore(':').toIntOrNull() }.filter { it in 0..23 }.maxOrNull()
         return napTotal(d, date) to end

@@ -193,7 +193,7 @@ fun vibrate(ctx: android.content.Context, ms: Long) {
 // ================= Tagebuch
 @Composable
 fun JournalCard(vm: MainVm, d: AppData, nav: Nav, modifier: Modifier = Modifier) {
-    val y = dateMinus(today(), 1)
+    val y = dateMinus(Situ.currentDate(d), 1)
     if (d.journal.containsKey(y)) return
     var sel by remember { mutableStateOf(setOf<String>()) }
     CardBox(modifier, pad = 16.dp) {

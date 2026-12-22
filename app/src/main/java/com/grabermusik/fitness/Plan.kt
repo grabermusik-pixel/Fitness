@@ -49,6 +49,10 @@ object Plan {
             "Gewicht" -> {
                 val now = current ?: return Check("Gewicht fehlt", "Trag zuerst dein aktuelles Gewicht ein oder verbinde die Waage.", 1)
                 val delta = now - goal.target
+                // Zunehmen als Ziel: Startwert lag unter dem Zielwert
+                if (delta < 0 && (goal.startValue ?: now) < goal.target) { val up = -delta / weeks
+                    return if (up <= now * 0.005) Check("Gut machbar", "+${up.de(2)} kg pro Woche. Mit Krafttraining und genug Eiweiß wird daraus vor allem Muskelmasse.", 0)
+                    else Check("Sehr ehrgeizig", "+${up.de(2)} kg pro Woche sind viel – mehr als 0,5 % pro Woche wird überwiegend Fett.", 2) }
                 if (delta <= 0) return Check("Schon erreicht", "Der Plan setzt auf Halten und Kraftaufbau.", 0)
                 val rate = delta / weeks; val pct = rate / now * 100
                 val kcal = (rate * 7700 / 7 / 50).roundToInt() * 50
@@ -96,10 +100,15 @@ object Plan {
 
     fun week(goal: Goal, data: AppData): List<Item> {
         val (w, _, phase) = weekInfo(goal)
-        val f = 1.0 + 0.1 * (w - 1).coerceAtMost(8)
+        // Phase „Halten“ heißt: Umfang runter
+        val f = (1.0 + 0.1 * (w - 1).coerceAtMost(8)) * (if (phase == "Halten") 0.8 else 1.0)
         val runMin = (30 * f).roundToInt()
-        val longKm = goal.sport?.let { s -> (Plan.milestones(s, data.workouts).firstOrNull { !it.done }?.have ?: 5.0) } ?: 5.0
-        val longText = if (goal.type == "Meilenstein" && goal.sport != null) "${goal.sport} ${(longKm * (1 + 0.1 * w)).coerceAtMost(goal.target).de(1)} km" else "Radfahren ${(45 * f).roundToInt()} min"
+        // Längste Strecke der letzten 90 Tage als Ausgangspunkt, pro Woche höchstens 10 % mehr
+        // (früher wuchs der Wert doppelt: mit der Bestleistung und noch einmal mit der Wochenzahl)
+        val since = System.currentTimeMillis() - 90 * 86_400_000L
+        val best = data.workouts.filter { it.sport == goal.sport && it.start >= since }.maxOfOrNull { it.distanceKm ?: 0.0 } ?: 0.0
+        val longKm = if (best > 0) best * 1.1 else minOf(goal.target.takeIf { it > 0 } ?: 3.0, 3.0)
+        val longText = if (goal.type == "Meilenstein" && goal.sport != null) "${goal.sport} ${longKm.coerceAtMost(goal.target.takeIf { it > 0 } ?: longKm).de(1)} km" else "Radfahren ${(45 * f).roundToInt()} min"
         val intervals = if (phase == "Grundlage") null else "Intervalle ${6 + w.coerceAtMost(6)} × 1 min"
         // Deine Favoriten bestimmen die Sportarten: Ausdauer, Kraft und – wenn vorhanden – ein Spielsport
         val favs = data.settings.favorites.mapNotNull { sportDef(it) }
@@ -119,12 +128,19 @@ object Plan {
             Item(DayOfWeek.TUESDAY, game ?: calm ?: "Gehen", "${game ?: calm ?: "Gehen"} ${if (game != null) 60 else 30} min", if (game != null) "zählt als Ausdauer mit Tempowechseln" else "optional"),
             Item(DayOfWeek.SATURDAY, calm ?: strength, "${calm ?: strength} 30 min", if (calm != null) "Beweglichkeit und Erholung" else if (phase == "Steigern") "zweite Krafteinheit" else "Rumpf"),
         )
-        val chosen = base.take(goal.daysPerWeek.coerceIn(2, 6)).sortedBy { it.day.value }.toMutableList()
+        val picked = base.take(goal.daysPerWeek.coerceIn(2, 6))
+        // Einheiten auf deinem Ruhetag rücken auf den nächsten freien Tag
+        val rest = data.settings.restDay
+        val chosen = picked.map { x -> if (x.day.value != rest) x else listOf(-1, 1, -2, 2, -3, 3).map { DayOfWeek.of((rest - 1 + it + 7) % 7 + 1) }.firstOrNull { c -> picked.none { it.day == c } }?.let { x.copy(day = it) } ?: x }
+            .sortedBy { it.day.value }.toMutableList()
         // Anpassung an die Tagesform
         val form = data.days[today()]?.form
         val todayDow = LocalDate.now().dayOfWeek
         val i = chosen.indexOfFirst { it.day == todayDow && it.sport == "Intervalle" }
-        if (i >= 0 && form != null && form < 70) chosen[i] = chosen[i].copy(sport = "Laufen", text = "Lockerer Lauf 30 min", sub = "Tagesform $form: Intervalle verschoben")
+        val radar = Scores.monitor(data, today()).level
+        val ti = chosen.indexOfFirst { it.day == todayDow }
+        if (radar >= 2 && ti >= 0) chosen[ti] = chosen[ti].copy(sport = "Gehen", text = "Erholung – kurzer Spaziergang", sub = "Health Radar zeigt Belastung")
+        else if (i >= 0 && ((form != null && form < 70) || radar == 1)) chosen[i] = chosen[i].copy(sport = main, text = "$main locker 30 min", sub = if (radar == 1) "Erste Anzeichen von Belastung: Intervalle verschoben" else "Tagesform $form: Intervalle verschoben")
         return chosen
     }
 

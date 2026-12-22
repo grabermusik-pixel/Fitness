@@ -10,21 +10,23 @@ object Badges {
     data class Streak(val name: String, val days: Int, val best: Int, val unit: String, val todayOpen: Boolean)
 
     /** Aktuelle Serie (ab heute bzw. gestern) und beste Serie aus einer Liste von Ja/Nein-Werten, neuester zuerst. */
-    private fun series(vals: List<Boolean?>): Pair<Int, Int> {
-        var cur = 0; var i = if (vals.firstOrNull() == true) 0 else 1
+    private fun series(vals: List<Boolean?>, open: Boolean = true): Pair<Int, Int> {
+        // open: heute kann noch gelingen (Schritte). Bei der Bettzeit steht das Ergebnis schon fest – dann bricht „nein“ die Serie sofort
+        var cur = 0; var i = if (vals.firstOrNull() == true || (!open && vals.firstOrNull() == false)) 0 else 1
         while (i < vals.size && vals[i] == true) { cur++; i++ }
         var best = 0; var c = 0
         vals.forEach { v -> if (v == true) { c++; best = maxOf(best, c) } else c = 0 }
         return cur to maxOf(best, cur)
     }
-    private fun run(d: AppData, ok: (String) -> Boolean?, back: Int = 400) = series((0..back).map { ok(dateMinus(today(), it.toLong())) })
+    private fun run(d: AppData, ok: (String) -> Boolean?, back: Int = 400, open: Boolean = true) = series((0..back).map { ok(dateMinus(today(), it.toLong())) }, open)
 
-    fun streaks(d: AppData): List<Streak> {
+    fun streaks(d0: AppData): List<Streak> {
+        val d = Situ.stored(d0)
         val goal = Daily.base(d, "Schritte")
         val (wake, bed) = Rhythm.wakeBed(d)
         val out = mutableListOf<Streak>()
         run(d, { k -> d.days[k]?.steps?.let { it >= goal } }).let { (c, b) -> out += Streak("Schrittziel", c, b, "Tage", (d.day(today()).steps ?: 0) < goal) }
-        run(d, { k -> d.days[k]?.bedH?.let { abs(it - bed) <= 0.5 } }).let { (c, b) -> out += Streak("Regelmäßig ins Bett", c, b, "Nächte", false) }
+        run(d, { k -> d.days[k]?.let { Situ.bed(it) }?.let { abs(it - bed) <= 0.5 } }, open = false).let { (c, b) -> out += Streak("Regelmäßig ins Bett", c, b, "Nächte", false) }
         run(d, { k -> if (d.journal.containsKey(dateMinus(k, 1))) true else if (k == today()) null else false }).let { (c, b) -> out += Streak("Tagebuch", c, b, "Tage", false) }
         // Wochen mit mindestens 2 Trainings
         val (wcur, wbest) = series((0..52).map { w -> val end = System.currentTimeMillis() - w * 7 * 86_400_000L; d.workouts.count { it.start in (end - 7 * 86_400_000L) until end } >= 2 })
@@ -33,16 +35,17 @@ object Badges {
     }
 
     data class Badge(val id: String, val title: String, val text: String, val progress: Double, val earned: String?)
-    fun all(d: AppData): List<Badge> {
+    fun all(d0: AppData): List<Badge> {
+        val d = Situ.stored(d0)
         val e = Eff(d.settings, d)
         val days = (0L..365L).map { d.day(dateMinus(today(), it)) }
         val st = streaks(d).associateBy { it.name }
         fun b(id: String, title: String, text: String, prog: Double) = Badge(id, title, text, prog.coerceIn(0.0, 1.0), d.badges[id] ?: if (prog >= 1) today() else null)
         val weekSteps = (0..51).maxOf { w -> (0..6).sumOf { i -> days.getOrNull(w * 7 + i)?.steps ?: 0L } }
         val strength = d.workouts.count { it.sport.contains("Kraft") }
-        val maxZ = (0..51).maxOf { w -> (0..6).sumOf { i -> days.getOrNull(w * 7 + i)?.zoneMin?.let { z -> if (z.size == 5) z[1] + z[2] + z[3] + z[4] else 0.0 } ?: 0.0 } }
+        val maxZ = (0..51).maxOf { w -> (0..6).sumOf { i -> days.getOrNull(w * 7 + i)?.let { Activity.zoneMinutes(it)?.toDouble() } ?: 0.0 } }   // gleiche Zählung wie überall
         val goodNights = days.windowed(7).maxOfOrNull { w -> w.count { (it.sleepScore ?: 0) >= 85 } } ?: 0
-        val early = days.windowed(7).maxOfOrNull { w -> w.count { (it.wakeH ?: 12.0) <= 6.5 } } ?: 0
+        val early = days.windowed(7).maxOfOrNull { w -> w.count { (it.wakeH ?: 12.0) in 3.0..6.5 && (e.sleep(it) ?: 0.0) >= 180 } } ?: 0
         val calm = days.any { (it.stressNet ?: 99.0) < 15 && (it.recoveryMin ?: 0.0) > 120 }
         return listOf(
             b("serie7", "Erste Serie", "7 Tage hintereinander das Schrittziel", (st["Schrittziel"]?.best ?: 0) / 7.0),

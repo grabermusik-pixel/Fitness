@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** Erinnerung 45 Minuten vor der idealen Schlafenszeit. */
+/** Erinnerung 30 Minuten vor der idealen Schlafenszeit. */
 object BedtimeReminder {
     fun schedule(ctx: Context) {
         val d = Store.get(ctx).value
@@ -30,7 +30,9 @@ class BedtimeReceiver : BroadcastReceiver() {
         val d = Store.get(ctx).value
         val b = Insights.bedtime(d) ?: return
         // Auftritt oder lange Nacht für heute markiert: keine Erinnerung ans Bett, die du ohnehin nicht einhalten kannst
-        if (Situ.has(d, today(), Situ.GIG)) return
+        // (klingelt sie erst nach Mitternacht, gilt die Markierung vom Vortag)
+        val evening = if (java.time.LocalTime.now().hour < 4) dateMinus(today(), 1) else today()
+        if (Situ.has(d, evening, Situ.GIG)) return
         // erscheint auch auf der Uhr; Antippen startet die 4-7-8-Atemübung
         Engine.notify(ctx, 4711, "Bald Schlafenszeit (${Insights.clock(b.from)})", "Ideal ins Bett zwischen ${Insights.clock(b.from)} und ${Insights.clock(b.to)} – für ${hm(b.need)} Std. Schlaf. Licht dimmen, Bildschirm weg – tippe für eine kurze Atemübung zum Abschalten.", "atem:Einschlafen")
     }

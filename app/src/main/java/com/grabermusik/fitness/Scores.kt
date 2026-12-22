@@ -380,7 +380,9 @@ object Scores {
     }
 
     fun pendingQuestion(data: AppData): String? = (0L..3L).map { dateMinus(today(), it) }.firstOrNull { d ->
-        data.days[d] != null && d !in data.dismissed && data.tags.none { it.date == d } && monitor(data, d).unusual
+        data.days[d] != null && d !in data.dismissed && data.tags.none { it.date == d } && monitor(data, d).unusual &&
+            // schon auf der Startseite beantwortet oder als krank/Beschwerde eingetragen: nicht ein zweites Mal fragen
+            data.asked["grund:$d"].let { it == null || it == "skip" } && !Situ.has(data, d, "Krank") && data.symptoms[d].isNullOrEmpty()
     }
 
     data class Learned(val tag: String, val count: Int, val text: String)

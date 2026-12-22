@@ -279,12 +279,12 @@ fun TempEntry(vm: MainVm, d: AppData) {
             BigButton("Sichern", Modifier.weight(1f)) {
                 val nv = v.coerceIn(-3.0, 3.0)
                 vm.update { a -> val x = a.day(k)
-                    val upd = x.copy(tempManual = nv, tempDev = listOfNotNull(x.tempDevice, nv).average())
+                    val upd = x.copy(tempManual = nv, tempDev = listOfNotNull(x.tempDevice, x.tempDevOura, nv).average())
                     Scores.recomputeRecent(a.copy(days = a.days + (k to upd)), 1) }
                 vm.toast = "Temperatur gesichert – Tagesform neu berechnet"; open = false
             }
             if (t.tempManual != null) OutlineButton("Löschen", Modifier.weight(1f)) {
-                vm.update { a -> val x = a.day(k); Scores.recomputeRecent(a.copy(days = a.days + (k to x.copy(tempManual = null, tempDev = x.tempDevice))), 1) }
+                vm.update { a -> val x = a.day(k); Scores.recomputeRecent(a.copy(days = a.days + (k to x.copy(tempManual = null, tempDev = listOfNotNull(x.tempDevice, x.tempDevOura).takeIf { it.isNotEmpty() }?.average()))), 1) }
                 open = false
             }
         }
