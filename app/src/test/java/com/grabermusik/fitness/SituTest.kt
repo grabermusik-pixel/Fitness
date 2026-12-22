@@ -184,14 +184,27 @@ class SituTest {
         assertTrue("4 Uhr statt 23:30: ${late(28.0)} < ${late(23.5)}", late(28.0) < late(23.5))
     }
 
+    @Test fun energieSpringtUmMitternachtNicht() {
+        // 0:13 Uhr: der neue Tag hat schon Temperatur und Sauerstoff, aber keinen Schlaf, und dazu eine viel zu tiefe gespeicherte Energie
+        val yd = Day(y, form = 80, sleepScore = 80, energy = 38, wakeH = 9.0)
+        val td = Day(t, tempDev = 0.8, spo2 = 91.0, energy = 7, hourLoad = List(24) { if (it == 0) 0.5 else 0.0 }, hourStress = List(24) { if (it == 0) 3.0 else 0.0 })
+        val a = AppData(days = mapOf(y to yd, t to td))
+        assertEquals("nur der echte Verbrauch", 37, Situ.lateView(a, 0, 13).day(t).energy)
+        assertTrue("nach drei Stunden rund 4 weniger", Situ.lateView(a, 3, 0).day(t).energy!! in 33..35)
+        assertTrue("keine Tagesform ohne Nacht", Situ.nightPending(a, t, 0)); assertTrue(Situ.nightPending(a, t, 9)); assertFalse("ab Mittag gilt, was da ist", Situ.nightPending(a, t, 12))
+        // viel getanzt nach Mitternacht kostet weiterhin mehr
+        val hard = a.copy(days = a.days + (t to td.copy(hourLoad = List(24) { if (it < 2) 40.0 else 0.0 }))); assertTrue(Situ.lateView(hard, 2, 0).day(t).energy!! < 22)
+        assertFalse(Situ.nightPending(a.copy(asked = mapOf("schlaf:$t" to "ringlos")), t, 9))
+    }
+
     @Test fun tagLaeuftNachMitternachtWeiter() {
         val yd = Day(y, steps = 9000, activeKcal = 600.0, form = 75, sleepScore = 84, sleepMin = 430.0, stressMin = 40.0, energy = 35, wakeH = 7.0)
         val a = AppData(days = mapOf(y to yd, t to Day(t, steps = 400, activeKcal = 25.0, stressMin = 5.0, energy = 31, hrLast = 72.0)))
-        val v = Situ.lateView(a, 1).day(t)
+        val v = Situ.lateView(a, 1, 30).day(t)
         assertTrue(v.carry)
         assertEquals("Schritte laufen weiter", 9400L, v.steps); assertEquals(625.0, v.activeKcal!!, 0.01); assertEquals(45.0, v.stressMin!!, 0.01)
         assertEquals("Tagesform und Schlaf vom laufenden Tag", 75, v.form); assertEquals(84, v.sleepScore)
-        assertEquals("Energie und Puls sind die aktuellen", 31, v.energy); assertEquals(72.0, v.hrLast!!, 0.01)
+        assertEquals("Energie: 35 minus anderthalb wache Stunden", 33, v.energy); assertEquals(72.0, v.hrLast!!, 0.01)
         // gespeicherte Daten bleiben unberührt, ab 4 Uhr beginnt der neue Tag
         assertEquals(400L, a.day(t).steps); assertEquals(400L, Situ.lateView(a, 4).day(t).steps)
         // früh ins Bett und um 3 Uhr wieder auf: der neue Tag hat schon begonnen

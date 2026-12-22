@@ -138,7 +138,9 @@ object Situ {
     fun nightPending(a: AppData, date: String, hour: Int = LocalTime.now().hour): Boolean {
         if (date != today() || hour >= 12 || date in a.noSleep) return false
         val d = a.days[date] ?: return false
-        val sl = d.sleepMin ?: d.oSleepMin ?: return false
+        // Noch gar kein Schlaf, aber schon einzelne Werte des neuen Tages (z. B. Temperatur, Sauerstoff): daraus entsteht keine Tagesform.
+        // Sonst startet die Energie um 0 Uhr mit einem viel zu niedrigen Wert
+        val sl = d.sleepMin ?: d.oSleepMin ?: return a.asked["schlaf:$date"] != "ringlos" && (hour < 5 || listOf(d.restingHr, d.oRhr, d.hrv, d.oHrv).all { it == null })
         return sl < 180 && (d.wakeH?.let { it < 5.0 } ?: (hour < 6))
     }
 
@@ -147,7 +149,7 @@ object Situ {
      * laufenden Tag: die Werte von gestern, dazu alles, was seit Mitternacht gemessen wurde. Gespeichert wird weiter je Kalendertag –
      * das hier ist nur die Sicht für Startseite, Widget und Uhr.
      */
-    fun lateView(a: AppData, hour: Int = LocalTime.now().hour): AppData {
+    fun lateView(a: AppData, hour: Int = LocalTime.now().hour, minute: Int = LocalTime.now().minute): AppData {
         if (hour >= 4) return a
         val t = today(); val yd = a.days[dateMinus(t, 1)] ?: return a
         val td = a.days[t] ?: Day(t)
@@ -161,7 +163,8 @@ object Situ {
             activeMin = sum(yd.activeMin, td.activeMin), azm = sum(yd.azm, td.azm), trimp = sum(yd.trimp, td.trimp),
             stressMin = sum(yd.stressMin, td.stressMin), recoveryMin = sum(yd.recoveryMin, td.recoveryMin),
             zoneMin = if (yd.zoneMin.size == 5 && td.zoneMin.size == 5) yd.zoneMin.zip(td.zoneMin) { p, q -> p + q } else yd.zoneMin,
-            energy = td.energy ?: yd.energy, hrLast = td.hrLast ?: yd.hrLast, hrLastAt = td.hrLastAt ?: yd.hrLastAt)
+            // immer: Stand um Mitternacht minus echter Verbrauch seitdem – nie ein für den neuen Tag geschätzter Startwert
+            energy = yd.energy?.let { (it - Scores.sinceMidnight(td, hour, minute)).roundToInt().coerceIn(0, 100) }, hrLast = td.hrLast ?: yd.hrLast, hrLastAt = td.hrLastAt ?: yd.hrLastAt)
         return a.copy(days = a.days + (t to m))
     }
 

@@ -72,6 +72,10 @@ object Scores {
         return if (w == 0) null else (parts.sumOf { it.score * it.weight }.toDouble() / w).roundToInt()
     }
 
+    /** Energie-Verbrauch seit 0 Uhr, gleich gerechnet wie am Tag: 1,3 je wacher Stunde, dazu gemessene Belastung und Stress, abzüglich Erholung */
+    fun sinceMidnight(d: Day, hour: Int, minute: Int): Double = (0..hour).sumOf { h -> 1.3 * (if (h == hour) minute / 60.0 else 1.0) +
+        d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+
     fun compute(data: AppData, date: String, raw: Boolean = false): ScoreResult {
         // Selbst-Kalibrierung: gelernte Korrektur, damit die Werte Ouras Skala treffen
         fun cal(key: String, v: Int?): Int? = if (raw || v == null) v else data.settings.calib[key]?.takeIf { it.size >= 2 }?.let { (it[0] + it[1] * v).roundToInt().coerceIn(0, 100) } ?: v
@@ -86,9 +90,7 @@ object Scores {
             // Nach Mitternacht, die Nacht kommt erst noch: keine Werte aus einem kurzen Schlafstück. Die Energie läuft vom Vorabend weiter.
             val en0 = mutableListOf<Contrib>(); var energy0: Int? = null
             data.days[dateMinus(date, 1)]?.energy?.let { y ->
-                val now = LocalTime.now(); var drain = 0.0
-                for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
-                    drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+                val now = LocalTime.now(); val drain = sinceMidnight(d, now.hour, now.minute)
                 energy0 = clamp(y - drain).roundToInt()
                 en0 += Contrib("Stand gestern Abend", 0, y, "$y %")
                 en0 += Contrib("Seit Mitternacht wach", 0, drain.roundToInt().coerceIn(0, 100), "−${drain.roundToInt()}")
@@ -259,9 +261,7 @@ object Scores {
         } else if (date == today() && LocalTime.now().hour < 15) {
             // Noch nicht geschlafen (lange Nacht, Auftritt): das Energie-Konto von gestern läuft weiter, statt leer zu bleiben
             data.days[dateMinus(date, 1)]?.energy?.let { y ->
-                val now = LocalTime.now(); var drain = 0.0
-                for (h in 0..now.hour) { val fr = if (h == now.hour) now.minute / 60.0 else 1.0
-                    drain += 1.3 * fr + d.hourLoad.getOrElse(h) { 0.0 } * 0.22 + d.hourStress.getOrElse(h) { 0.0 } * 0.08 - d.hourRec.getOrElse(h) { 0.0 } * 0.03 }
+                val now = LocalTime.now(); val drain = sinceMidnight(d, now.hour, now.minute)
                 energy = clamp(y - drain).roundToInt()
                 en += Contrib("Stand gestern Abend", 0, y, "$y %")
                 en += Contrib("Seit Mitternacht wach", 0, drain.roundToInt().coerceIn(0, 100), "−${drain.roundToInt()}")
