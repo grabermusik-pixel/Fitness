@@ -33,6 +33,7 @@ class KiOnDevice {
         Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))).let { x -> val st = System.currentTimeMillis() - 7_200_000L; val sm = (0 until 33 * 12).map { i -> val m = i / 12.0
                 st + i * 5000L to (if (m < 5) 85 + 25 * kotlin.math.sin(m * 3) else if (m < 32) 98 + (m - 5) * 1.4 + 2 * kotlin.math.sin(m * 7) else 120.0 - (m - 32) * 14).toInt() }
                 val rad = Pulse.apply(Workout("hc-rad", "Indoor-Rad", st, 33.0, kcal = 139.0, source = "Pixel Watch (Fitbit)"), Pulse.of(sm, st, st + 33 * 60_000L, 69.0, 186.0)!!)
-                fun cp(b: Map<String, Day>, n: Long, c: Map<String, Double>) = dateMinus(today(), n).let { k -> b + (k to (b[k] ?: Day(k)).copy(comp = c)) }
-                x.copy(workouts = listOf(rad) + x.workouts, settings = x.settings.copy(heightCm = 169), days = cp(cp(x.days, 0, mapOf("Gewicht" to 78.1, "Körperfett" to 21.7, "Knochenmasse" to 3.1, "Körperwasser" to 56.5, "Viszerales Fett" to 9.0)), 27, mapOf("Gewicht" to 79.0, "Körperfett" to 22.4, "Knochenmasse" to 3.1, "Körperwasser" to 55.9, "Viszerales Fett" to 8.5))) }.let { x -> x.copy(gymPlan = Gym.plan(x, emptyList(), "Muskelaufbau", 45)) } }; Thread.sleep(4000) }
+                
+                x.copy(workouts = listOf(rad) + x.workouts, settings = x.settings.copy(heightCm = 169), measures = listOf(Measure(dateMinus(today(), 27), weight = 79.0, comp = mapOf("Gewicht" to 79.0, "Körperfett" to 21.4, "Knochenmasse" to 3.1, "Körperwasser" to 55.9, "Viszerales Fett" to 8.5)),
+                    Measure(today(), weight = 78.1, comp = mapOf("Gewicht" to 78.1, "Körperfett" to 21.7, "Knochenmasse" to 3.1, "Körperwasser" to 56.5, "Viszerales Fett" to 8.0))))}.let { x -> x.copy(gymPlan = Gym.plan(x, emptyList(), "Muskelaufbau", 45)) } }; Thread.sleep(4000) }
 }
