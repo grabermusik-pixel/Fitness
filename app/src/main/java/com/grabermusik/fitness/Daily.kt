@@ -127,7 +127,7 @@ object Daily {
             ((n.hour + n.minute / 60.0 - w) / (maxOf(22.0, w + 12).coerceAtMost(24.0) - w)).coerceIn(0.1, 1.0) } else 1.0
         // Tage ohne Messung (keine Kalorien) sind unbekannt und zählen nicht als verfehlt
         val hit = offs.mapNotNull { i -> val x = dd(d, date, i); if (x.activeKcal == null && i > 0) null
-            else ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceAtMost(1.0) }
+            else ((x.activeKcal ?: 0.0) / (kcalTarget(d, x.date) * (if (i == 0L) nowShare else 1.0))).coerceIn(0.0, 1.0) }
         val full = days.count { x -> (x.activeKcal ?: 0.0) >= kcalTarget(d, x.date) }
         parts += Part("Tagesziele erreichen", (hit.average() * 100).roundToInt(), "$full von ${hit.size} Tagen")
         // Regelmäßig bewegen: Stunden mit Bewegung zwischen 9 und 17 Uhr
@@ -226,8 +226,8 @@ object Daily {
     }
     private fun n1(v: Double) = String.format(java.util.Locale.GERMANY, "%.1f", v)
 
-    fun sleepDebt(d0: AppData, date: String = today()): Triple<String, Double, List<Double>>? {
-        val d = Situ.stored(d0)
+    fun sleepDebt(d0: AppData, date0: String = today()): Triple<String, Double, List<Double>>? {
+        val d = Situ.stored(d0); val date = if (d0.day(date0).carry) dateMinus(date0, 1) else date0
         val e = Eff(d.settings, d); val goal = d.settings.goals["Schlaf"] ?: 480.0
         // steht die Nacht noch aus (nur eingenickt), zählt der neue Tag noch nicht
         val per = (13L downTo 0L).map { dd(d, date, it) }.filterNot { Situ.nightPending(d, it.date) }.mapNotNull { x -> e.sleep(x)?.let { it + napTotal(d, x.date) } }
