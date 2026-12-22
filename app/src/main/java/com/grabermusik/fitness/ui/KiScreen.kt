@@ -19,6 +19,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.grabermusik.fitness.*
 
+/** Laden des KI-Modells mit Fortschritt und – wenn es hängt – dem Grund und dem nächsten Schritt. */
+@Composable
+fun KiDownload(vm: MainVm) {
+    val ki = vm.ki; val ctx = LocalContext.current; val p = LocalPal.current
+    fun open(i: android.content.Intent) { try { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { vm.toast = "Lässt sich nicht öffnen" } }
+    if (ki.state == KiSession.State.LOADABLE) {
+        T("KI einmalig laden", 16, FontWeight.SemiBold); Lbl("Android lädt das Modell Gemini Nano einmal herunter, am besten im WLAN. Danach läuft alles ohne Internet, deine Daten bleiben auf dem Handy.")
+        ki.note?.let { Lbl(it, p.warn) }
+        Spacer(Modifier.height(8.dp)); BigButton("KI laden") { ki.download() }
+        return
+    }
+    Lbl(if (ki.loadedMb == 0L) "Download angefordert" + (if (ki.totalMb > 0) " (${(ki.totalMb / 1000.0).de(1)} GB)" else "") + " – wartet auf Android …" else "KI wird geladen · ${ki.loadedMb} von ${ki.totalMb} MB")
+    if (ki.totalMb > 0 && ki.loadedMb > 0) { Spacer(Modifier.height(6.dp)); Bar((ki.loadedMb / ki.totalMb.toFloat()).coerceIn(0f, 1f), height = 6.dp) }
+    ki.wait?.let { w ->
+        Spacer(Modifier.height(6.dp)); T(w, 14, color = p.warn); Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf<Pair<String, () -> Unit>>("Neu versuchen" to { ki.retry() }, "WLAN" to { open(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) },
+                "AICore" to { open(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:com.google.android.aicore"))) }).forEach { (t, f) ->
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(p.line).clickable { f() }.padding(horizontal = 12.dp, vertical = 9.dp)) { T(t, 13, FontWeight.SemiBold) } }
+        }
+    }
+}
+
 /** Fragefeld mit Antwort – im Coach-Fenster und auf der Seite „Helfer“. */
 @Composable
 fun KiBox(vm: MainVm, d: AppData, act: Actions, go: (String) -> Unit) {
@@ -30,8 +53,7 @@ fun KiBox(vm: MainVm, d: AppData, act: Actions, go: (String) -> Unit) {
         when (ki.state) {
             KiSession.State.CHECK -> Lbl("Prüfe die KI auf deinem Handy …")
             KiSession.State.READY -> Lbl("KI bereit · läuft nur auf diesem Handy")
-            KiSession.State.LOADABLE -> { T("KI einmalig laden", 16, FontWeight.SemiBold); Lbl("Android lädt das Modell Gemini Nano einmal herunter. Danach läuft alles ohne Internet, deine Daten bleiben auf dem Handy."); Spacer(Modifier.height(8.dp)); BigButton("KI laden") { ki.download() } }
-            KiSession.State.LOADING -> { Lbl("KI wird geladen" + if (ki.totalMb > 0) " · ${ki.loadedMb} von ${ki.totalMb} MB" else " …"); if (ki.totalMb > 0) { Spacer(Modifier.height(6.dp)); Bar((ki.loadedMb / ki.totalMb.toFloat()).coerceIn(0f, 1f), height = 6.dp) } }
+            KiSession.State.LOADABLE, KiSession.State.LOADING -> KiDownload(vm)
             KiSession.State.NONE -> Row(verticalAlignment = Alignment.CenterVertically) { Lbl("KI-Modell nicht gefunden. Aktualisiere „AICore“ im Play Store. Bis dahin antwortet die feste Auswertung.", modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { ki.check() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Prüfen", 12) } }
         }
         Spacer(Modifier.height(10.dp))

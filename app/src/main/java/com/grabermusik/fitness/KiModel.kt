@@ -54,22 +54,52 @@ class KiSession(private val vm: MainVm, private val scope: CoroutineScope) {
     var rule by mutableStateOf(false); private set
     var action by mutableStateOf<Ki.Action?>(null); private set
     var strange by mutableStateOf<List<String>>(emptyList()); private set
+    /** Warum der Download gerade nicht vorankommt; null = alles läuft */
+    var wait by mutableStateOf<String?>(null); private set
     private var job: Job? = null
+    private var dl: Job? = null
+
+    private fun blocker(): String? {
+        val app = vm.getApplication<android.app.Application>()
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val cap = cm.getNetworkCapabilities(cm.activeNetwork)
+        val free = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes / 1e9 } catch (_: Exception) { 99.0 }
+        return when {
+            cap == null || !cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "Kein Internet. Der Download startet, sobald du verbunden bist."
+            !cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> "Du bist gerade über Mobilfunk oder ein WLAN mit begrenztem Datenvolumen verbunden. Android wartet mit so großen Downloads meist auf ein normales WLAN."
+            free < 6 -> "Nur noch ${free.de(1)} GB Speicher frei. Mach mindestens 6 GB frei und versuche es noch einmal."
+            else -> null }
+    }
 
     fun check() { if (state == State.LOADING || state == State.READY) return
-        scope.launch { state = when (KiModel.status()) { FeatureStatus.AVAILABLE -> State.READY; FeatureStatus.DOWNLOADABLE -> State.LOADABLE; FeatureStatus.DOWNLOADING -> { follow(); return@launch }; else -> State.NONE }
+        dl = scope.launch { state = when (KiModel.status()) { FeatureStatus.AVAILABLE -> State.READY; FeatureStatus.DOWNLOADABLE -> State.LOADABLE; FeatureStatus.DOWNLOADING -> { follow(); return@launch }; else -> State.NONE }
             if (state == State.READY) KiModel.warm() } }
 
-    fun download() { if (state != State.LOADING) scope.launch { follow() } }
-    private suspend fun follow() {
-        state = State.LOADING; note = null
+    fun download() { if (state != State.LOADING) dl = scope.launch { follow() } }
+    /** Hängenden Download neu anstoßen */
+    fun retry() { dl?.cancel(); loadedMb = 0; state = State.LOADABLE; dl = scope.launch { delay(500); follow() } }
+    private suspend fun follow() = kotlinx.coroutines.coroutineScope {
+        state = State.LOADING; note = null; wait = blocker()
+        // Google meldet Fortschritt und Ende nicht immer: selbst nachsehen und sagen, worauf gewartet wird
+        val watch = launch { var last = -1L; var still = 0
+            while (true) { delay(5000)
+                if (KiModel.status() == FeatureStatus.AVAILABLE) { wait = null; state = State.READY; break }
+                if (loadedMb != last) { last = loadedMb; still = 0 } else still += 5
+                wait = if (still < 10) null else blocker() ?: if (still >= 90) "Android hat den Download angenommen, aber noch nicht begonnen. Lass die App offen. Tut sich länger nichts, tippe auf „Neu versuchen“. Hilft das nicht: AICore öffnen, unter Speicher den Cache leeren und das Handy neu starten." else null } }
+        val load = launch { collect() }
+        // was zuerst fertig ist, beendet das andere
+        while (state == State.LOADING && load.isActive) delay(300)
+        watch.cancel(); if (state == State.READY) load.cancel() else load.join(); wait = null
+    }
+    private suspend fun collect() {
         try { KiModel.download().collect { s -> when (s) {
             is DownloadStatus.DownloadStarted -> totalMb = s.bytesToDownload / 1_000_000
             is DownloadStatus.DownloadProgress -> loadedMb = s.totalBytesDownloaded / 1_000_000
             is DownloadStatus.DownloadFailed -> { note = "Laden fehlgeschlagen: ${s.e.message}"; state = State.LOADABLE }
-            is DownloadStatus.DownloadCompleted -> state = State.READY } }
+            is DownloadStatus.DownloadCompleted -> { } } }
             // manche Geräte melden das Ende nicht: selbst nachsehen
-            if (state == State.LOADING) { repeat(3) { if (KiModel.status() == FeatureStatus.AVAILABLE) { state = State.READY; return }; delay(2000) }; state = State.LOADABLE }
+            // „fertig“ gilt erst, wenn das Modell wirklich bereit ist
+            if (state == State.LOADING) { repeat(5) { if (KiModel.status() == FeatureStatus.AVAILABLE) { state = State.READY; return }; delay(2000) }; note = "Der Download wurde nicht abgeschlossen."; state = State.LOADABLE }
         } catch (e: CancellationException) { throw e } catch (e: Throwable) { note = e.message; state = State.LOADABLE }
     }
 

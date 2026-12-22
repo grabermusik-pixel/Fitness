@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 
 /** Laufender Plan im Studio – bleibt erhalten, auch wenn die App zwischendurch geschlossen wird. */
 @Serializable data class GymItem(val key: String, val kind: String, val title: String, val sets: Int, val repLow: Int, val repHigh: Int, val restSec: Int,
+                                 val hold: Boolean = false,   // Dehnen: Wiederholungen sind Sekunden, kein Gewicht
                                  val kg: Double? = null, val done: List<GymSet> = emptyList())
 @Serializable data class GymPlan(val started: Long, val goal: String, val groups: List<String>, val items: List<GymItem>, val note: String? = null)
 
@@ -32,7 +33,13 @@ object Gym {
     val AREAS = mapOf("Oberkörper" to listOf("Brust", "Rücken", "Schultern", "Arme"), "Unterkörper" to listOf("Beine", "Po"),
         "Ganzkörper" to GROUPS)
     fun expand(sel: Collection<String>) = sel.flatMap { AREAS[it] ?: listOf(it) }.distinct()
-    val GOALS = listOf("Muskelaufbau", "Kraft", "Kraftausdauer")
+    val GOALS = listOf("Muskelaufbau", "Kraft", "Kraftausdauer", "Beweglichkeit")
+    const val STRETCH = "Dehnen"
+    /** Dehnstation: Position halten statt Gewicht bewegen. Die genaue Haltung zeigt die Abbildung am Gerät. */
+    private fun stretch(key: String, name: String, groups: List<String>, feel: String) = Kind(key, name, groups, STRETCH, false, 0.0,
+        listOf("Ohne Schuhe trainieren", "Haltung wie auf der Abbildung oder Anleitung am Gerät", "Polster zuerst in die leichteste Raste, Raste als Einstellung notieren"),
+        listOf("Langsam in die Dehnung gehen, bis es $feel spürbar zieht", "30 Sekunden halten und ruhig weiteratmen", "Langsam lösen, bei einseitigen Übungen die Seite wechseln"),
+        listOf("Wippen oder nachfedern", "In den Schmerz dehnen", "Luft anhalten"))
     val TIMES = listOf(30, 45, 60)
 
     val KINDS: List<Kind> = listOf(
@@ -108,6 +115,15 @@ object Gym {
             listOf("Höhe der Rolle passend zur Übung einstellen"),
             listOf("Kontrolliert ziehen bzw. drücken", "Langsam zurück"),
             listOf("Schwung holen")),
+        stretch("po_fit", "Po-fit (Dehngerät)", listOf("Po"), "im Gesäß"),
+        stretch("spagat_fit", "Spagat-fit (Dehngerät)", listOf("Beine"), "an der Innenseite oder Rückseite der Oberschenkel"),
+        stretch("hueft_fit", "Hüft-fit (Dehngerät)", listOf("Beine", "Po"), "vorn an der Hüfte"),
+        stretch("waden_fit", "Waden-fit (Dehngerät)", listOf("Beine"), "in der Wade"),
+        stretch("bein_fit", "Bein-fit (Dehngerät)", listOf("Beine"), "im Oberschenkel"),
+        stretch("brust_fit", "Brust-fit (Dehngerät)", listOf("Brust", "Schultern"), "in der Brust und vorn an der Schulter"),
+        stretch("lat_fit", "Lat-fit (Dehngerät)", listOf("Rücken"), "seitlich am Rücken"),
+        stretch("ruecken_fit", "Rücken-fit (Dehngerät)", listOf("Rücken"), "im Rücken"),
+        stretch("nacken_fit", "Nacken-fit (Dehngerät)", listOf("Schultern"), "im Nacken"),
         // Ohne eigenes Gerät: freie Übungen als Ersatz
         Kind("liegestuetz", "Liegestütz", listOf("Brust", "Arme"), "Körpergewicht", true, 0.0,
             listOf("Hände etwas breiter als schulterbreit, Körper gerade"),
@@ -126,6 +142,22 @@ object Gym {
             listOf("Hantel zur Hüfte ziehen, Ellbogen eng", "Langsam ablassen"),
             listOf("Oberkörper aufdrehen")),
     )
+    /** Beschriftungen, an denen man das Gerät erkennt (deutsch und englisch). */
+    private val LABELS = mapOf("brustpresse" to listOf("Brustpresse", "Chest Press"), "butterfly" to listOf("Butterfly", "Pec Fly", "Pectoral Fly", "Pec Deck"), "latzug" to listOf("Latzug", "Lat Pulldown", "Lat Pull", "Lat Machine"),
+        "rudern" to listOf("Rudermaschine sitzend", "Seated Row", "Low Row", "Rudern sitzend", "Ruderzug"), "rueckenstrecker" to listOf("Rückenstrecker", "Back Extension", "Lower Back"), "schulterpresse" to listOf("Schulterpresse", "Shoulder Press", "Overhead Press"),
+        "seitheben" to listOf("Seitheben", "Lateral Raise"), "bizeps" to listOf("Bizepscurl", "Bizepsmaschine", "Biceps Curl", "Arm Curl"), "trizeps" to listOf("Trizepsdrücken", "Trizepsmaschine", "Triceps Press", "Triceps Extension", "Triceps Pushdown"),
+        "beinpresse" to listOf("Beinpresse", "Leg Press"), "beinstrecker" to listOf("Beinstrecker", "Leg Extension"), "beinbeuger" to listOf("Beinbeuger", "Leg Curl"), "abduktor" to listOf("Abduktor", "Abductor", "Hip Abduction"),
+        "adduktor" to listOf("Adduktor", "Adductor", "Hip Adduction"), "waden" to listOf("Wadenheben", "Wadenmaschine", "Calf Raise", "Calf Press"), "hipthrust" to listOf("Hip Thrust", "Glute Drive", "Glute Machine"),
+        "bauchmaschine" to listOf("Bauchmaschine", "Abdominal Crunch", "Ab Crunch", "Abdominal"), "po_fit" to listOf("Po-fit"), "spagat_fit" to listOf("Spagat-fit"), "hueft_fit" to listOf("Hüft-fit", "Hueft-fit", "Huft-fit"),
+        "waden_fit" to listOf("Waden-fit"), "bein_fit" to listOf("Bein-fit"), "brust_fit" to listOf("Brust-fit"), "lat_fit" to listOf("Lat-fit"), "ruecken_fit" to listOf("Rücken-fit", "Ruecken-fit"), "nacken_fit" to listOf("Nacken-fit"))
+    private fun squash(s: String) = s.lowercase().filter { it.isLetter() }
+    /** Findet das Gerät über den Text auf dem Schild. Der längste Treffer gewinnt, weil auf Schildern auch Muskelnamen stehen. */
+    fun byLabel(text: String): Kind? {
+        val lines = text.lines(); val all = lines.map { squash(it) } + lines.zipWithNext { a, b -> squash(a + b) }
+        // kurze Namen wie „Po-fit“ nur als eigenes Wort, sonst steckt das irgendwo mitten im Text
+        fun hit(l: String): Boolean { val q = squash(l); return if (q.length >= 8) all.any { q in it } else lines.any { x -> Regex("(^|[^\\p{L}])" + l.split('-', ' ').joinToString("[\\s\\-–.]*") { Regex.escape(it) } + "([^\\p{L}]|$)", RegexOption.IGNORE_CASE).containsMatchIn(x) } }
+        return LABELS.flatMap { (k, v) -> v.filter { hit(it) }.map { k to squash(it).length } }.maxByOrNull { it.second }?.let { kind(it.first) }
+    }
     fun kind(k: String) = KINDS.firstOrNull { it.key == k }
     /** Katalog-Eintrag für ein Gerät – bei erkannten Geräten außerhalb des Katalogs aus der Erkennung gebaut. */
     fun kindOf(m: Machine): Kind? = if (m.kind == "frei") Kind("frei", m.name, m.groups, "Gerät", m.big, 5.0,
@@ -165,10 +197,14 @@ object Gym {
         val easy = (form != null && form < 55) || radar >= 1 || bal > 0
         val count = when { minutes <= 30 -> 4; minutes <= 45 -> 6; else -> 8 }
         val gs = expand(groups).ifEmpty { GROUPS }
+        // Dehngeräte: eigene Einheit („Beweglichkeit“) oder als Abschluss nach dem Krafttraining – 2 × 30 Sekunden halten
+        val stretches = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type == STRETCH && it.groups.any { g -> g in gs } }?.let { k -> GymItem("m:" + m.id, k.key, m.name, 2, 30, 30, 15, hold = true) } }
+        if (goal == "Beweglichkeit") return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, stretches.take(when { minutes <= 30 -> 8; minutes <= 45 -> 10; else -> 12 }),
+            if (stretches.isEmpty()) "Für diese Muskelgruppen hast du noch kein Dehngerät gespeichert. Fotografiere es zuerst." else "Vorher 5 Minuten locker aufwärmen. Es darf ziehen, aber nicht wehtun.")
         // Kandidaten: eigene Geräte, dann freie Übungen; je Gruppe abwechselnd, große Übungen zuerst
         data class C(val key: String, val kind: Kind, val title: String, val own: Boolean)
-        val own = d.machines.mapNotNull { m -> kindOf(m)?.let { C("m:" + m.id, it, m.name, true) } }
-        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" }.map { C("k:" + it.key, it, it.name, false) }
+        val own = d.machines.mapNotNull { m -> kindOf(m)?.takeIf { it.type != STRETCH }?.let { C("m:" + m.id, it, m.name, true) } }
+        val free = KINDS.filter { it.type != "Gerät" && it.type != "Kabel" && it.type != STRETCH }.map { C("k:" + it.key, it, it.name, false) }
         val pool = (own + free)
         val picked = mutableListOf<C>()
         // erst je Gruppe die beste große Übung, dann auffüllen
@@ -192,7 +228,7 @@ object Gym {
             items.size < count -> "Für diese Muskelgruppen hast du noch wenige Geräte gespeichert."
             else -> null
         }
-        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items, note)
+        return GymPlan(System.currentTimeMillis(), goal, groups.ifEmpty { listOf("Ganzkörper") }, items + stretches.take(if (minutes <= 30) 1 else 2), note)
     }
 
     /** Training abschließen: Sätze ins Protokoll, Training in den Verlauf, Anstrengung als Einschätzung fürs Krafttraining. */
@@ -202,10 +238,11 @@ object Gym {
         if (done.isEmpty()) return a.copy(gymPlan = null)
         val min = ((System.currentTimeMillis() - p.started) / 60000.0).coerceIn(5.0, 240.0)
         val id = "studio-" + p.started
-        val w = Workout(id, "Krafttraining", p.started, min, source = "Studio", sets = done.sumOf { it.done.size },
+        val lift = done.filter { !it.hold }   // Dehnen ist kein Krafttraining und gehört nicht in den Gewichtsverlauf
+        val w = Workout(id, if (lift.isEmpty()) "Dehnen" else "Krafttraining", p.started, min, source = "Studio", sets = lift.sumOf { it.done.size }.takeIf { it > 0 },
             note = done.joinToString(", ") { it.title }, rpe = when (effort) { "leicht" -> 4; "mittel" -> 6; "hart" -> 8; else -> null })
-        val log = a.gymLog + done.map { GymEntry(today(), it.key, it.done) }
-        val asked = if (effort != null) a.asked + ("kraft:$id" to effort) else a.asked
+        val log = a.gymLog + lift.map { GymEntry(today(), it.key, it.done) }
+        val asked = if (effort != null && lift.isNotEmpty()) a.asked + ("kraft:$id" to effort) else a.asked
         return Situ.apply(a.copy(workouts = WorkoutMerge.dedupe(listOf(w) + a.workouts), gymLog = log.takeLast(800), gymPlan = null, asked = asked))
     }
 

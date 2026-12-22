@@ -13,6 +13,7 @@ android {
         minSdk = 28
         targetSdk = 35
         versionCode = run
+        ndk { abiFilters += "arm64-v8a" }   // Texterkennung nur für dein Handy, sonst würde die App viermal so viel davon mitbringen
         versionName = "0.1.$run"
     }
     signingConfigs {
@@ -52,5 +53,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.google.mlkit:genai-prompt:1.0.0")   // Gemini Nano auf dem Gerät
+    // Googles KI-Bibliothek bricht mit älteren Versionen beim Laden ab (NoSuchMethodError)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")   // liest das Schild am Gerät; Modell steckt in der App
     testImplementation("junit:junit:4.13.2")
 }

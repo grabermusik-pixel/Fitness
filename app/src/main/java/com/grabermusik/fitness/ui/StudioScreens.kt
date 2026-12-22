@@ -1,7 +1,6 @@
 package com.grabermusik.fitness.ui
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,9 +41,7 @@ private fun photoFile(ctx: android.content.Context, name: String) = File(File(ct
     LaunchedEffect(name, version) {
         bmp = if (name == null) null else withContext(Dispatchers.IO) {
             val f = photoFile(ctx, name); if (!f.exists()) return@withContext null
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)
-            var s = 1; while (o.outWidth / (s * 2) >= 600) s *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })
+            Vision.load(f, 800)
         }
     }
     Box(modifier.size(size).clip(RoundedCornerShape(18.dp)).background(p.line), contentAlignment = Alignment.Center) {
@@ -72,7 +69,7 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
             Pills(Gym.GROUPS, { it in groups }) { g -> groups = if (g in groups) groups - g else groups + g }
             Spacer(Modifier.height(14.dp)); Lbl("Ziel")
             Spacer(Modifier.height(6.dp)); Pills(Gym.GOALS, { it == goal }) { goal = it }
-            Lbl(when (goal) { "Kraft" -> "Schwer, wenige Wiederholungen (4–8), lange Pausen"; "Kraftausdauer" -> "Leichter, viele Wiederholungen (15–20), kurze Pausen"; else -> "Mittelschwer, 8–12 Wiederholungen" })
+            Lbl(when (goal) { "Kraft" -> "Schwer, wenige Wiederholungen (4–8), lange Pausen"; "Beweglichkeit" -> "Nur Dehngeräte: je 2 × 30 Sekunden halten"; "Kraftausdauer" -> "Leichter, viele Wiederholungen (15–20), kurze Pausen"; else -> "Mittelschwer, 8–12 Wiederholungen" })
             Spacer(Modifier.height(14.dp)); Lbl("Zeit")
             Spacer(Modifier.height(6.dp)); Pills(Gym.TIMES.map { "$it Min." }, { it == "$time Min." }) { time = it.removeSuffix(" Min.").toInt() }
             Spacer(Modifier.height(16.dp))
@@ -131,17 +128,20 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     val scope = rememberCoroutineScope()
     val target = remember { photoFile(ctx, "$mid.jpg") }
     fun recognize() {
-        if (!ready || photo == null) return
+        if (photo == null || busy) return
         busy = true; info = null
         scope.launch {
             try {
-                val r = withContext(Dispatchers.Default) { Vision.recognize(target) }
+                val r = withContext(Dispatchers.Default) { Vision.recognize(target, ready) }
+                if (r == null) { info = "Kein Name am Schild lesbar. Fotografiere das Schild näher oder wähle das Gerät unten aus."; busy = false; return@launch }
                 kind = r.kind ?: "frei"; name = r.name; groups = r.groups; big = r.kind?.let { k -> Gym.kind(k)?.big } ?: r.big; how = r.how
                 info = (if (r.sure < 0.6) "Nicht ganz sicher – bitte prüfen. " else "Erkannt. ") + (r.note ?: "")
             } catch (e: Exception) { info = e.message ?: "Erkennung fehlgeschlagen" }
             busy = false
         }
     }
+    // sobald die KI geladen ist, ein noch unbekanntes Gerät von selbst erkennen
+    LaunchedEffect(ready) { if (ready && photo != null && kind == null) recognize() }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) { photo = "$mid.jpg"; ver++; recognize() } }
     fun shoot() { val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", target); try { cam.launch(uri) } catch (_: Exception) { vm.toast = "Kamera nicht verfügbar" } }
     LaunchedEffect(Unit) { if (old == null) shoot() }
@@ -150,16 +150,16 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
         Headline(if (old == null) "Neues Gerät" else old.name, 30)
         Box(Modifier.fillMaxWidth().clickable { shoot() }) { MachinePhoto(photo, 220.dp, Modifier.fillMaxWidth(), ver) }
         Lbl(if (photo == null) "Tippe auf das Feld, um das Gerät zu fotografieren." else "Tippe auf das Foto, um es neu aufzunehmen.")
-        if (!ready) { if (vm.ki.state != KiSession.State.CHECK) CardBox(pad = 16.dp) {
-            T("Geräte automatisch erkennen", 16, FontWeight.SemiBold)
-            when (vm.ki.state) {
-                KiSession.State.LOADABLE -> { Lbl("Dafür braucht die App einmal das KI-Modell auf dem Handy. Fotos bleiben auf dem Gerät."); Spacer(Modifier.height(8.dp)); BigButton("KI laden") { vm.ki.download() } }
-                KiSession.State.LOADING -> Lbl("KI wird geladen" + if (vm.ki.totalMb > 0) " · ${vm.ki.loadedMb} von ${vm.ki.totalMb} MB" else " …")
-                else -> Lbl("Das KI-Modell fehlt auf diesem Handy. Wähle das Gerät unten selbst aus.")
-            } }
-        } else if (photo != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            T(when { busy -> "Erkenne Gerät …"; info != null -> info!!; else -> "" }, 14, modifier = Modifier.weight(1f), color = if (info?.startsWith("Erkannt") == true) Good else p.text)
-            if (!busy) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { recognize() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Erneut erkennen", 12) }
+        if (photo != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf<Pair<String, () -> Unit>>("Foto drehen" to { Vision.rotate(target); ver++ }, "Erneut erkennen" to { recognize() }).forEach { (t, f) ->
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable(enabled = !busy) { f() }.padding(horizontal = 12.dp, vertical = 8.dp)) { T(t, 13) } }
+            }
+            (if (busy) "Erkenne Gerät …" else info)?.let { T(it, 14, color = if (it.startsWith("Erkannt")) Good else p.text) }
+        }
+        if (vm.ki.state == KiSession.State.LOADABLE || vm.ki.state == KiSession.State.LOADING) CardBox(pad = 16.dp) {
+            Lbl("Das Schild am Gerät liest die App schon jetzt. Für Geräte ohne lesbares Schild hilft das KI-Modell:"); Spacer(Modifier.height(6.dp))
+            KiDownload(vm)
         }
         Field("Name", name, { name = it })
         CardBox(pad = 16.dp) {
@@ -170,8 +170,10 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
             T("Art des Geräts", 14, FontWeight.SemiBold)
             Lbl(if (kind == "frei") "Nicht im Katalog – die Anleitung kommt aus der Erkennung." else "Bestimmt die Anleitung. Bei Bedarf ändern.")
             Spacer(Modifier.height(8.dp))
-            Pills(Gym.KINDS.filter { it.type == "Gerät" || it.type == "Kabel" }.map { it.name }, { n -> Gym.kind(kind ?: "")?.name == n }) { n ->
-                val k = Gym.KINDS.first { it.name == n }; if (name.isBlank()) name = k.name; kind = k.key; groups = k.groups; big = k.big }
+            fun pick(n: String) { val k = Gym.KINDS.first { it.name == n }; if (name.isBlank() || Gym.KINDS.any { it.name == name }) name = k.name; kind = k.key; groups = k.groups; big = k.big; how = emptyList() }
+            Pills(Gym.KINDS.filter { it.type == "Gerät" || it.type == "Kabel" }.map { it.name } + "Anderes Gerät", { n -> if (n == "Anderes Gerät") kind == "frei" else Gym.kind(kind ?: "")?.name == n }) { n -> if (n == "Anderes Gerät") kind = "frei" else pick(n) }
+            Spacer(Modifier.height(12.dp)); T("Dehngeräte", 14, FontWeight.SemiBold); Lbl("Zum Beispiel der Zirkel von extrafit: halten statt Gewicht bewegen."); Spacer(Modifier.height(8.dp))
+            Pills(Gym.KINDS.filter { it.type == Gym.STRETCH }.map { it.name.removeSuffix(" (Dehngerät)") }, { n -> Gym.kind(kind ?: "")?.name == "$n (Dehngerät)" }) { n -> pick("$n (Dehngerät)") }
         }
         Field("Deine Einstellung (Sitz 4, Polster 2 …)", setting, { setting = it })
         BigButton(if (old == null) "Gerät speichern" else "Änderungen speichern", enabled = kind != null && name.isNotBlank() && groups.isNotEmpty() && !busy) {
@@ -240,7 +242,7 @@ private fun ExerciseCard(d: AppData, it: GymItem, expanded: Boolean, toggle: () 
             if (m != null) { MachinePhoto(m.photo, 52.dp); Spacer(Modifier.width(12.dp)) }
             Column(Modifier.weight(1f)) {
                 T(it.title, 16, FontWeight.SemiBold, if (complete) p.muted else p.text)
-                Lbl("${it.sets} × ${it.repLow}–${it.repHigh}" + (it.kg?.let { v -> " · ${v.de(1)} kg" } ?: "") + (m?.setting?.takeIf { s -> s.isNotBlank() }?.let { s -> " · $s" } ?: ""))
+                Lbl((if (it.hold) "${it.sets} × ${it.repLow} Sekunden halten" else "${it.sets} × ${it.repLow}–${it.repHigh}") + (it.kg?.let { v -> " · ${v.de(1)} kg" } ?: "") + (m?.setting?.takeIf { s -> s.isNotBlank() }?.let { s -> " · $s" } ?: ""))
             }
             Row { repeat(it.sets) { j -> Box(Modifier.padding(start = 4.dp).size(10.dp).clip(CircleShape).background(if (j < it.done.size) Good else p.line)) } }
         }
@@ -251,10 +253,15 @@ private fun ExerciseCard(d: AppData, it: GymItem, expanded: Boolean, toggle: () 
                 Lbl("Einstellen"); kk.setup.forEach { s -> T("• $s", 14) }
                 Spacer(Modifier.height(6.dp)); Lbl("So geht's"); kk.how.forEachIndexed { n, s -> T("${n + 1}. $s", 14) }
                 Spacer(Modifier.height(6.dp)); Lbl("Vermeide"); kk.avoid.forEach { s -> T("• $s", 14, color = Low) }
-                Lbl("Langsam und kontrolliert: etwa 2 Sekunden hin, 2–3 Sekunden zurück. Bei Schmerzen abbrechen.")
+                Lbl(if (it.hold) "Bei Schmerzen abbrechen." else "Langsam und kontrolliert: etwa 2 Sekunden hin, 2–3 Sekunden zurück. Bei Schmerzen abbrechen.")
             }
             Gym.last(d, it.key)?.let { l -> Spacer(Modifier.height(6.dp)); Lbl("Letztes Mal (${l.date}): " + l.sets.joinToString(" · ") { s -> "${s.kg.de(1)} kg × ${s.reps}" }) }
-            if (!complete) {
+            if (!complete && it.hold) {
+                Spacer(Modifier.height(10.dp))
+                var left by remember { mutableStateOf(0) }
+                LaunchedEffect(left > 0) { while (left > 0) { delay(1000); left--; if (left == 0) add(GymSet(0.0, it.repLow)) } }
+                BigButton(if (left > 0) "Halten … $left" else "Durchgang ${it.done.size + 1} starten") { if (left == 0) left = it.repLow }
+            } else if (!complete) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (k?.type != "Körpergewicht") Field("kg", kg, { v -> kg = v }, Modifier.weight(1f), KeyboardType.Decimal)
@@ -268,7 +275,7 @@ private fun ExerciseCard(d: AppData, it: GymItem, expanded: Boolean, toggle: () 
             if (it.done.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Lbl(it.done.joinToString(" · ") { s -> "${s.kg.de(1)} × ${s.reps}" }, modifier = Modifier.weight(1f))
+                    Lbl(it.done.joinToString(" · ") { s -> if (it.hold) "${s.reps} s" else "${s.kg.de(1)} × ${s.reps}" }, modifier = Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(p.line).clickable { undo() }.padding(horizontal = 10.dp, vertical = 6.dp)) { T("Rückgängig", 12) }
                 }
             }
