@@ -1,5 +1,5 @@
 import sys, time, litert_lm as L, os
-e=L.Engine("/tmp/m.litertlm",backend=L.CPU(),max_num_tokens=4096,cache_dir="/tmp/c",vision_backend=L.CPU(),max_num_images=1)
+e=L.Engine("/tmp/m.litertlm",backend=L.Backend.CPU(),max_num_tokens=4096,cache_dir="/tmp/c",vision_backend=L.Backend.CPU(),max_num_images=1)
 S0="""Du bist der persönliche Fitness-Helfer in einer App. Du sprichst Deutsch und duzt.
 Regeln:
 - Beantworte genau die Frage. Zuerst die Antwort in einem Satz, dann höchstens drei Sätze Begründung mit den passenden Werten aus DATEN.
