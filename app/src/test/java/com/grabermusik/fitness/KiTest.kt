@@ -63,7 +63,7 @@ class KiTest {
         assertTrue(Ki.isEntry("Notier dass ich spät Pizza hatte")); assertTrue(!Ki.isEntry("Warum war ich so müde")); assertTrue(!Ki.isEntry("Habe ich gut geschlafen?")); assertTrue(!Ki.isEntry("Was soll ich trainieren"))
         assertEquals("14:00–14:30", Ki.quick("Ich habe heute von 14 bis halb 3 geschlafen", data)?.a); assertEquals("82,4", Ki.quick("Ich wiege 82,4", data)?.a)
         assertNull("erfundene Uhrzeit des Modells", Ki.parseAction("AKTION: tagschlaf | 14:00–15:30 | heute", "Ich habe heute von 14 bis halb 3 geschlafen", data))
-        assertEquals("Joggen", Ki.parseAction("AKTION: training | Joggen | 45 | gestern", "Ich war gestern 45 Minuten joggen", data)?.a)
+        assertEquals("Laufen", Ki.parseAction("AKTION: training | Joggen | 45 | gestern", "Ich war gestern 45 Minuten joggen", data)?.a)
         assertNull(Ki.parseAction("AKTION: keine", "Danke dir", data))
     }
 

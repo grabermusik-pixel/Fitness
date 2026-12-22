@@ -146,7 +146,7 @@ Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
             "tagebuch" -> Insights.HABITS.firstOrNull { it.equals(a, true) }?.let { Action("tagebuch", it, date = dt) }
             "beschwerde" -> Symptoms.LIST.firstOrNull { it.equals(a, true) }?.let { Action("beschwerde", it, date = dt) }
             "tagschlaf" -> nap(a)?.takeIf { n -> n.split("–").all { h -> qn.any { it == h.substringBefore(':').toDouble() } || h in q || h.trimStart('0') in q } }?.let { Action("tagschlaf", it, date = dt) }
-            "training" -> p.getOrNull(2)?.filter { it.isDigit() }?.toDoubleOrNull()?.takeIf { v -> v in 1.0..600.0 && qn.any { it == v } && a.length in 3..30 }?.let { Action("training", a, it.roundToInt().toString(), dt) }
+            "training" -> p.getOrNull(2)?.filter { it.isDigit() }?.toDoubleOrNull()?.takeIf { v -> v in 1.0..600.0 && qn.any { it == v } && a.length in 3..30 }?.let { Action("training", sport(a), it.roundToInt().toString(), dt) }
             "oeffnen", "öffnen" -> PAGES.keys.firstOrNull { it.equals(a, true) }?.let { Action("oeffnen", it) }
             else -> null
         }
@@ -154,6 +154,9 @@ Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
     /** Klingt der Satz nach einem Eintrag? Nur dann bekommt das Modell die Eintrag-Anweisung. */
     fun isEntry(q: String): Boolean { val l = q.trim().lowercase()
         return '?' !in l && !Regex("^(warum|wie|was|wann|wieso|soll|kann|darf|welche|bin|ist|habe ich)\\b").containsMatchIn(l) && Regex("\\b(trag|trage|notier|notiere|markier|markiere|schreib|schreibe|speicher|speichere|ich habe|ich hab|ich hatte|ich war|hatte|war|wiege)\\b").containsMatchIn(l) }
+    /** „joggen“ → Laufen: gleiche Namen wie im Rest der App, sonst zählt der Eintrag nicht zu deinen Läufen */
+    private fun sport(a: String): String { val l = a.lowercase()
+        return SPORTS.firstOrNull { it.name.equals(a, true) }?.name ?: when { "jog" in l || "lauf" in l || "gerannt" in l -> "Laufen"; "rad" in l || "fahrrad" in l || "bike" in l -> "Radfahren"; "spazier" in l || "geh" in l || "walk" in l -> "Gehen"; "schwimm" in l -> "Schwimmen"; "kraft" in l || "studio" in l || "gym" in l -> "Krafttraining"; else -> a.replaceFirstChar { it.uppercase() } } }
     private fun nap(s0: String): String? { val s = s0.replace(Regex("halb (\\d{1,2})", RegexOption.IGNORE_CASE)) { "${it.groupValues[1].toInt() - 1}:30" }
         val m = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(?:uhr)?\\s*(?:–|-|bis)\\s*(\\d{1,2})(?::(\\d{2}))?", RegexOption.IGNORE_CASE).find(s) ?: return null
         val (h1, m1, h2, m2) = m.destructured; val a = h1.toInt() * 60 + (m1.toIntOrNull() ?: 0); val b = (h2.toInt() * 60 + (m2.toIntOrNull() ?: 0)).let { if (it <= a && h2.toInt() < 12) it + 720 else it }   // „14 bis halb 3“
