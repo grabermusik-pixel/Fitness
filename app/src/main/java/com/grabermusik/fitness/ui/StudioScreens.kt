@@ -87,9 +87,9 @@ fun StudioScreen(vm: MainVm, d: AppData, nav: Nav) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Meine Geräte", 20, FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(p.accent).clickable { nav.go("geraet:neu") }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                T("+ Gerät fotografieren", 13, FontWeight.SemiBold, p.onAccent) }
+                T("+ Gerät hinzufügen", 13, FontWeight.SemiBold, p.onAccent) }
         }
-        if (d.machines.isEmpty()) Lbl("Fotografiere die Geräte in deinem Studio und wähle aus, was es für ein Gerät ist. Danach plant die App mit genau diesen Geräten, zeigt das Foto im Training und merkt sich deine Gewichte.")
+        if (d.machines.isEmpty()) Lbl("Fotografiere die Geräte in deinem Studio oder nimm Bilder aus deiner Galerie und wähle aus, was es für ein Gerät ist. Danach plant die App mit genau diesen Geräten, zeigt das Foto im Training und merkt sich deine Gewichte.")
         d.machines.forEach { m ->
             val k = Gym.kindOf(m); val l = Gym.last(d, "m:" + m.id)
             CardBox(pad = 12.dp, onClick = { nav.go("geraet:" + m.id) }) {
@@ -133,7 +133,7 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
         scope.launch {
             try {
                 val r = withContext(Dispatchers.Default) { Vision.recognize(target, ready) }
-                if (r == null) { info = "Kein Name am Schild lesbar. Fotografiere das Schild näher oder wähle das Gerät unten aus."; busy = false; return@launch }
+                if (r == null) { info = "Kein Name am Schild lesbar. Nimm ein Bild, auf dem das Schild größer zu sehen ist, oder wähle das Gerät unten aus."; busy = false; return@launch }
                 kind = r.kind ?: "frei"; name = r.name; groups = r.groups; big = r.kind?.let { k -> Gym.kind(k)?.big } ?: r.big; how = r.how
                 info = (if (r.sure < 0.6) "Nicht ganz sicher – bitte prüfen. " else "Erkannt. ") + (r.note ?: "")
             } catch (e: Exception) { info = e.message ?: "Erkennung fehlgeschlagen" }
@@ -144,12 +144,19 @@ fun MachineScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
     LaunchedEffect(ready) { if (ready && photo != null && kind == null) recognize() }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) { photo = "$mid.jpg"; ver++; recognize() } }
     fun shoot() { val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", target); try { cam.launch(uri) } catch (_: Exception) { vm.toast = "Kamera nicht verfügbar" } }
-    LaunchedEffect(Unit) { if (old == null) shoot() }
+    // Systemauswahl für Bilder: die App sieht nur das gewählte Bild und braucht keine Berechtigung
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) scope.launch {
+        if (withContext(Dispatchers.IO) { Vision.import(ctx, uri, target) }) { photo = "$mid.jpg"; ver++; recognize() } else vm.toast = "Das Bild lässt sich nicht öffnen" } }
+    fun choose() { try { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (_: Exception) { vm.toast = "Bildauswahl nicht verfügbar" } }
     Page {
         BackRow("Studio", nav.back)
         Headline(if (old == null) "Neues Gerät" else old.name, 30)
-        Box(Modifier.fillMaxWidth().clickable { shoot() }) { MachinePhoto(photo, 220.dp, Modifier.fillMaxWidth(), ver) }
-        Lbl(if (photo == null) "Tippe auf das Feld, um das Gerät zu fotografieren." else "Tippe auf das Foto, um es neu aufzunehmen.")
+        MachinePhoto(photo, if (photo == null) 120.dp else 220.dp, Modifier.fillMaxWidth(), ver)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (photo == null) BigButton("Fotografieren", Modifier.weight(1f), enabled = !busy) { shoot() } else OutlineButton("Neu fotografieren", Modifier.weight(1f)) { if (!busy) shoot() }
+            OutlineButton("Bild auswählen", Modifier.weight(1f)) { if (!busy) choose() }
+        }
+        if (photo == null) Lbl("Am besten ist der Name auf dem Schild zu lesen.")
         if (photo != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf<Pair<String, () -> Unit>>("Foto drehen" to { Vision.rotate(target); ver++ }, "Erneut erkennen" to { recognize() }).forEach { (t, f) ->
