@@ -170,6 +170,8 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "laufcoach" -> RunCoachScreen(vm, d, nav)
         "herz" -> HeartScreen(d, nav)
         "beschwerden" -> SymptomsScreen(vm, d, nav)
+        "befunde" -> FindingsScreen(d, nav)
+        "befund" -> FindingScreen(vm, d, nav, arg)
         "jetlag" -> JetlagScreen(vm, d, nav)
         "abzeichen" -> BadgesScreen(d, nav)
         "rekorde" -> Page { BackRow("Fitness", nav.back); Headline("Rekorde", 32); RecordsCard(d) }

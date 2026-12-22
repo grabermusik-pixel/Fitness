@@ -563,6 +563,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
             Headline("Was sagen deine langfristigen Gesundheitswerte aus?", 34)
             T("Freu dich über deine Stärken und überleg dir, was du noch verbessern kannst. Kleine Schritte für guten Schlaf, ausgewogene Erholung und regelmäßige Bewegung machen mit der Zeit einen echten Unterschied.", 16, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             if (areas.isEmpty()) Lbl("Nach ein paar Wochen mit Ring und Uhr erscheinen hier deine langfristigen Bereiche.")
+            FindingsLink(d, nav)
             areas.forEach { a ->
                 val bg = when (a.key) { "schlaf" -> Color(0xFF4A4A36); "stress" -> Color(0xFF2B3B4E); else -> Color(0xFF2B4440) }
                 val sc = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))[a.rank]

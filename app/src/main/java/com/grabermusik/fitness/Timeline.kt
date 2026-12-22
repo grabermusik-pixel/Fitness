@@ -36,6 +36,7 @@ object Timeline {
             out += Entry(k, 7 * 60, Kind.KOERPER, "Gewogen", before?.let { p -> (v - p).let { df -> if (kotlin.math.abs(df) < 0.05) "unverändert" else "${if (df > 0) "+" else "−"}${kotlin.math.abs(df).de(1)} kg zur letzten Messung" } } ?: "erste Messung", v.de(1), "kg", "koerper") }
         d.labs.filter { inside(it.date) }.forEach { out += Entry(it.date, null, Kind.KOERPER, it.key, "Laborwert", it.value.de(1) + (it.value2?.let { v -> "/${v.de(0)}" } ?: ""), "", "labor") }
         d.journal.filter { inside(it.key) && it.value.isNotEmpty() }.forEach { (k, v) -> out += Entry(k, null, Kind.TAGEBUCH, v.joinToString(", "), "Tagebuch", route = "tagebuch") }
+        d.findings.filter { inside(it.date) }.forEach { out += Entry(it.date, null, Kind.KOERPER, it.title.ifBlank { it.area }.ifBlank { "Befund" }, "Befund", route = "befund:${it.id}") }
         d.symptoms.filter { inside(it.key) && it.value.isNotEmpty() }.forEach { (k, v) -> out += Entry(k, null, Kind.BESCHWERDEN, v.joinToString(", "), "Beschwerden", route = "beschwerden") }
         return out.filter { filter == "Alles" || it.kind.filter == filter }.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.min ?: -1 })
     }
