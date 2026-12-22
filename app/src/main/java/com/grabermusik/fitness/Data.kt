@@ -131,6 +131,9 @@ data class Workout(
     val note: String? = null,
     val zoneMin: List<Double> = emptyList(),
     val sets: Int? = null,
+    val hr: List<Int> = emptyList(), val hrStep: Int = 0,      // Pulskurve, ein Wert je hrStep Sekunden (0 = Lücke); hrStep −1: keine Messung vorhanden
+    val zones: List<Double> = emptyList(), val zoneLim: List<Int> = emptyList(),   // Minuten in Leicht/Mittel/Intensiv/Höchstleistung und die Pulsgrenzen
+    val azm: Double? = null, val load: Double? = null,         // Zonenminuten und Cardio-Belastung dieses Trainings
 )
 
 @Serializable

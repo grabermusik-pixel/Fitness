@@ -79,6 +79,29 @@ fun TrainingStart(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
     }
 }
 
+private val ZoneColors = listOf(androidx.compose.ui.graphics.Color(0xFF63C3F2), androidx.compose.ui.graphics.Color(0xFF7ACF7F), androidx.compose.ui.graphics.Color(0xFFF2B84B), androidx.compose.ui.graphics.Color(0xFFE57368))
+
+/** Pulskurve eines Trainings, in der Farbe der jeweiligen Zone. Antippen zeigt Uhrzeit und Puls. */
+@Composable
+private fun WorkoutPulse(w: Workout) {
+    val p = LocalPal.current; val v = w.hr.filter { it > 0 }
+    val lo = (v.min() - 8).toFloat(); val hi = (maxOf(v.max() + 8, (w.zoneLim.firstOrNull() ?: 0) + 5)).toFloat(); val n = (w.hr.size - 1).coerceAtLeast(1)
+    fun clock(i: Int) = java.time.Instant.ofEpochMilli(w.start + i * w.hrStep * 1000L).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
+    Row {
+        ScrubBox(w.hr.mapIndexed { i, x -> if (x > 0) i.toFloat() / n else null }, { i -> clock(i) + " · ${w.hr[i]} bpm" }, Modifier.weight(1f).height(170.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                fun y(b: Float) = size.height * (1 - (b - lo) / (hi - lo)); fun x(i: Int) = size.width * i / n
+                w.zoneLim.forEachIndexed { i, l -> if (l > lo && l < hi) drawLine(ZoneColors[i + 1].copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, y(l.toFloat())), androidx.compose.ui.geometry.Offset(size.width, y(l.toFloat())), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f, 10f))) }
+                val pts = w.hr.withIndex().filter { it.value > 0 }
+                pts.zipWithNext().forEach { (a, b) -> if ((b.index - a.index) * w.hrStep <= 360) drawLine(ZoneColors[w.zoneLim.count { (a.value + b.value) / 2 >= it }.coerceAtMost(3)], androidx.compose.ui.geometry.Offset(x(a.index), y(a.value.toFloat())), androidx.compose.ui.geometry.Offset(x(b.index), y(b.value.toFloat())), 2.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) }
+            }
+        }
+        Column(Modifier.height(170.dp).padding(start = 6.dp), verticalArrangement = Arrangement.SpaceBetween) { Lbl("${hi.toInt()}"); Lbl("${lo.toInt()}") }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 30.dp)) { Lbl(clock(0), modifier = Modifier.weight(1f)); Lbl(clock(n)) }
+    if (w.zoneLim.size == 3) { Spacer(Modifier.height(4.dp)); Lbl("Mittel ab ${w.zoneLim[0]}, Intensiv ab ${w.zoneLim[1]}, Höchstleistung ab ${w.zoneLim[2]} bpm", color = p.muted) }
+}
+
 @Composable
 fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
     val p = LocalPal.current
@@ -105,7 +128,19 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
             }
             w.sets?.let { Spacer(Modifier.height(10.dp)); Lbl("$it " + when (sportDef(w.sport)?.counter) { "Runde" -> "Runden"; "Route" -> "Routen"; "Abfahrt" -> "Abfahrten"; "Loch" -> "Löcher"; else -> "Sätze" }) }
         }
-        if (w.zoneMin.isNotEmpty()) CardBox(pad = 14.dp) {
+        if (w.hr.count { it > 0 } >= 3) CardBox(pad = 16.dp) {
+            T("Puls im Verlauf", 17, FontWeight.SemiBold); Spacer(Modifier.height(10.dp)); WorkoutPulse(w)
+        }
+        if (w.zones.size == 4) CardBox(pad = 16.dp) {
+            val sum = w.zones.sum().coerceAtLeast(0.1)
+            T("Zeit in jeder Zone", 17, FontWeight.SemiBold)
+            w.zones.indices.reversed().forEach { i -> Spacer(Modifier.height(12.dp))
+                T("${Pulse.NAMES[i]} · ${(w.zones[i] / sum * 100).roundToInt()} % · ${w.zones[i].roundToInt()} Min.", 14, FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp)); Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(p.line2)) { Box(Modifier.fillMaxWidth((w.zones[i] / sum).toFloat().coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(ZoneColors[i])) } }
+            Spacer(Modifier.height(14.dp))
+            Row { listOf(w.azm to "Zonenminuten", w.load to "Cardio-Belastung").forEach { (v, l) -> Column(Modifier.weight(1f)) { T(v?.roundToInt()?.toString() ?: "–", 20, FontWeight.SemiBold); Lbl(l) } } }
+        }
+        else if (w.zoneMin.isNotEmpty()) CardBox(pad = 14.dp) {
             Lbl("Minuten in Pulszonen"); Spacer(Modifier.height(8.dp))
             val cols = listOf(p.line2, p.blue2, p.blue, p.accent, p.warn)
             Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { w.zoneMin.forEachIndexed { i, m -> if (m > 0) Box(Modifier.weight(m.toFloat()).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(cols[i.coerceAtMost(4)])) } }

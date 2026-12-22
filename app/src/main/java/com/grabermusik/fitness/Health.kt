@@ -679,10 +679,29 @@ class HealthRepo(private val ctx: Context) {
             }
         }
 
+        // Pulskurve und Zonen je Training: die Uhr zählt, der Ring nur, wenn sie nichts gemessen hat. Neue Trainings werden 2 Tage lang
+        // nachgeladen (die Uhr überträgt oft verspätet), ältere nur einmal.
+        val curves = HashMap<String, Workout>()
+        safe(errors, "Trainingspuls") {
+            val now = System.currentTimeMillis(); val had = store.value.workouts.associateBy { it.id }
+            val list = (store.value.workouts.filter { !it.id.startsWith("hc-") } + hcWorkouts).filter { it.start >= startI.toEpochMilli() && it.durationMin >= 3 }
+            val open = list.filter { w -> val o = had[w.id]; o == null || o.hrStep == 0 || o.durationMin != w.durationMin || now - w.start < 2 * 86_400_000L }
+            open.sortedByDescending { it.start }.take(30).forEach { w ->
+                val end = w.start + (w.durationMin * 60_000).toLong()
+                val recs = read(HeartRateRecord::class, Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(end), origin(s, "Puls"))
+                fun smp(ring: Boolean) = recs.filter { it.metadata.dataOrigin.packageName.contains("ouraring", true) == ring }.flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }
+                val k = Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate().toString()
+                val rest = (0L..14L).firstNotNullOfOrNull { n -> dateMinus(k, n).let { x -> days[x]?.restingHr ?: store.value.days[x]?.let { it.restingHr ?: it.oRhr } }?.takeIf { it in 30.0..110.0 } } ?: 60.0
+                val r = Pulse.of(smp(false), w.start, end, rest, Insights.hrMax(s)) ?: Pulse.of(smp(true), w.start, end, rest, Insights.hrMax(s))
+                if (r != null) curves[w.id] = Pulse.apply(w, r) else if (had[w.id]?.hrStep ?: 0 <= 0) curves[w.id] = w.copy(hrStep = -1)
+            }
+        }
+
         store.update { old ->
+            val byId = old.workouts.associateBy { it.id }
             val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() }
             val rpe = old.workouts.associate { it.id to it.rpe }
-            val merged = WorkoutMerge.dedupe(keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) })
+            val merged = WorkoutMerge.dedupe((keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) }).map { Pulse.keep(it, curves[it.id] ?: byId[it.id]) })
             // Ist ein einzelner Abruf fehlgeschlagen (Health Connect bremst manchmal), bleiben die bisherigen Werte stehen statt zu verschwinden
             fun failed(w: String) = errors.any { it.startsWith("$w:") }
             fun keepOld(k: String, v: Day): Day { val o = old.days[k] ?: return v; var x = v
