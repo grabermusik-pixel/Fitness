@@ -10,6 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: |
+          set +e
           mkdir -p /tmp/out; df -h / | tail -1 > /tmp/out/log.txt; free -m >> /tmp/out/log.txt
           curl -sSL -o /tmp/m.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm; ls -l /tmp/m.litertlm >> /tmp/out/log.txt; sha256sum /tmp/m.litertlm >> /tmp/out/log.txt
           curl -sI https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm | grep -i "x-repo-commit\|x-linked" >> /tmp/out/log.txt
