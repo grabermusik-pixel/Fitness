@@ -699,9 +699,11 @@ class HealthRepo(private val ctx: Context) {
 
         store.update { old ->
             val byId = old.workouts.associateBy { it.id }
-            val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() }
+            // Abruf fehlgeschlagen (Health Connect bremst oder Freigabe fehlt): bisherige Trainings behalten statt löschen
+            val lost = errors.any { it.startsWith("Trainings:") }; val got = hcWorkouts.map { it.id }.toSet()
+            val keep = old.workouts.filter { !it.id.startsWith("hc-") || it.start < startI.toEpochMilli() || (lost && it.id !in got) }
             val rpe = old.workouts.associate { it.id to it.rpe }
-            val merged = WorkoutMerge.dedupe((keep + hcWorkouts.map { it.copy(rpe = rpe[it.id]) }).map { Pulse.keep(it, curves[it.id] ?: byId[it.id]) })
+            val merged = WorkoutMerge.dedupe((keep + hcWorkouts.map { w -> val o = byId[w.id]; w.copy(rpe = rpe[w.id], kcal = w.kcal ?: o?.kcal, distanceKm = w.distanceKm ?: o?.distanceKm, avgHr = w.avgHr ?: o?.avgHr, maxHr = w.maxHr ?: o?.maxHr) }).map { Pulse.keep(it, curves[it.id] ?: byId[it.id]) })
             // Ist ein einzelner Abruf fehlgeschlagen (Health Connect bremst manchmal), bleiben die bisherigen Werte stehen statt zu verschwinden
             fun failed(w: String) = errors.any { it.startsWith("$w:") }
             fun keepOld(k: String, v: Day): Day { val o = old.days[k] ?: return v; var x = v
