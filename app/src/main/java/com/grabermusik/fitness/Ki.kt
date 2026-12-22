@@ -1,5 +1,6 @@
 package com.grabermusik.fitness
 
+import com.grabermusik.fitness.ui.currentWeight
 import com.grabermusik.fitness.ui.metricDefs
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
