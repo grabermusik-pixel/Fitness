@@ -61,10 +61,23 @@ object Insights {
         val hrv7 = (0L..6L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
         val hrv28 = (0L..27L).mapNotNull { Eff(data.settings, data).hrv(d(data, it)) }.avg()
         val tired = hrv7 != null && hrv28 != null && hrv7 < hrv28 * 0.9
+        // „Überlastet“ heißt: viel trainiert UND der Körper zeigt es. Viel Training allein ist noch keine Überlastung.
+        val rhr7 = (0L..6L).mapNotNull { Eff(data.settings, data).rhr(d(data, it)) }.avg()
+        val rhr28 = (0L..27L).mapNotNull { Eff(data.settings, data).rhr(d(data, it)) }.avg()
+        val form3 = (0L..2L).mapNotNull { d(data, it).form?.toDouble() }.avg()
+        val form28 = (3L..27L).mapNotNull { d(data, it).form?.toDouble() }.takeIf { it.size >= 5 }?.avg()
+        val signs = listOfNotNull(
+            "deine HRV sinkt".takeIf { tired },
+            "dein Ruhepuls steigt".takeIf { rhr7 != null && rhr28 != null && rhr7 > rhr28 + 2 },
+            "deine Tagesform lässt nach".takeIf { form3 != null && (form3 < 60 || (form28 != null && form3 < form28 - 8)) },
+            "das Health Radar zeigt Belastung".takeIf { strained })
+        val seen = if (signs.size > 1) signs.dropLast(1).joinToString(", ") + " und " + signs.last() else signs.firstOrNull()
+        val known = hrv7 != null || rhr7 != null || form3 != null
         val (name, text) = when {
             ratio == null -> "Aufbau" to "Noch zu wenig Trainingsdaten. Nach etwa zwei Wochen mit Training gibt es einen Zustand."
-            ratio > 1.5 -> "Überlastung" to "Deine Belastung der letzten 7 Tage liegt weit über deinem Schnitt. Plane Ruhetage ein."
-            ratio > 1.15 && tired -> "Angestrengt" to "Du trainierst viel, deine HRV sinkt aber. Der Körper kommt mit der Erholung nicht nach."
+            ratio > 1.5 && seen != null -> "Überlastung" to "Deine Belastung der letzten 7 Tage liegt weit über deinem Schnitt, und $seen. Plane Ruhetage ein."
+            ratio > 1.5 -> "Viel trainiert" to "Deine Belastung der letzten 7 Tage liegt weit über deinem Schnitt. " + (if (known) "Dein Körper hält bisher gut mit. Ein ruhiger Tag hilft, dass das so bleibt." else "Ob dein Körper mithält, zeigen die nächsten Nächte.")
+            ratio > 1.15 && seen != null -> "Angestrengt" to "Du trainierst viel, aber $seen. Der Körper kommt mit der Erholung nicht nach."
             ratio > 1.15 -> "Produktiv" to "Mehr Belastung als üblich und der Körper hält mit – so wird deine Form besser."
             ratio >= 0.85 -> "Halten" to "Belastung wie gewohnt. Deine Form bleibt stabil."
             strained && ratio < 0.85 -> "Erholung" to "Weniger Belastung als üblich – das passt, solange das Health Radar Anzeichen von Belastung zeigt. Erst wieder steigern, wenn die Werte ruhig sind."

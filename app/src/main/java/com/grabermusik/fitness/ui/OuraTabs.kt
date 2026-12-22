@@ -234,7 +234,9 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
 /** Offene Hinweise, neuester zuerst. Die Startseite zeigt immer nur ein Hauptthema. */
 private fun openHints(d: AppData): List<HomeHint> {
     val now = System.currentTimeMillis()
-    return d.hints.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
+    // Eine Warnung vor Überlastung verschwindet, sobald sie nicht mehr zutrifft
+    val over = d.hints.any { it.title == "Du bist überlastet" } && Insights.status(d).name == "Überlastung"
+    return d.hints.filter { h -> (h.title != "Du bist überlastet" || over) }.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
         .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
         .sortedByDescending { it.at }
 }

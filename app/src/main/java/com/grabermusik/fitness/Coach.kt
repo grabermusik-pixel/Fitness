@@ -139,6 +139,7 @@ object Coach {
         // Training
         when (st.name) {
             "Überlastung", "Angestrengt" -> out += Rec("ruhetag", "Heute Ruhetag oder locker", "Deine Belastung liegt deutlich über dem Gewohnten. Spaziergang statt Training.", "Trainingszustand: ${st.name}", 0.95, "belastung")
+            "Viel trainiert" -> out += Rec("ruhetag", if (t.form != null && t.form >= 70) "Viel trainiert, aber gut erholt" else "Viel trainiert", st.text, "Trainingszustand: Viel trainiert", 0.6, "belastung")
             "Abbau" -> out += Rec("mehrtraining", "Eine Einheit mehr diese Woche", "Du trainierst weniger als sonst. 30 Minuten locker reichen, um die Form zu halten.", "Trainingszustand: Abbau", 0.6, "belastung")
             else -> {}
         }
