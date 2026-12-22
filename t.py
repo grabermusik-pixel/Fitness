@@ -1,37 +1,41 @@
 import sys, time, litert_lm as L, os
 e=L.Engine("/tmp/m.litertlm",backend=L.Backend.CPU(),max_num_tokens=4096,cache_dir="/tmp/c",vision_backend=L.Backend.CPU(),max_num_images=1)
-S0="""Du bist der persönliche Fitness-Helfer in einer App. Du sprichst Deutsch und duzt.
+S0="""Du bist der persönliche Fitness-Helfer in einer App. Du sprichst natürliches Deutsch und duzt.
 Regeln:
-- Beantworte genau die Frage. Zuerst die Antwort in einem Satz, dann höchstens drei Sätze Begründung mit den passenden Werten aus DATEN.
-- Benutze nur Werte aus DATEN und schreibe sie so ab, wie sie dort stehen. Rechne nicht selbst. Fehlt ein Wert, sage das.
-- Übernimm die Einschätzung in Klammern (besser, schlechter, wie üblich). Was die App unter EMPFEHLUNG sagt, ist richtig: erkläre es, widersprich nicht.
-- „läuft noch“ heißt: Der Tag ist nicht zu Ende. Nenne solche Werte nicht als Problem.
+- Beantworte genau die Frage in höchstens drei kurzen Sätzen. Der erste Satz ist die Antwort, danach der wichtigste Grund.
+- Nenne nur ein bis zwei passende Werte aus DATEN und schreibe sie genau ab. Rechne nicht selbst. Fehlt ein Wert, sage das.
+- Was unter EMPFEHLUNG steht, gilt: erkläre es, widersprich nicht.
+- „läuft noch“ heißt: Der Tag ist nicht zu Ende. Solche Werte sind kein Problem und nicht mit ganzen Tagen vergleichbar.
+- Fragt der Nutzer etwas Allgemeines, antworte allgemein und ohne Werte.
 - Keine Diagnosen. Bei starken oder anhaltenden Beschwerden rate zum Arzt.
-- Keine Überschriften, keine Listen, keine Sternchen."""
-A="""
-Der Nutzer will etwas eintragen. Schreibe einen kurzen Satz und danach als letzte Zeile genau eine Aktion in dieser Form:
-AKTION: gewicht | Zahl in kg | heute
-AKTION: tagebuch | Alkohol, Koffein nach 14 Uhr, Spät gegessen, Sauna oder Reise | heute
-AKTION: beschwerde | Kopfschmerzen, Erkältung, Fieber oder Müdigkeit | heute
-AKTION: training | Sportart | Minuten | heute
-Statt heute kann auch gestern stehen."""
+- Keine Klammern, keine Listen, keine Sternchen."""
+A="""Du trägst in einer Fitness-App ein, was der Nutzer sagt. Antworte nur mit einer Zeile in genau einer dieser Formen:
+AKTION: gewicht | Zahl in kg | Tag
+AKTION: tagebuch | Eintrag | Tag
+AKTION: beschwerde | Beschwerde | Tag
+AKTION: tagschlaf | HH:MM–HH:MM | Tag
+AKTION: training | Sportart | Minuten | Tag
+AKTION: keine
+Einträge fürs Tagebuch: Alkohol, Koffein nach 14 Uhr, Spät gegessen, Bildschirm im Bett, Training am Abend, Auftritt / lange Nacht, Stress bei der Arbeit, Meditation, Sauna, Draußen gewesen, Reise, Krank.
+Beschwerden: Erkältung, Halsschmerzen, Kopfschmerzen, Müdigkeit, Fieber, Gliederschmerzen, Magen-Darm, Allergie, Migräne, Rückenschmerzen.
+Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
 D="""DATEN
 [Jetzt]
 Dienstag, 22. Dezember, 11:05 Uhr
-[EMPFEHLUNG der App]
-Heute einen Gang runter: Gestern war anstrengend (Belastung 14,1, sonst 9,3) – heute ruhiger. Lockere Bewegung statt hartem Training.
+[EMPFEHLUNG]
+Heute einen Gang runter: Gestern war anstrengend, Belastung 14,1 statt sonst 9,3. Lockere Bewegung statt hartem Training.
 [Werte]
-Tagesform: heute 75 (wie üblich), gestern 68, üblich 72
-Schlaf: letzte Nacht 5:52 Std. (schlechter als üblich), Nacht davor 7:10 Std., üblich 6:48 Std.
-Ruhepuls: letzte Nacht 54 bpm (etwas schlechter als üblich), üblich 52 bpm
-HRV: letzte Nacht 48 ms (wie üblich), üblich 50 ms
-Stress: heute 20 min (läuft noch), gestern 143 min (schlechter als üblich), üblich 88 min
-Schritte: heute 900 (läuft noch), gestern 14.200 (besser als üblich), üblich 9.800
+Tagesform: heute 75, das ist wie üblich. Gestern 68, üblich 72.
+Schlaf: letzte Nacht 5:52 Std., das ist schlechter als üblich. Nacht davor 7:10 Std., üblich 6:48 Std.
+Ruhepuls: letzte Nacht 54 bpm, das ist schlechter als üblich. Üblich 52 bpm.
+HRV: letzte Nacht 48 ms, das ist wie üblich. Üblich 50 ms.
+Stress: heute bisher 20 min, läuft noch. Gestern 143 min, das ist schlechter als üblich. Üblich 88 min.
+Schritte: heute bisher 900, läuft noch. Gestern 14.200, das ist besser als üblich. Üblich 9.800.
 [Letzte Trainings]
 21.12.: Krafttraining 62 min, Puls 128
 19.12.: Laufen 35 min, 5,8 km, Puls 146
-[Schlafenszeit heute]
-22:40 bis 23:20. Letzte Nacht war kurz, früher schlafen holt das auf.
+[Empfohlene Schlafenszeit für heute Abend]
+zwischen 22:40 und 23:20 einschlafen. Letzte Nacht war kurz, früher schlafen holt das auf.
 
 FRAGE
 """
@@ -40,7 +44,7 @@ def ask(s,q,parts=None):
     r=c.send_message(D+q if parts is None else {"role":"user","content":parts}); print("F:",q,"\nA:","".join(x.get("text","") for x in r["content"]),"\n(%.1fs)"%(time.time()-t),flush=True)
 for q in ["Was soll ich heute trainieren?","Warum bin ich so müde?","Wie habe ich geschlafen?","Bin ich überlastet?","Wann soll ich heute ins Bett?","Wie viele Schritte hatte ich gestern?","Wie war mein Blutdruck?","Kann ich heute Intervalle laufen?","Was ist gut für den Muskelaufbau?"]: ask(S0,q)
 print("---- Einträge")
-for q in ["Trag bitte für gestern Alkohol ein","Ich war gestern 45 Minuten joggen","Notier Kopfschmerzen","Schreib auf dass ich heute in der Sauna war"]: ask(S0+A,q)
+for q in ["Trag bitte für gestern Alkohol ein","Ich war gestern 45 Minuten joggen","Notier Kopfschmerzen","Schreib auf dass ich heute in der Sauna war","Ich habe heute von 14 bis halb 3 geschlafen","Ich wiege 82,4","Hatte gestern spät noch Pizza","Danke dir"]: ask(A,"x",None if False else [{"type":"text","text":q}]); print("  ^",q)
 print("---- Bild")
 from PIL import Image, ImageDraw
 im=Image.new("RGB",(768,768),(120,120,120)); d=ImageDraw.Draw(im); d.rectangle((200,300,560,420),fill=(20,20,20)); d.rectangle((200,100,260,700),fill=(60,60,60)); d.text((300,600),"LEG PRESS",fill=(255,255,255)); im.save("/tmp/b.jpg")
