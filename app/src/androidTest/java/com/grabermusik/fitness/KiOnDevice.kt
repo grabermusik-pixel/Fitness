@@ -30,5 +30,8 @@ class KiOnDevice {
         org.junit.Assert.assertEquals(2, files.size); org.junit.Assert.assertTrue(read, Care.rules(Finding("x", "", report = read)).size == 1 && Care.grade(read) == 2 && Care.narrow(read))
         val g = java.io.File(c.cacheDir, "g.jpg"); org.junit.Assert.assertTrue(Vision.import(c, img, g))
         val find = Finding("f1", d(4), "Rücken", "MRT Lendenwirbelsäule", files, read, "", emptyList())
-        Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))).let { x -> x.copy(gymPlan = Gym.plan(x, emptyList(), "Muskelaufbau", 45)) } }; Thread.sleep(4000) }
+        Store.get(c).update { Scores.recomputeAll(a.copy(findings = listOf(find))).let { x -> val st = System.currentTimeMillis() - 7_200_000L; val sm = (0 until 33 * 12).map { i -> val m = i / 12.0
+                st + i * 5000L to (if (m < 5) 85 + 25 * kotlin.math.sin(m * 3) else if (m < 32) 98 + (m - 5) * 1.4 + 2 * kotlin.math.sin(m * 7) else 120.0 - (m - 32) * 14).toInt() }
+                val rad = Pulse.apply(Workout("hc-rad", "Indoor-Rad", st, 33.0, kcal = 139.0, source = "Pixel Watch (Fitbit)"), Pulse.of(sm, st, st + 33 * 60_000L, 69.0, 186.0)!!)
+                x.copy(workouts = listOf(rad) + x.workouts) }.let { x -> x.copy(gymPlan = Gym.plan(x, emptyList(), "Muskelaufbau", 45)) } }; Thread.sleep(4000) }
 }
