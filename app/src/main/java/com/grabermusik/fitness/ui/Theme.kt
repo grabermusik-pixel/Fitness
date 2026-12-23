@@ -80,14 +80,51 @@ fun Modifier.rise(i: Int): Modifier = composed {
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed) 0.97f else 1f, Spring, label = "press")
-    Column(modifier.fillMaxWidth().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(26.dp))
+    Column(modifier.then(CardMark).fillMaxWidth().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(26.dp))
         .background(Brush.verticalGradient(listOf(lerp(p.card, Color.White, if (p.dark) 0.035f else 0f), p.card)))
         .then(if (border != null) Modifier.border(1.5.dp, border, RoundedCornerShape(26.dp)) else Modifier)
         .then(if (onClick != null) Modifier.clickable(src, null, onClick = onClick) else Modifier).padding(pad), content = content)
 }
 
+/** Breite, die einer Seite zur Verfügung steht (ohne Menüleiste). Ab 600 dp – aufgeklapptes Fold – gibt es zwei Spalten. */
+val LocalPane = compositionLocalOf { 0.dp }
+val WIDE = 600.dp
+
+/** Kennzeichnet Karten, damit eine breite Seite sie nebeneinander legen kann */
+private object CardMark : androidx.compose.ui.layout.ParentDataModifier { override fun androidx.compose.ui.unit.Density.modifyParentData(parentData: Any?): Any? = parentData ?: CardMark }
+private class AlignMark(val h: Alignment.Horizontal) : androidx.compose.ui.layout.ParentDataModifier { override fun androidx.compose.ui.unit.Density.modifyParentData(parentData: Any?): Any? = this@AlignMark }
+private object WideScope : ColumnScope {
+    override fun Modifier.weight(weight: Float, fill: Boolean) = this
+    override fun Modifier.align(alignment: Alignment.Horizontal) = this.then(AlignMark(alignment))
+    override fun Modifier.alignBy(alignmentLine: androidx.compose.ui.layout.VerticalAlignmentLine) = this
+    override fun Modifier.alignBy(alignmentLineBlock: (androidx.compose.ui.layout.Measured) -> Int) = this
+}
+/** Aufeinanderfolgende Karten in zwei Spalten, alles andere (Titel, Auswahl, Knöpfe) über die ganze Breite */
+@Composable private fun WideColumns(gap: Dp, content: @Composable ColumnScope.() -> Unit) = androidx.compose.ui.layout.Layout({ WideScope.content() }) { ms, c ->
+    val g = gap.roundToPx(); val w = c.maxWidth; val cw = (w - g) / 2; val y = intArrayOf(0, 0)
+    val put = ms.mapIndexed { i, m ->
+        val card = m.parentData === CardMark
+        // eine einzelne Karte zwischen zwei Überschriften darf die ganze Breite nutzen
+        val alone = card && ms.getOrNull(i - 1)?.parentData !== CardMark && ms.getOrNull(i + 1)?.parentData !== CardMark
+        if (card && !alone) { val pl = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = cw)); val k = if (y[0] <= y[1]) 0 else 1
+            val at = Triple(pl, k * (cw + g), y[k]); if (pl.height > 0) y[k] += pl.height + g; at }
+        else { val pl = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = w)); val top = maxOf(y[0], y[1]); val h = (m.parentData as? AlignMark)?.h
+            val at = Triple(pl, h?.align(pl.width, w, layoutDirection) ?: 0, top); if (pl.height > 0) { y[0] = top + pl.height + g; y[1] = y[0] }; at }
+    }
+    layout(w, maxOf(y[0], y[1])) { put.forEach { (pl, x, t) -> pl.placeRelative(x, t) } }
+}
+/** Hauptseiten: zugeklappt untereinander, aufgeklappt links das Wichtigste, rechts die Karten – jede Seite rollt für sich */
+@Composable fun TwoPane(left: @Composable ColumnScope.() -> Unit, right: @Composable ColumnScope.() -> Unit) {
+    val w = LocalPane.current
+    if (w >= WIDE) Row(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalPane provides w / 2) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = left)
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = right) } }
+    else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { left(); right() }
+}
+
 @Composable fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    if (LocalPane.current >= WIDE) Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) { WideColumns(12.dp, content) }
+    else Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 
 @Composable fun Ring(progress: Float, color: Color, size: Dp, stroke: Dp, track: Color = LocalPal.current.line, start: Float = -90f, sweep: Float = 360f, content: @Composable BoxScope.() -> Unit = {}) {
     var shown by remember { mutableStateOf(false) }

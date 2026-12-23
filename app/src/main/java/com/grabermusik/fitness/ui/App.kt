@@ -56,11 +56,13 @@ fun FitnessApp(vm: MainVm, act: Actions) {
         MaterialTheme(colorScheme = scheme) {
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 if (!data.settings.onboarded) Onboarding(vm, data, act) else Shell(vm, data, act)
-                val t = vm.toast
+                val t = vm.toast; val undo = vm.undo?.takeIf { it.first == t }?.second
                 AnimatedVisibility(t != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp, start = 20.dp, end = 20.dp), enter = slideInVertically { it } + fadeIn(), exit = fadeOut()) {
-                    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(pal.text).padding(horizontal = 16.dp, vertical = 12.dp)) { T(t ?: "", 14, color = pal.bg) }
+                    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(pal.text).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { T(t ?: "", 14, color = pal.bg, modifier = Modifier.weight(1f, fill = false))
+                            if (undo != null) T("Rückgängig", 14, FontWeight.Bold, pal.bg, Modifier.padding(start = 12.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, pal.bg.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).clickable { vm.undo = null; vm.toast = null; undo() }.padding(horizontal = 12.dp, vertical = 8.dp)) } }
                 }
-                LaunchedEffect(t) { if (t != null) { delay(3500); vm.toast = null } }
+                LaunchedEffect(t, undo) { if (t != null) { delay(if (undo != null) 7000 else 3500); vm.toast = null; vm.undo = null } }
             }
         }
     }
@@ -70,23 +72,36 @@ fun FitnessApp(vm: MainVm, act: Actions) {
 fun Shell(vm: MainVm, d: AppData, act: Actions) {
     val p = LocalPal.current
     var tab by rememberSaveable { mutableStateOf("heute") }
-    val stack = remember { mutableStateListOf<String>() }
+    // Offene Seiten überstehen auch das Auf- und Zuklappen; jede Seite merkt sich ihre Stelle
+    val stack = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver({ it.toList() }, { mutableStateListOf<String>().apply { addAll(it) } })) { mutableStateListOf<String>() }
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val tops = remember { mutableStateMapOf<String, Int>() }
+    fun tabKey(k: String) = "tab-$k-${tops[k] ?: 0}"
+    fun pop() { if (stack.isNotEmpty()) { val k = "${stack.size}-${stack.last()}"; stack.removeAt(stack.lastIndex); holder.removeState(k) } }
+    fun popAll() { while (stack.isNotEmpty()) pop() }
     // „napfrage:Datum“ öffnet das Eingabefenster für den Tagschlaf statt einer Seite
-    fun openRoute(r: String): Boolean { if (r.startsWith("napfrage")) { vm.napAsk = r.substringAfter(':', "").ifBlank { today() }; return true }; return false }
-    LaunchedEffect(vm.route) { vm.route?.let { if (!openRoute(it)) { stack.clear(); stack.add(it) }; vm.route = null } }
+    fun openRoute(r: String): Boolean { if (r.startsWith("napfrage")) { vm.napAsk = r.substringAfter(':', "").ifBlank { today() }; return true }
+        if (r == "neu") { vm.plusOpen = true; return true }
+        if (r.startsWith("wert:")) { vm.detail = r.substringAfter(':'); return true }
+        return false }
+    LaunchedEffect(vm.route) { vm.route?.let { if (!openRoute(it)) { popAll(); stack.add(it) }; vm.route = null } }
     vm.napAsk?.let { k -> NapConfirmDialog(vm, d, k) { vm.napAsk = null } }
-    val nav = remember { Nav(go = { if (!openRoute(it)) stack.add(it) }, back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }, tab = { tab = it; stack.clear() }) }
+    val nav = remember { Nav(go = { if (!openRoute(it)) stack.add(it) }, back = { pop() },
+        // Tippen auf den schon offenen Reiter springt nach oben
+        tab = { if (tab == it && stack.isEmpty()) { holder.removeState(tabKey(it)); tops[it] = (tops[it] ?: 0) + 1 }; tab = it; popAll() }) }
     BackHandler(enabled = stack.isNotEmpty()) { nav.back() }
     val route = stack.lastOrNull() ?: tab
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val content: @Composable (Modifier) -> Unit = { m ->
-        CompositionLocalProvider(LocalOpen provides { k: String -> vm.detail = k }) {
-            AnimatedContent(route, m, transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 14 }) togetherWith fadeOut(tween(140)) }, label = "nav") { r ->
-                Box(Modifier.fillMaxSize()) { Route(r, vm, d, act, nav) }
+        val pane = LocalConfiguration.current.screenWidthDp.dp - (if (wide) 88.dp else 0.dp)
+        CompositionLocalProvider(LocalOpen provides { k: String -> vm.detail = k }, LocalPane provides pane) {
+            AnimatedContent((if (stack.isEmpty()) tabKey(tab) else "${stack.size}-$route") to route, m, contentKey = { it.first }, transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 14 }) togetherWith fadeOut(tween(140)) }, label = "nav") { (k, r) ->
+                holder.SaveableStateProvider(k) { Box(Modifier.fillMaxSize()) { Route(r, vm, d, act, nav) } }
             }
         }
     }
     vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
+    if (vm.plusOpen) PlusSheet(nav) { vm.plusOpen = false }
     if (vm.coachOpen) CoachSheet(vm, d, nav, act)
     // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
     val bubble = stack.isEmpty() || route.substringBefore(':') in setOf("form", "schlaf", "belastung", "stress", "koerper", "herz", "bioalter", "rhythmus", "monitor", "analyse", "verlauf", "aktivitaet", "plan")
@@ -104,6 +119,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
                     Column(Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { nav.tab(k) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         GlyphIcon(g, if (on) p.text else p.muted, 24.dp, filled = on && g != Glyph.SUN && g != Glyph.RUN); T(l, 11, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.text else p.muted, maxLines = 1) } }
                 Spacer(Modifier.weight(1f))
+                TabItem("Suche", Icons.Filled.Search, route == "suche", Modifier.width(80.dp)) { nav.go("suche") }
                 TabItem("Mehr", Icons.Filled.Settings, route == "einstellungen", Modifier.width(80.dp)) { nav.go("einstellungen") }
             }
             Box(Modifier.weight(1f).nestedScroll(scroll)) { content(Modifier.fillMaxSize()); if (bubble) coachBtn(Modifier.align(Alignment.BottomEnd).padding(20.dp)) }
@@ -158,6 +174,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "plan" -> PlanScreen(vm, d, nav)
         "erfolge" -> Achievements(d, nav)
         "sportarten" -> SportsScreen(vm, d, nav)
+        "suche" -> SearchScreen(d, nav)
         "einstellungen" -> SettingsScreen(vm, d, nav)
         "darstellung" -> DisplayScreen(vm, d, nav)
         "hinweise" -> NotifScreen(vm, d, act, nav)

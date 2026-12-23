@@ -4,6 +4,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -133,12 +134,17 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
     val (head, why) = remember(d) { Daily.targetText(d) }
     Box(Modifier.fillMaxSize()) {
         Scene(t.form, Modifier.align(Alignment.TopCenter), height = 820.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // Nach unten ziehen gleicht ab
+        var pulled by remember { mutableStateOf(false) }; LaunchedEffect(vm.syncing) { if (!vm.syncing) pulled = false }
+        @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(pulled, { vm.sync(); pulled = vm.syncing; if (!vm.syncing) pulled = false }, Modifier.fillMaxSize()) {
+        TwoPane({
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("☰", 26, color = Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("einstellungen") }.padding(6.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(dateText(d.day(today()).carry), 14, color = Color.White.copy(alpha = 0.85f)); SyncLine(vm, d) }
                 WatchBattery(d)
-                T("+", 28, FontWeight.Light, Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("nachtragen:Messwert") }.padding(horizontal = 10.dp))
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable { nav.go("suche") }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, "Suchen", tint = Color.White, modifier = Modifier.size(22.dp)) }
+                T("+", 28, FontWeight.Light, Color.White, modifier = Modifier.clip(CircleShape).clickable { nav.go("neu") }.padding(horizontal = 10.dp))
             }
             // Wertekreise: alle sechs passen nebeneinander
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -216,6 +222,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                     Box(Modifier.clip(RoundedCornerShape(26.dp)).background(Color.Black.copy(alpha = 0.35f)).clickable { nav.go("aktivitaet") }.padding(horizontal = 26.dp, vertical = 14.dp)) { T("Mehr erfahren", 16, FontWeight.SemiBold, Color.White) }
                 }
             }
+        }, {
             // Karten der Startseite (frei sortierbar)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(p.bg).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Health Radar nur, wenn etwas auffällig ist
@@ -229,6 +236,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 OutlineButton("Startseite anpassen") { nav.go("anpassen") }
                 Spacer(Modifier.height(90.dp))
             }
+        })
         }
     }
 }
@@ -241,6 +249,8 @@ private fun openHints(d: AppData): List<HomeHint> {
     val over = d.hints.any { it.title == "Du bist überlastet" } && Insights.status(d).name == "Überlastung"
     return d.hints.filter { h -> (h.title != "Du bist überlastet" || over) }.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
         .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
+        // Schon aufgestanden? Dann ist der Hinweis erledigt; sonst nach 90 Minuten
+        .filterNot { h -> h.type == "sitzen" && (now - h.at > 90 * 60_000L || (d.nudges.lastOrNull { it.type == "sitzen" }?.let { n -> (d.day(today()).steps ?: 0) - n.steps >= 200 } ?: false)) }
         .sortedByDescending { it.at }
 }
 
@@ -270,10 +280,10 @@ private fun openHints(d: AppData): List<HomeHint> {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { nav.go(h.route) }
                             .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Zeit anpassen", 14, FontWeight.Medium, Color.White) }
                     } else if (h.type != null && h.type != "geschafft") {
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja") }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "spaeter") }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Später", 14, FontWeight.Medium, Color.White) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja"); if (h.type !in setOf("sitzen", "tempo", "abend", "bestwert", "erholung")) nav.go(h.route) }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T(if (h.type == "erkenntnis") "Ansehen" else "Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "seltener") }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Seltener", 14, FontWeight.Medium, Color.White) }
                     } else {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, null, null); nav.go(h.route) }
                             .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Ansehen", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
@@ -369,7 +379,8 @@ private fun openHints(d: AppData): List<HomeHint> {
 @Composable fun Grid(vararg tiles: Pair<String, (@Composable (Modifier) -> Unit)?>, hidden: List<String> = emptyList()) {
     val list = tiles.filter { it.first !in hidden }.mapNotNull { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        list.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { it(Modifier.weight(1f)) }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
+        val n = if (LocalPane.current >= WIDE) 4 else 2
+        list.chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { it(Modifier.weight(1f)) }; repeat(n - row.size) { Spacer(Modifier.weight(1f)) } } }
     }
 }
 
@@ -493,13 +504,13 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
     // Stand vor 30 Tagen – für die verschwommene Spur „woher es kommt“
     val before = remember(d) { Daily.areas(d, 30).associateBy { it.key } }
     val habits = remember(d) { Daily.habits(d) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    TwoPane({
         // Ein Bogen als Skala: links „Braucht Aufmerksamkeit“ (rot) bis rechts „In Bestform“ (blau).
         // Jeder Bereich sitzt als Kreis genau an seiner Stelle auf dem Bogen.
         val scale = listOf(Color(0xFFD99A8B), Color(0xFFCFC88A), Color(0xFF6CCFAE), Color(0xFF6FB3E8))
         // Jeder Bereich hat seinen eigenen Bogen (gleiche Skala, untereinander versetzt):
         // links „Braucht Aufmerksamkeit“ (rot) bis rechts „In Bestform“ (blau). So überdeckt sich nichts.
-        val scrW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+        val scrW = LocalPane.current
         val lane = 118.dp; val top = 92.dp; val edge = 48.dp
         val rr0 = (scrW / 2 - edge) / 0.9063f
         val drop = rr0 * 0.5774f
@@ -559,6 +570,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
             }
             Box(Modifier.fillMaxWidth().padding(top = 14.dp)) { T("Gesundheit", 17, modifier = Modifier.align(Alignment.Center)) }
         }
+    }, {
         Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Headline("Was sagen deine langfristigen Gesundheitswerte aus?", 34)
             T("Freu dich über deine Stärken und überleg dir, was du noch verbessern kannst. Kleine Schritte für guten Schlaf, ausgewogene Erholung und regelmäßige Bewegung machen mit der Zeit einen echten Unterschied.", 16, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
@@ -585,7 +597,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
             }
             Spacer(Modifier.height(110.dp))
         }
-    }
+    })
 }
 
 @Composable private fun HabitCard(h: Daily.Habit) {

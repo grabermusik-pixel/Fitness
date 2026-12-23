@@ -226,6 +226,7 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
     Page {
         BackRow("Zurück", nav.back)
         H1("Einstellungen")
+        OutlineButton("Alles durchsuchen") { nav.go("suche") }
         // Wichtigstes zuerst: läuft alles?
         CardBox(pad = 12.dp) { Row2("Einrichtungs-Check", "›", true, "Health Connect, Oura, Hinweise, Hintergrund-Abgleich, Uhr") { nav.go("check") } }
         CardBox(pad = 14.dp) {
@@ -312,7 +313,7 @@ fun NotifScreen(vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         CardBox(pad = 12.dp) {
             listOf("Nachfrage" to "„Was war los?“ bei ungewöhnlichen Tagen", "Ungewöhnliche Werte" to "Leichte und deutliche Anzeichen von Belastung", "Schlafenszeit" to "45 Minuten vor deiner idealen Schlafenszeit",
                 "Coach-Check-ins" to "Der Coach meldet sich morgens, mittags und abends von selbst",
-                "Bewegungshinweise" to "Tagsüber: Bewegungspause, Schrittziel, Trainingsfenster, Atempause – lernt, was bei dir wirkt",
+                "Bewegungshinweise" to "Höchstens zwei am Tag, dieselbe Art frühestens nach zwei bis sieben Tagen: Rücken, Schlaf, Training, Bewegung, Atempause",
                 "Wochenrückblick" to "Sonntagabend: deine Woche im Vergleich", "Ziele wachsen mit" to "Montags passen sich Schritte, Minuten und Kalorien an").forEach { (k, sub) ->
                 Toggle(k, sub, d.settings.notif[k] != false) { v -> vm.update { it.copy(settings = it.settings.copy(notif = it.settings.notif + (k to v))) } }
             }

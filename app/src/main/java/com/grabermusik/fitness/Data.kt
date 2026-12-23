@@ -226,6 +226,7 @@ data class AppData(
     val labs: List<Lab> = emptyList(),
     val recFeedback: Map<String, Int> = emptyMap(),   // gelernt: welche Empfehlungen dir helfen
     val nudges: List<NudgeLog> = emptyList(),
+    val nudgePause: Map<String, Long> = emptyMap(),       // Hinweisart → stumm bis (Zeit in ms), nach „Seltener“
     val hints: List<HomeHint> = emptyList(),
     val brainLog: Map<String, Int> = emptyMap(),
     val machines: List<Machine> = emptyList(),            // deine Geräte im Studio (mit Foto)

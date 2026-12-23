@@ -141,7 +141,7 @@ object Engine {
             fun act(label: String, ans: String, rc: Int) = android.app.Notification.Action.Builder(null as android.graphics.drawable.Icon?, label,
                 PendingIntent.getBroadcast(ctx, id * 2 + rc, Intent(ctx, CoachReplyReceiver::class.java).putExtra("id", id).putExtra("type", type).putExtra("ans", ans), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
             if (type.startsWith("nap:")) b.addAction(act("Stimmt", "ja", 0)).addAction(act("Nicht geschlafen", "nein", 1))
-            else b.addAction(act("Mach ich", "ja", 0)).addAction(act("Später", "spaeter", 1))
+            else b.addAction(act("Mach ich", "ja", 0)).addAction(act("Seltener", "seltener", 1))
             // Sitzen und Stress tippen die Uhr direkt an – dort mit Atemübung
             if (type == "sitzen" || type == "stress") { b.setLocalOnly(true); WearSync.nudge(ctx, type, title, text) }
         }
@@ -257,7 +257,7 @@ class PhoneListener : WearableListenerService() {
     }
 }
 
-/** Antwort auf eine Coach-Meldung: „Mach ich“ zählt als Treffer, „Später“ lässt den Hinweis noch einmal kommen. */
+/** Antwort auf eine Coach-Meldung: „Mach ich“ zählt als Treffer, Wegklicken gilt als gesehen, „Seltener“ schaltet diese Art zwei Wochen stumm. */
 class CoachReplyReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val type = i.getStringExtra("type") ?: return; val ans = i.getStringExtra("ans")
@@ -281,9 +281,11 @@ class CoachReplyReceiver : android.content.BroadcastReceiver() {
         store.update { d ->
             val idx = d.nudges.indexOfLast { it.type == type }
             val fb = d.recFeedback + ("antwort-$type" to ((d.recFeedback["antwort-$type"] ?: 0) + if (ans == "ja") 1 else 0))
-            if (idx < 0) d.copy(recFeedback = fb)
+            // Früher wurde ein weggeklickter Hinweis vergessen – und kam deshalb eine Stunde später wieder
+            val pause = if (ans == "seltener") d.nudgePause + (type to System.currentTimeMillis() + Nudges.PAUSE_DAYS * 86_400_000L) else d.nudgePause
+            if (idx < 0) d.copy(recFeedback = fb, nudgePause = pause)
             else if (ans == "ja") d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it[idx] = it[idx].copy(hit = true) })
-            else d.copy(recFeedback = fb, nudges = d.nudges.toMutableList().also { it.removeAt(idx) })
+            else d.copy(recFeedback = fb, nudgePause = pause, nudges = d.nudges.toMutableList().also { it[idx] = it[idx].copy(hit = false) })
         }
     }
     }

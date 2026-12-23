@@ -33,12 +33,18 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var napAsk by mutableStateOf<String?>(null)
     var detail by mutableStateOf<String?>(null)
     var coachOpen by mutableStateOf(false)
+    var plusOpen by mutableStateOf(false)
+    /** Meldung und Weg zurück nach dem Löschen */
+    var undo by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    /** Löscht sofort, lässt sich aber ein paar Sekunden lang rückgängig machen. */
+    fun remove(text: String, back: (AppData) -> AppData, change: (AppData) -> AppData) { update(change); undo = text to { update(back) }; toast = text }
     val ki by lazy { KiSession(this, viewModelScope) }
 
     /** Solange die App offen ist: alle 2 Minuten heute neu laden und alles neu berechnen. */
     private var liveStarted = false
     fun live() {
         if (liveStarted) return; liveStarted = true
+        viewModelScope.launch(Dispatchers.IO) { try { Findings.clean(getApplication(), store.value) } catch (_: Exception) { } }
         viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(120_000)
@@ -147,7 +153,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handle(intent)
+        // beim Auf- und Zuklappen startet die Ansicht neu – dann nicht noch einmal zur Zielseite springen
+        if (savedInstanceState == null) handle(intent)
         Engine.schedule(this)
         vm.live()
         val actions = Actions(

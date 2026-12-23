@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Symbol lange drücken -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="studio" android:enabled="true" android:icon="@drawable/kurzweg" android:shortcutShortLabel="@string/kurz_studio">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.grabermusik.fitness" android:targetClass="com.grabermusik.fitness.MainActivity">
+            <extra android:name="route" android:value="studio"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="gewicht" android:enabled="true" android:icon="@drawable/kurzweg" android:shortcutShortLabel="@string/kurz_gewicht">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.grabermusik.fitness" android:targetClass="com.grabermusik.fitness.MainActivity">
+            <extra android:name="route" android:value="nachtragen:Messwert"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="tagebuch" android:enabled="true" android:icon="@drawable/kurzweg" android:shortcutShortLabel="@string/kurz_tagebuch">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.grabermusik.fitness" android:targetClass="com.grabermusik.fitness.MainActivity">
+            <extra android:name="route" android:value="tagebuch"/>
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="neu" android:enabled="true" android:icon="@drawable/kurzweg" android:shortcutShortLabel="@string/kurz_neu">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.grabermusik.fitness" android:targetClass="com.grabermusik.fitness.MainActivity">
+            <extra android:name="route" android:value="neu"/>
+        </intent>
+    </shortcut>
+</shortcuts>
