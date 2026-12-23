@@ -61,8 +61,8 @@ object Search {
     private val SKIP = setOf("wo", "ist", "sind", "finde", "ich", "mein", "meine", "meinen", "der", "die", "das", "den", "und", "im", "in", "zu", "wie", "war", "ein", "eine", "einen", "kann")
 
     private fun mine(d: AppData): List<Entry> =
-        d.machines.map { Entry(it.name, "Gerät im Studio", "geraet:${it.id}", "gerät studio " + Gym.kindOf(it).groups.joinToString(" "), "Von dir") } +
-        d.findings.map { Entry(it.title.ifBlank { it.area }.ifBlank { "Befund" }, "Befund vom ${fmtDate(it.date)}", "befund:${it.id}", "befund arzt ${it.area}", "Von dir") }
+        d.machines.map { Entry(it.name, "Gerät im Studio", "geraet:${it.id}", "gerät studio " + Gym.kindOf(it)?.groups.orEmpty().joinToString(" "), "Von dir") } +
+        d.findings.map { Entry(it.title.ifBlank { it.area }.ifBlank { "Befund" }, "Befund vom " + it.date.split("-").reversed().joinToString("."), "befund:${it.id}", "befund arzt ${it.area}", "Von dir") }
 
     /** Höchstens ein Tippfehler (falscher, fehlender oder zusätzlicher Buchstabe) */
     private fun near(a: String, b: String): Boolean {
