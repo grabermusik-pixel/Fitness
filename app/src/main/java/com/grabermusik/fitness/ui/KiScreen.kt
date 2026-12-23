@@ -93,7 +93,7 @@ fun KiScreen(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
         CardBox(pad = 16.dp) {
             T("Was ich mir gemerkt habe", 16, FontWeight.SemiBold)
             if (d.aiNotes.isEmpty()) Lbl("Sag zum Beispiel „Merk dir, dass ich montags Ruhetag mache“. Das fließt ab dann in jede Antwort ein.")
-            d.aiNotes.forEach { n -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { T(n, 14, modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { it.copy(aiNotes = it.aiNotes - n) } }) } }
+            d.aiNotes.forEach { n -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { T(n, 14, modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.remove("Notiz gelöscht", { it.copy(aiNotes = (it.aiNotes + n).distinct()) }) { it.copy(aiNotes = it.aiNotes - n) } }) } }
         }
         BalanceCard(d)
         val issues = rememberAsync(d) { SelfCheck.run(d) }
@@ -108,7 +108,7 @@ fun KiScreen(vm: MainVm, d: AppData, nav: Nav, act: Actions) {
         if (vm.ki.state == KiSession.State.READY && vm.ki.hasGemma()) { var ask by remember { mutableStateOf(false) }
             if (!ask) OutlineButton("KI-Modell löschen") { ask = true } else OutlineButton("Wirklich löschen?") { ask = false; vm.ki.delete() } }
         if (d.aiChat.isNotEmpty()) CardBox(pad = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) { T("Verlauf", 16, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { it.copy(aiChat = emptyList()) } }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { T("Verlauf", 16, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Lbl("Löschen", p.warn, modifier = Modifier.clickable { val old = d.aiChat; vm.remove("Verlauf gelöscht", { it.copy(aiChat = old + it.aiChat) }) { it.copy(aiChat = emptyList()) } }) }
             d.aiChat.reversed().take(12).forEach { m -> Spacer(Modifier.height(12.dp)); T(m.q, 13, color = p.muted); T(m.a, 14, lh = 1.4f) }
         }
     }

@@ -148,7 +148,7 @@ fun PlanScreen(vm: MainVm, d: AppData, nav: Nav) {
             Row2("Monitor meldet Anzeichen", "", sub = "Belastung runter, bis du wieder fit bist")
             Row2("Schneller als geplant", "", true, sub = "Der nächste Meilenstein wird vorgeschlagen")
         }
-        OutlineButton("Ziel löschen") { vm.update { it.copy(goal = null) }; nav.back() }
+        OutlineButton("Ziel löschen") { val g = d.goal; vm.remove("Ziel gelöscht", { it.copy(goal = it.goal ?: g) }) { it.copy(goal = null) }; nav.back() }
     }
 }
 

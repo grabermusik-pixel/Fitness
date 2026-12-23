@@ -251,7 +251,7 @@ fun LabsScreen(vm: MainVm, d: AppData, nav: Nav) {
                         when (st) { 0 -> p.accentText; 1 -> p.text; else -> p.warn })
                 }
                 if (list.size > 1) Lbl("Vorher: " + list.drop(1).take(3).joinToString(" · ") { (if (df.two) "${it.value.roundToInt()}/${it.value2?.roundToInt()}" else it.value.de(1)) + " (" + it.date.substring(5).replace('-', '.') + ")" })
-                if (d.labs.contains(l)) Lbl("Löschen", p.muted, Modifier.clickable { vm.update { it.copy(labs = it.labs - l) } }.padding(top = 6.dp))
+                if (d.labs.contains(l)) Lbl("Löschen", p.muted, Modifier.clickable { vm.remove("Messwert gelöscht", { it.copy(labs = (it.labs + l).distinct()) }) { it.copy(labs = it.labs - l) } }.padding(top = 6.dp))
             }
         }
         Lbl("Zielbereiche sind allgemeine Richtwerte für Erwachsene. Bei auffälligen Werten mit deiner Ärztin oder deinem Arzt sprechen.")

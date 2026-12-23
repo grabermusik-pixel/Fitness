@@ -57,6 +57,9 @@ Fragen an deinen Arzt: genau drei kurze Fragen, die zum Bericht passen."""
     fun dir(c: Context) = File(c.filesDir, "befunde").apply { mkdirs() }
     fun file(c: Context, name: String) = File(dir(c), name)
     fun isVideo(name: String) = name.endsWith(".mp4")
+    /** Entfernte Dateien erst nach einem Tag wirklich löschen – bis dahin geht „Rückgängig“. Ohne Befunde nichts anfassen. */
+    fun clean(c: Context, d: AppData) { if (d.findings.isEmpty()) return; val used = d.findings.flatMap { it.files }.toSet()
+        dir(c).listFiles()?.filter { it.name !in used && System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() } }
     const val MAX_VIDEO = 700_000_000L
 
     /** Übernimmt Bild, Video oder PDF. Gibt die neuen Dateinamen zurück; wirft eine verständliche Meldung. */

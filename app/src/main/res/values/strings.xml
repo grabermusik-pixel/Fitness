@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">Tagesform, Schlaf, Energie und Schritte</string>
+    <string name="kurz_studio">Studio starten</string>
+    <string name="kurz_gewicht">Gewicht eintragen</string>
+    <string name="kurz_tagebuch">Tagebuch</string>
+    <string name="kurz_neu">Eintragen</string>
 </resources>

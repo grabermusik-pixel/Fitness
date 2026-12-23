@@ -172,7 +172,7 @@ fun WorkoutDetail(vm: MainVm, d: AppData, id: String, nav: Nav) {
             val (big, unit) = w.distanceKm?.takeIf { it > 0.05 }?.let { it.de(2) to "km" } ?: (w.durationMin.roundToInt().toString() to "min")
             ShareCard.share(ctx, p.accent.toArgbInt(), newMiles.firstOrNull()?.let { "Neuer Meilenstein · ${it.mile.label}" } ?: dt.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), w.sport, big, unit, stats)
         }
-        if (!w.id.startsWith("hc-")) OutlineButton("Training löschen") { vm.update { a -> a.copy(workouts = a.workouts.filter { it.id != w.id }) }; nav.back() }
+        if (!w.id.startsWith("hc-")) OutlineButton("Training löschen") { vm.remove("Training gelöscht", { a -> if (a.workouts.any { it.id == w.id }) a else a.copy(workouts = (a.workouts + w).sortedByDescending { it.start }) }) { a -> a.copy(workouts = a.workouts.filter { it.id != w.id }) }; nav.back() }
     }
 }
 
@@ -196,8 +196,10 @@ fun AddEntry(vm: MainVm, d: AppData, start: String, nav: Nav) {
         H1("Nachtragen")
         Segmented(listOf("Training", "Messwert"), mode) { mode = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Datum (JJJJ-MM-TT)", date, { date = it }, Modifier.weight(1f))
-            Field("Uhrzeit", time, { time = it }, Modifier.weight(1f))
+            val ctx = androidx.compose.ui.platform.LocalContext.current; val dd = LocalDate.parse(date); val tt = LocalTime.parse(time)
+            OutlineButton(when (date) { today() -> "Heute"; dateMinus(today(), 1) -> "Gestern"; else -> fmtDate(date) }, Modifier.weight(1f)) {
+                android.app.DatePickerDialog(ctx, { _, y, m, day -> date = LocalDate.of(y, m + 1, day).toString() }, dd.year, dd.monthValue - 1, dd.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show() }
+            OutlineButton("%02d:%02d Uhr".format(tt.hour, tt.minute), Modifier.weight(1f)) { android.app.TimePickerDialog(ctx, { _, h, m -> time = LocalTime.of(h, m).toString() }, tt.hour, tt.minute, true).show() }
         }
         if (mode == "Training") {
             Pills((mySports(d) + d.settings.customSports + sport).distinct().take(14), { it == sport }) { sport = it }

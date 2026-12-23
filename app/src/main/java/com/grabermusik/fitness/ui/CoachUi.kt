@@ -280,7 +280,7 @@ fun NapManualCard(vm: MainVm, d: AppData, compact: Boolean = false) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Lbl("$e · zählt zu ${if (k == today()) "heute" else java.time.LocalDate.parse(k).let { "%02d.%02d.".format(it.dayOfMonth, it.monthValue) }}", modifier = Modifier.weight(1f))
-                Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.update { x -> x.copy(manualNaps = (x.manualNaps + (k to (x.manualNaps[k].orEmpty() - e))).filterValues { it.isNotEmpty() }) } })
+                Lbl("Löschen", p.warn, modifier = Modifier.clickable { vm.remove("Tagschlaf gelöscht", { x -> x.copy(manualNaps = x.manualNaps + (k to (x.manualNaps[k].orEmpty() + e).distinct())) }) { x -> x.copy(manualNaps = (x.manualNaps + (k to (x.manualNaps[k].orEmpty() - e))).filterValues { it.isNotEmpty() }) } })
             }
         }
         if (compact) { Spacer(Modifier.height(4.dp)); Lbl("Schließen", p.muted, modifier = Modifier.clickable { open = false }) }

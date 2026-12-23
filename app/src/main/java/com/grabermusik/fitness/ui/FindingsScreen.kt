@@ -125,7 +125,7 @@ fun FindingScreen(vm: MainVm, d: AppData, nav: Nav, id: String) {
             Lbl("Fotos, MRT-Bilder, Videos oder PDF. Antippen zum Vergrößern."); Spacer(Modifier.height(10.dp))
             f.files.chunked(3).forEach { row -> Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { n -> Box(Modifier.weight(1f).aspectRatio(1f)) { FindingThumb(n, Modifier.fillMaxSize().clickable { view = n })
-                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).clickable { Findings.file(ctx, n).delete(); save { it.copy(files = it.files - n) } }, contentAlignment = Alignment.Center) { T("✕", 11, color = Color.White) } } }
+                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).clickable { val i = f.files.indexOf(n); vm.remove("Datei entfernt", { a -> a.copy(findings = a.findings.map { x -> if (x.id == key && n !in x.files) x.copy(files = x.files.toMutableList().also { l -> l.add(i.coerceIn(0, l.size), n) }) else x }) }) { a -> a.copy(findings = a.findings.map { x -> if (x.id == key) x.copy(files = x.files - n) else x }) } }, contentAlignment = Alignment.Center) { T("✕", 11, color = Color.White) } } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
             busy?.let { T(it, 14, color = p.muted); Spacer(Modifier.height(6.dp)) }
             OutlineButton("Dateien auswählen") { if (busy == null) try { pick.launch(arrayOf("image/*", "video/*", "application/pdf")) } catch (_: Exception) { vm.toast = "Dateiauswahl nicht verfügbar" } }

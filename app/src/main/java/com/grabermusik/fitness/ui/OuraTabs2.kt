@@ -100,10 +100,11 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val green = Color(0xFF6CCFAE)
     Box(Modifier.fillMaxSize()) {
         Scene(t.form, Modifier.align(Alignment.TopCenter), height = 820.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            HeroHead(d, "Fitness", "Verlauf" to { nav.go("verlauf") }, "+" to { nav.go("nachtragen:Training") },
+        TwoPane({
+            HeroHead(d, "Fitness", "Verlauf" to { nav.go("verlauf") }, "+" to { nav.go("neu") },
                 (s / 21).toFloat(), "21", "BELASTUNG HEUTE", s.de(1), head,
                 "Dein Zielbereich heute: ${tg.low.de(0)} bis ${tg.high.de(0)}. ${tg.text}", "Training starten", { nav.go("training") }, Glyph.RUN)
+        }, {
             Sheet {
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,7 +132,7 @@ fun FitnessTabNew(vm: MainVm, d: AppData, nav: Nav) {
                 }
                 Spacer(Modifier.height(110.dp))
             }
-        }
+        })
     }
 }
 
@@ -145,18 +146,19 @@ fun GoalsTabNew(vm: MainVm, d: AppData, nav: Nav) {
     val green = Color(0xFF6CCFAE)
     Box(Modifier.fillMaxSize()) {
         Scene(t.form, Modifier.align(Alignment.TopCenter), height = 820.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        TwoPane({
             if (g != null) {
                 val (frac, line, _) = goalProgress(g, d)
                 val check = Plan.check(g, if (g.type == "Gewicht") currentWeight(d) else if (g.type == "Körperfett") currentFat(d) else null)
-                HeroHead(d, "Ziele", null, "+" to { nav.go("zielneu") }, frac.toFloat(), "100 %", "HAUPTZIEL BIS ${fmtDate(g.endDate).uppercase()}",
+                HeroHead(d, "Ziele", null, "+" to { nav.go("neu") }, frac.toFloat(), "100 %", "HAUPTZIEL BIS ${fmtDate(g.endDate).uppercase()}",
                     "${(frac * 100).roundToInt()} %", when (g.type) { "Gewicht" -> "Ziel ${g.target.de(1)} kg"; "Körperfett" -> "Ziel ${g.target.de(1)} %"; else -> g.title },
                     "$line. ${if (check.level == 2) "Achtung: " else ""}${check.detail}", "Plan ansehen", { nav.go("plan") }, Glyph.FLAG)
             } else {
                 val done = vals.count { it.frac >= 1.0 }
-                HeroHead(d, "Ziele", null, "+" to { nav.go("zielneu") }, if (vals.isEmpty()) 0f else done / vals.size.toFloat(), "${vals.size}", "TAGESZIELE ERREICHT", "$done",
+                HeroHead(d, "Ziele", null, "+" to { nav.go("neu") }, if (vals.isEmpty()) 0f else done / vals.size.toFloat(), "${vals.size}", "TAGESZIELE ERREICHT", "$done",
                     "Noch kein Hauptziel", "Leg ein Gewicht, einen Körperfettwert, einen Meilenstein oder etwas Eigenes fest. Daraus entsteht dein Trainingsplan.", "Ziel festlegen", { nav.go("zielneu") }, Glyph.FLAG)
             }
+        }, {
             Sheet {
                 Section(Glyph.SUN, "Tagesziele")
                 Lbl(if (d.settings.adaptGoals) Daily.factor(d).let { f -> val pc = kotlin.math.abs((f - 1) * 100).let { x -> Math.round(x) }; if (pc < 1) "Heute gelten deine normalen Ziele" else "Heute $pc % ${if (f < 1) "niedriger" else "höher"}, passend zu Tagesform und Vortag" } else "Feste Ziele", modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
@@ -194,6 +196,6 @@ fun GoalsTabNew(vm: MainVm, d: AppData, nav: Nav) {
                 BadgesSection(d, nav)
                 Spacer(Modifier.height(110.dp))
             }
-        }
+        })
     }
 }

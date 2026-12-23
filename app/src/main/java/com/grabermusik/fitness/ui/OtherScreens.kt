@@ -226,6 +226,7 @@ fun SettingsScreen(vm: MainVm, d: AppData, nav: Nav) {
     Page {
         BackRow("Zurück", nav.back)
         H1("Einstellungen")
+        OutlineButton("Alles durchsuchen") { nav.go("suche") }
         // Wichtigstes zuerst: läuft alles?
         CardBox(pad = 12.dp) { Row2("Einrichtungs-Check", "›", true, "Health Connect, Oura, Hinweise, Hintergrund-Abgleich, Uhr") { nav.go("check") } }
         CardBox(pad = 14.dp) {
