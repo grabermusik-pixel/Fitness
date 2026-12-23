@@ -241,6 +241,8 @@ private fun openHints(d: AppData): List<HomeHint> {
     val over = d.hints.any { it.title == "Du bist überlastet" } && Insights.status(d).name == "Überlastung"
     return d.hints.filter { h -> (h.title != "Du bist überlastet" || over) }.filter { h -> if (h.type != null) now - h.at < 4 * 3600_000L else java.time.Instant.ofEpochMilli(h.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today() }
         .filterNot { h -> h.route.startsWith("napfrage") && (d.napOk[h.route.substringAfter(':', today())] != null || (d.day(h.route.substringAfter(':', today())).oNapMin ?: 0.0) >= 10) }  // schon beantwortet oder vom Ring gemessen
+        // Schon aufgestanden? Dann ist der Hinweis erledigt; sonst nach 90 Minuten
+        .filterNot { h -> h.type == "sitzen" && (now - h.at > 90 * 60_000L || (d.nudges.lastOrNull { it.type == "sitzen" }?.let { n -> (d.day(today()).steps ?: 0) - n.steps >= 200 } ?: false)) }
         .sortedByDescending { it.at }
 }
 
@@ -270,10 +272,10 @@ private fun openHints(d: AppData): List<HomeHint> {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { nav.go(h.route) }
                             .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Zeit anpassen", 14, FontWeight.Medium, Color.White) }
                     } else if (h.type != null && h.type != "geschafft") {
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja") }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
-                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "spaeter") }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Später", 14, FontWeight.Medium, Color.White) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "ja"); if (h.type !in setOf("sitzen", "tempo", "abend", "bestwert", "erholung")) nav.go(h.route) }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T(if (h.type == "erkenntnis") "Ansehen" else "Mach ich", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.14f)).clickable { CoachReplyReceiver.answer(ctx, h.id, h.type, "seltener") }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Seltener", 14, FontWeight.Medium, Color.White) }
                     } else {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { CoachReplyReceiver.answer(ctx, h.id, null, null); nav.go(h.route) }
                             .padding(horizontal = 18.dp, vertical = 9.dp)) { T("Ansehen", 14, FontWeight.SemiBold, Color(0xFF1A1A1A)) }
