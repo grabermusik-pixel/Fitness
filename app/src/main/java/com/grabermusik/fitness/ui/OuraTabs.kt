@@ -379,7 +379,8 @@ private fun openHints(d: AppData): List<HomeHint> {
 @Composable fun Grid(vararg tiles: Pair<String, (@Composable (Modifier) -> Unit)?>, hidden: List<String> = emptyList()) {
     val list = tiles.filter { it.first !in hidden }.mapNotNull { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val n = if (LocalPane.current >= WIDE) 4 else 2
+        // breit: drei nebeneinander, damit kein Wort umbricht
+        val n = if (LocalPane.current >= WIDE && (list.size == 3 || list.size > 4)) 3 else 2
         list.chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { it(Modifier.weight(1f)) }; repeat(n - row.size) { Spacer(Modifier.weight(1f)) } } }
     }
 }
@@ -572,7 +573,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
         }
     }, {
         Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Headline("Was sagen deine langfristigen Gesundheitswerte aus?", 34)
+            Headline("Was sagen deine langfristigen Gesundheitswerte aus?", if (LocalPane.current < 370.dp) 27 else 34)
             T("Freu dich über deine Stärken und überleg dir, was du noch verbessern kannst. Kleine Schritte für guten Schlaf, ausgewogene Erholung und regelmäßige Bewegung machen mit der Zeit einen echten Unterschied.", 16, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             if (areas.isEmpty()) Lbl("Nach ein paar Wochen mit Ring und Uhr erscheinen hier deine langfristigen Bereiche.")
             FindingsLink(d, nav)
