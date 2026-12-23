@@ -77,7 +77,7 @@ object Nudges {
         // Wache Zeit aus deinem Rhythmus statt fester Uhrzeiten
         val (wake, bed) = Rhythm.wakeBed(d)
         if (h < (wake + 1.5).toInt().coerceIn(6, 11) || h >= (bed - 1.5).toInt().coerceIn(19, 23)) return
-        val pick = choose(d, h, lastHour, nowMs) ?: return
+        val pick = choose(d, h, lastHour.toInt(), nowMs) ?: return
         Engine.notify(ctx, 5000 + pick.type.hashCode() % 500, pick.title, pick.text, pick.route, pick.type)
         store.update { it.copy(nudges = (it.nudges + NudgeLog(nowMs, pick.type, steps, if (pick.type == "geschafft") true else null)).takeLast(300)) }
     }

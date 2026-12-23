@@ -39,7 +39,7 @@ class NudgeTest {
     @Test fun neueArten() {
         val ruecken = a.copy(findings = listOf(Finding("1", t, report = "Ventrolisthese LWK 4/5")))
         assertEquals("Rücken geht vor Sitzen", "ruecken", Nudges.choose(ruecken, 15, 20, at(0, 15))!!.type)
-        val done = ruecken.copy(gymLog = (0L..2L).map { GymEntry(dateMinus(t, it), "k:plank") }); assertTrue(Nudges.candidates(done, 15, 20).none { it.type == "ruecken" })
+        val done = ruecken.copy(gymLog = (0L..2L).map { GymEntry(dateMinus(t, it), "k:plank", emptyList()) }); assertTrue(Nudges.candidates(done, 15, 20).none { it.type == "ruecken" })
         val w = AppData(days = (9L..20L).associate { dateMinus(t, it).let { k -> k to Day(k, weight = 78.0) } }); assertTrue(Nudges.candidates(w, 9, 100).any { it.type == "waage" })
         val best = AppData(settings = Settings(restDay = 0), days = (1L..20L).associate { dateMinus(t, it).let { k -> k to Day(k, steps = 9000, form = 80) } } + (t to Day(t, steps = 8000, form = 80, hourSteps = List(24) { 330 })))
         assertTrue(Nudges.candidates(best, 18, 300).any { it.type == "bestwert" })
