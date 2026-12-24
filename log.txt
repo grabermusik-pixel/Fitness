@@ -1,0 +1,96 @@
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798071049441.json
+
+BUILD SUCCESSFUL in 2m 56s
+66 actionable tasks: 66 executed
+
+com.grabermusik.fitness.KiOnDevice:.
+
+Time: 26.545
+
+OK (1 test)
+
+
+12-24 00:15:39.302  2735  3222 I KITEST  : GELESEN MRT der Lendenwirbelsäule nativ|Patient: Max Mustermann|Ventrolisthese LWK 4/LWK 5, Osteochondrose,|Bandscheibenvorwölbung.|Beurteilung: Spondylolyse LWK 4/5 (Grad 2).|Einengungen der Neuroforamina.||MRT der Lendenwirbelsäule nativ|Patient: Max Mustermann|Ventrolisthese LWK 4/LWK 5, Osteochondrose,|Bandscheibenvorwölbung.|Beurteilung: Spondylolyse LWK 4/5 (Grad 2).|Einengungen der Neuroforamina.
+ShortcutInfo {id=neu, flags=0x1a4 [ImManIc-rStr]
+  shortLabel=Eintragen, resId=2131689537[kurz_neu]
+ShortcutInfo {id=gewicht, flags=0x1a4 [ImManIc-rStr]
+  shortLabel=Gewicht eintragen, resId=2131689536[kurz_gewicht]
+ShortcutInfo {id=tagebuch, flags=0x1a4 [ImManIc-rStr]
+  shortLabel=Tagebuch, resId=2131689539[kurz_tagebuch]
+ShortcutInfo {id=studio, flags=0x1a4 [ImManIc-rStr]
+  shortLabel=Studio starten, resId=2131689538[kurz_studio]
+id=subscriptions
+shortLabel=Subscriptions
+id=shorts
+shortLabel=Shorts
+id=search
+shortLabel=Search
+id=explore
+shortLabel=Explore
+id=voice
+shortLabel=Voice search
+id=text
+shortLabel=Search
+id=manifest
+shortLabel=New conversation
+id=neu
+shortLabel=Eintragen
+id=gewicht
+shortLabel=Gewicht eintragen
+id=tagebuch
+shortLabel=Tagebuch
+id=studio
+shortLabel=Studio starten
+id=manifest
+shortLabel=Compose
+id=dialer
+shortLabel=New contact
+id=launcher
+shortLabel=Scan
+id=launcher
+shortLabel=Upload
+id=launcher
+shortLabel=Search
+id=manifest
+shortLabel=Work
+id=manifest
+shortLabel=Home
+id=shortcut
+shortLabel=Add contact
+id=new
+shortLabel=New tab
+id=launcher
+shortLabel=New reminder
+id=launcher
+shortLabel=New event
+id=content
+shortLabel=Images
+id=manifest
+shortLabel=Data usage
+id=manifest
+shortLabel=Battery
+id=manifest
+shortLabel=Wi‑Fi
+TAP ok: Heimtrainer
+fertig
