@@ -1,3 +1,6 @@
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -63,7 +66,7 @@ dependencies {
 
 // Tests laufen immer am Nachmittag, egal wann gebaut wird. Regeln für die Nacht bekommen ihre Uhrzeit im Test ausdrücklich.
 tasks.withType<Test>().configureEach {
-    val h = java.time.Instant.now().atZone(java.time.ZoneOffset.UTC).hour
+    val h = OffsetDateTime.now(ZoneOffset.UTC).hour
     val off = (14 - h).let { if (it < -12) it + 24 else it }
     systemProperty("user.timezone", "GMT" + (if (off < 0) "-" else "+") + "%02d:00".format(Math.abs(off)))
 }
