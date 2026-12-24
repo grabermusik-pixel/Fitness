@@ -84,7 +84,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
         if (r == "neu") { vm.plusOpen = true; return true }
         if (r.startsWith("wert:")) { vm.detail = r.substringAfter(':'); return true }
         return false }
-    LaunchedEffect(vm.route) { vm.route?.let { if (!openRoute(it)) { popAll(); stack.add(it) }; vm.route = null } }
+    LaunchedEffect(vm.route) { vm.route?.let { if (!openRoute(it)) { popAll(); if (OURA_TABS.any { t -> t.first == it }) tab = it else stack.add(it) }; vm.route = null } }
     vm.napAsk?.let { k -> NapConfirmDialog(vm, d, k) { vm.napAsk = null } }
     val nav = remember { Nav(go = { if (!openRoute(it)) stack.add(it) }, back = { pop() },
         // Tippen auf den schon offenen Reiter springt nach oben
