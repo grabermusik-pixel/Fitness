@@ -9,7 +9,7 @@ adb logcat -d | grep KITEST | cut -c1-600 >> $O/log.txt
 tap() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -m1 "text=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/'); set -- "$1" $b; if [ -z "$2" ]; then echo "TAP fehlt: $1" >> $O/log.txt; else adb shell input tap $((($2+$4)/2)) $((($3+$5)/2)); echo "TAP ok: $1" >> $O/log.txt; fi; }
 adb shell wm size 1080x1920; adb shell wm density 420
 adb shell cmd shortcut get-shortcuts --flags 15 $P | grep -E "id=|shortLabel" | cut -c1-200 >> $O/log.txt; adb shell dumpsys shortcut | grep -A3 "ShortcutInfo {id=" | grep -oE "id=[a-z]+|shortLabel=[^,]*" >> $O/log.txt
-go heute; sleep 14; adb shell input swipe 500 600 500 1400 700 & sleep 14.6; timeout 20 adb exec-out screencap -p > $O/c_pull.png; wait; shot c_pull2
-for i in 1 2 3; do adb shell input swipe 500 1500 500 600 500; done; shot c_pos1; tap Schlafenszeit; sleep 2; shot c_unter; adb shell input keyevent 4; shot c_pos2; tap Heute; sleep 1; shot c_top
-adb shell input tap 980 170; shot c_plus
+go heute; sleep 14; adb shell "input motionevent DOWN 500 700; for y in 800 900 1000 1100 1200 1300; do input motionevent MOVE 500 \$y; done"; timeout 20 adb exec-out screencap -p > $O/c_pull.png; adb shell input motionevent UP 500 1300; timeout 20 adb exec-out screencap -p > $O/c_pull2.png; sleep 5
+adb shell input swipe 500 1400 500 1050 600; shot c_pos1; tap Heimtrainer; sleep 2; shot c_unter; adb shell input keyevent 4; shot c_pos2
+adb shell input swipe 500 700 500 1500 200; sleep 6; adb shell input tap 980 170; shot c_plus
 adb logcat -d | grep -E "FATAL|Fatal signal" | head -30 | cut -c1-250 >> $O/log.txt; echo fertig >> $O/log.txt
