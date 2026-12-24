@@ -60,3 +60,10 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")   // liest das Schild am Gerät; Modell steckt in der App
     testImplementation("junit:junit:4.13.2")
 }
+
+// Tests laufen immer am Nachmittag, egal wann gebaut wird. Regeln für die Nacht bekommen ihre Uhrzeit im Test ausdrücklich.
+tasks.withType<Test>().configureEach {
+    val h = java.time.Instant.now().atZone(java.time.ZoneOffset.UTC).hour
+    val off = (14 - h).let { if (it < -12) it + 24 else it }
+    systemProperty("user.timezone", "GMT" + (if (off < 0) "-" else "+") + "%02d:00".format(Math.abs(off)))
+}
