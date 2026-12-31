@@ -31,7 +31,7 @@ fun PlusSheet(nav: Nav, close: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             T("Was möchtest du eintragen?", 20, FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             listOf(
-                Triple(Glyph.PULSE, "Gewicht", "nachtragen:Messwert"), Triple(Glyph.RUN, "Training", "nachtragen:Training"),
+                Triple(Glyph.SMILE, "Stimmung", "stimmungneu"), Triple(Glyph.PULSE, "Gewicht", "nachtragen:Messwert"), Triple(Glyph.RUN, "Training", "nachtragen:Training"),
                 Triple(Glyph.FLAME, "Studio starten", "studio"), Triple(Glyph.MOON, "Tagschlaf", "napfrage"),
                 Triple(Glyph.WAVES, "Beschwerden", "beschwerden"), Triple(Glyph.SPROUT, "Tagebuch", "tagebuch"),
                 Triple(Glyph.HEART, "Blutdruck, Labor", "labor"), Triple(Glyph.CROWN, "Befund", "befund:neu"),

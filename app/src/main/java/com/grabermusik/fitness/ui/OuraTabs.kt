@@ -36,12 +36,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // ================= Gezeichnete Symbole (Linien, wie in der Vorlage)
-enum class Glyph { SUN, LEAF, TREE, RUN, FLAG, SPROUT, CROWN, FLAME, HEART, WAVES, MOON, PULSE, SPARK }
+enum class Glyph { SUN, LEAF, TREE, RUN, FLAG, SPROUT, CROWN, FLAME, HEART, WAVES, MOON, PULSE, SPARK, SMILE }
 
 @Composable fun GlyphIcon(g: Glyph, color: Color, size: Dp = 22.dp, filled: Boolean = false) = Canvas(Modifier.size(size)) {
     val w = this.size.width; val s = Stroke(w * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun st(p: Path) = if (filled) drawPath(p, color) else drawPath(p, color, style = s)
     when (g) {
+        Glyph.SMILE -> { drawCircle(color, w * 0.42f, center, style = s); drawCircle(color, w * 0.055f, Offset(w * 0.36f, w * 0.42f)); drawCircle(color, w * 0.055f, Offset(w * 0.64f, w * 0.42f))
+            drawPath(Path().apply { moveTo(w * 0.31f, w * 0.6f); quadraticBezierTo(w * 0.5f, w * 0.8f, w * 0.69f, w * 0.6f) }, color, style = s) }
         Glyph.SUN -> { drawCircle(color, w * 0.18f, center, style = s); (0 until 8).forEach { i -> val a = i * Math.PI / 4; val c = center
             drawLine(color, Offset(c.x + (w * 0.3f * cos(a)).toFloat(), c.y + (w * 0.3f * sin(a)).toFloat()), Offset(c.x + (w * 0.44f * cos(a)).toFloat(), c.y + (w * 0.44f * sin(a)).toFloat()), w * 0.075f, StrokeCap.Round) } }
         Glyph.LEAF -> { val p = Path().apply { moveTo(w * 0.2f, w * 0.8f); cubicTo(w * 0.1f, w * 0.3f, w * 0.5f, w * 0.1f, w * 0.85f, w * 0.15f); cubicTo(w * 0.9f, w * 0.5f, w * 0.7f, w * 0.85f, w * 0.2f, w * 0.8f) }; st(p)
@@ -205,6 +207,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
             HomeHints(d, nav)
             if (asks.isEmpty() && openHints(d).isEmpty()) BrainCard(vm, d, nav)
             DetectedCards(vm, d)
+            if ("stimmung" !in d.settings.hiddenCards) MoodGlass(vm, d, nav)
             if ("zuletzt" !in d.settings.hiddenCards) RecentGlass(d, nav)
             QuickTags(vm, d)
             // Aktiver Kalorienverbrauch
@@ -228,7 +231,7 @@ fun TodayTab(vm: MainVm, d: AppData, nav: Nav) {
                 // Health Radar nur, wenn etwas auffällig ist
                 if (remember(d) { Scores.monitor(d, today()).level } > 0) HealthRadarCard(d, nav)
                 healthSections(d.settings).forEach { sec ->
-                    val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards && it.id != "form" && it.id != "zuletzt" }
+                    val cards = orderedCards(sec, d.settings).filter { it.id !in d.settings.hiddenCards && it.id != "form" && it.id != "zuletzt" && it.id != "stimmung" }
                     if (cards.isEmpty()) return@forEach
                     if (sec.name != "Heute") T(sec.name, 13, FontWeight.SemiBold, p.muted, Modifier.padding(top = 8.dp))
                     if (sec.name == "Überblick") TileGrid(d, nav, d.settings.hiddenCards, 2) else cards.forEach { c -> c.content(vm, d, nav) }
@@ -576,6 +579,7 @@ fun LongTermTab(vm: MainVm, d: AppData, nav: Nav) {
             Headline("Was sagen deine langfristigen Gesundheitswerte aus?", if (LocalPane.current < 370.dp) 27 else 34)
             T("Freu dich über deine Stärken und überleg dir, was du noch verbessern kannst. Kleine Schritte für guten Schlaf, ausgewogene Erholung und regelmäßige Bewegung machen mit der Zeit einen echten Unterschied.", 16, color = p.text.copy(alpha = 0.85f), lh = 1.45f)
             if (areas.isEmpty()) Lbl("Nach ein paar Wochen mit Ring und Uhr erscheinen hier deine langfristigen Bereiche.")
+            CardBox(onClick = { nav.go("stimmung") }) { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T("Stimmung", 17, FontWeight.SemiBold); Lbl(Mood.rate(d, Mood.Range.MONAT, 0)?.let { "Dieser Monat: ${it.title.lowercase()}" } ?: "Festhalten, wie es dir geht") }; T("›", 20, color = p.muted) } }
             FindingsLink(d, nav)
             areas.forEach { a ->
                 val bg = when (a.key) { "schlaf" -> Color(0xFF4A4A36); "stress" -> Color(0xFF2B3B4E); else -> Color(0xFF2B4440) }

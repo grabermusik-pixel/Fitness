@@ -72,6 +72,12 @@ object Nudges {
         weekly(ctx, store)
         Badges.update(store).forEach { b -> Engine.notify(ctx, 4700 + b.id.hashCode() % 90, "Neues Abzeichen: ${b.title}", b.text, "abzeichen") }
         checkIns(ctx, store, h)
+        // Nur auf Wunsch: abends an die Stimmung erinnern
+        val moodKey = "stimmung-${today()}"
+        if (h in 18..20 && store.value.settings.notif["Stimmung"] == true && Mood.of(store.value, today()).isEmpty() && moodKey !in store.value.notified) {
+            Engine.notify(ctx, 4695, "Wie war dein Tag?", "Ein Tipp genügt, um deine Stimmung festzuhalten.", "stimmungneu")
+            store.update { it.copy(notified = (it.notified + moodKey).takeLast(60)) }
+        }
         d = store.value
         if (d.settings.notif["Bewegungshinweise"] == false) return
         // Wache Zeit aus deinem Rhythmus statt fester Uhrzeiten

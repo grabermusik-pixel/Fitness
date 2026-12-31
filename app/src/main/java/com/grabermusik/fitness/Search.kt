@@ -6,6 +6,7 @@ object Search {
 
     val PAGES = listOf(
         Entry("Schlaf", "Nächte, beste Schlafenszeit, Tagschlaf", "schlaf", "nacht bett mittagsschlaf nickerchen schlafdefizit einschlafen", "Gesundheit"),
+        Entry("Stimmung", "Wie du dich fühlst, mit Verlauf", "stimmung", "mental psyche gefühl gefühle laune angst traurig glücklich emotion mentale gesundheit", "Gesundheit"),
         Entry("Tagesform", "Woraus sich deine Tagesform ergibt", "form", "erholung readiness bereitschaft", "Gesundheit"),
         Entry("Stress", "Stress heute und im Verlauf", "stress", "anspannung entspannung", "Gesundheit"),
         Entry("Stressbewältigung", "Resilienz und kumulativer Stress", "stressbew", "belastbarkeit langfristig", "Gesundheit"),
@@ -48,6 +49,7 @@ object Search {
         Entry("Startseite anpassen", "Karten sortieren und ausblenden", "anpassen", "karten reihenfolge", "Einstellungen"),
         Entry("Vitalwerte anpassen", "Kacheln ein- und ausblenden", "vitalanpassen", "kacheln", "Einstellungen"),
         Entry("Einrichtungs-Check", "Läuft alles?", "check", "berechtigung freigabe fehler akku", "Einstellungen"),
+        Entry("Stimmung eintragen", "Antippen, wie es dir geht", "stimmungneu", "gefühl laune", "Eintragen"),
         Entry("Gewicht eintragen", "Messwert von Hand", "nachtragen:Messwert", "wiegen waage körperfett ruhepuls messung", "Eintragen"),
         Entry("Training nachtragen", "Von Hand eintragen", "nachtragen:Training", "sport vergessen", "Eintragen"),
         Entry("Tagschlaf eintragen", "Zeit angeben", "napfrage", "nickerchen mittagsschlaf", "Eintragen"),

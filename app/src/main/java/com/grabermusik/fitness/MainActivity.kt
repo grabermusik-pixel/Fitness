@@ -34,6 +34,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var detail by mutableStateOf<String?>(null)
     var coachOpen by mutableStateOf(false)
     var plusOpen by mutableStateOf(false)
+    /** offener Stimmungseintrag; leer = neuer Eintrag */
+    var mood by mutableStateOf<String?>(null)
     /** Meldung und Weg zurück nach dem Löschen */
     var undo by mutableStateOf<Pair<String, () -> Unit>?>(null)
     /** Löscht sofort, lässt sich aber ein paar Sekunden lang rückgängig machen. */

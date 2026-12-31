@@ -269,6 +269,7 @@ class HealthSection(val name: String, val cards: List<HealthCard>)
 
 private val HEALTH_SECTIONS = listOf(
     HealthSection("Heute", listOf(
+        HealthCard("stimmung", "Stimmung") { _, _, _ -> },
         HealthCard("zuletzt", "Zuletzt gemacht") { _, d, n -> RecentCard(d, n) },
         HealthCard("stresstag", "Stress tagsüber") { _, d, n -> StressHomeCard(d, n) },
         HealthCard("coach", "Coach") { v, d, n -> CoachBriefCard(v, d, n) },

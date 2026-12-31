@@ -29,6 +29,7 @@ private fun kindLook(e: Timeline.Entry): Pair<Glyph, Color> = when (e.kind) {
     Timeline.Kind.SCHLAF -> Glyph.MOON to Color(0xFF6FB3E8)
     Timeline.Kind.KOERPER -> Glyph.LEAF to Color(0xFFE2D58A)
     Timeline.Kind.TAGEBUCH -> Glyph.FLAG to Color(0xFFB9A7E8)
+    Timeline.Kind.STIMMUNG -> Glyph.SMILE to Color(0xFFF4C963)
     Timeline.Kind.BESCHWERDEN -> Glyph.PULSE to Color(0xFFE9967A)
 }
 

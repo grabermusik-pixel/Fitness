@@ -19,7 +19,7 @@ class SearchTest {
     }
     @Test fun jedesZielGibtEs() {
         val dir = File("src/main/java/com/grabermusik/fitness/ui"); val app = File(dir, "App.kt").readText(); val det = File(dir, "Detail.kt").readText()
-        Search.PAGES.map { it.route.substringBefore(':') }.filter { it != "napfrage" }.forEach { r -> assertTrue("Seite $r fehlt", "\"$r\" ->" in app || ", \"$r\" ->" in app) }
+        Search.PAGES.map { it.route.substringBefore(':') }.filter { it != "napfrage" && it != "stimmungneu" }.forEach { r -> assertTrue("Seite $r fehlt", "\"$r\" ->" in app || ", \"$r\" ->" in app) }
         Search.VALUES.forEach { assertTrue("Messwert ${it.title} fehlt", "MetricDef(\"${it.title}\"" in det) }
     }
 }
