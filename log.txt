@@ -1,0 +1,43 @@
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798717900846.json
+
+BUILD SUCCESSFUL in 2m 22s
+66 actionable tasks: 66 executed
+
+com.grabermusik.fitness.KiOnDevice:.
+
+Time: 20.394
+
+OK (1 test)
+
+
+12-31 11:55:45.948  3375  3554 I KITEST  : GELESEN MRT der Lendenwirbelsäule nativ|Patient: Max Mustermann|Ventrolisthese LWK 4/LWK 5, Osteochondrose,|Bandscheibenvorwölbung.|Beurteilung: Spondylolyse LWK 4/5 (Grad 2).|Einengungen der Neuroforamina.||MRT der Lendenwirbelsäule nativ|Patient: Max Mustermann|Ventrolisthese LWK 4/LWK 5, Osteochondrose,|Bandscheibenvorwölbung.|Beurteilung: Spondylolyse LWK 4/5 (Grad 2).|Einengungen der Neuroforamina.
+TAP ok: Stimmung
+TAP ok: Schlecht
+TAP ok: Angst
+TAP ok: Weitere
+TAP ok: Streit
+TAP ok: L.schen
+TAP ok: R.ckg
+0
+fertig
