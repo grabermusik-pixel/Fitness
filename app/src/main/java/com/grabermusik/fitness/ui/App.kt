@@ -81,6 +81,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
     fun popAll() { while (stack.isNotEmpty()) pop() }
     // „napfrage:Datum“ öffnet das Eingabefenster für den Tagschlaf statt einer Seite
     fun openRoute(r: String): Boolean { if (r.startsWith("napfrage")) { vm.napAsk = r.substringAfter(':', "").ifBlank { today() }; return true }
+        if (r == "stimmungneu") { vm.mood = ""; return true }
         if (r == "neu") { vm.plusOpen = true; return true }
         if (r.startsWith("wert:")) { vm.detail = r.substringAfter(':'); return true }
         return false }
@@ -101,6 +102,7 @@ fun Shell(vm: MainVm, d: AppData, act: Actions) {
         }
     }
     vm.detail?.let { k -> DetailSheet(k, d, nav) { vm.detail = null } }
+    if (vm.mood != null) MoodSheet(vm, d)
     if (vm.plusOpen) PlusSheet(nav) { vm.plusOpen = false }
     if (vm.coachOpen) CoachSheet(vm, d, nav, act)
     // Der Coach schwebt auf den drei Hauptseiten und überall, wo er hilft – nicht in Einstellungen oder Eingaben
@@ -174,6 +176,7 @@ fun Route(r: String, vm: MainVm, d: AppData, act: Actions, nav: Nav) {
         "plan" -> PlanScreen(vm, d, nav)
         "erfolge" -> Achievements(d, nav)
         "sportarten" -> SportsScreen(vm, d, nav)
+        "stimmung" -> MoodScreen(vm, d, nav)
         "suche" -> SearchScreen(d, nav)
         "einstellungen" -> SettingsScreen(vm, d, nav)
         "darstellung" -> DisplayScreen(vm, d, nav)

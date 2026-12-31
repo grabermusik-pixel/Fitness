@@ -17,7 +17,7 @@ data class ChatMsg(val q: String, val a: String, val time: Long = 0, val rule: B
  */
 object Ki {
     val PAGES = linkedMapOf("Schlaf" to "schlaf", "Tagesform" to "form", "Stress" to "stress", "Belastung" to "belastung", "Körper" to "koerper", "Herz" to "herz", "Training" to "training", "Studio" to "studio",
-        "Tagebuch" to "tagebuch", "Beschwerden" to "beschwerden", "Befunde" to "befunde", "Laborwerte" to "labor", "Wochenrückblick" to "woche", "Lauf-Coach" to "laufcoach", "Tagesziele" to "tagesziele", "Einstellungen" to "einstellungen", "Atemübung" to "atem")
+        "Tagebuch" to "tagebuch", "Stimmung" to "stimmung", "Beschwerden" to "beschwerden", "Befunde" to "befunde", "Laborwerte" to "labor", "Wochenrückblick" to "woche", "Lauf-Coach" to "laufcoach", "Tagesziele" to "tagesziele", "Einstellungen" to "einstellungen", "Atemübung" to "atem")
 
     // Beide Anweisungen sind mit dem echten Modell ausprobiert: Beispiele für Einträge dürfen nicht in die Frage-Anweisung, sonst schreibt es sie ab
     val SYSTEM = """Du bist der persönliche Fitness-Helfer in einer App. Du sprichst natürliches Deutsch und duzt.
@@ -91,6 +91,7 @@ Tag ist heute, gestern oder vorgestern. Passt nichts, schreibe AKTION: keine."""
         if (has("herz", "blutdruck", "puls")) add("Herz") { Heart.compute(d)?.let { h -> "Herzwert ${h.score}, ${h.label}. " + h.parts.joinToString(", ") { "${it.name} ${it.value}" } } }
         if (has("labor", "blut", "cholesterin", "vitamin", "zucker")) add("Laborwerte") { d.labs.groupBy { it.key }.values.map { l -> l.maxBy { it.date } }.joinToString("\n") { "${it.key}: ${it.value.de(1)}${it.value2?.let { v -> "/${v.de(1)}" } ?: ""} (${it.date})" } }
         add("Tagebuch") { (0L..6L).mapNotNull { n -> val k = dateMinus(today(), n); d.journal[k]?.takeIf { it.isNotEmpty() }?.let { "${com.grabermusik.fitness.ui.fmtDate(k)}: ${it.joinToString(", ")}" } }.joinToString("\n") }
+        if (has("stimmung", "gefühl", "fühle", "laune", "mental", "psych", "angst", "traurig", "glücklich")) add("Stimmung, vom Nutzer eingetragen") { Mood.fact(d) }
         add("Beschwerden") { (0L..13L).mapNotNull { n -> val k = dateMinus(today(), n); d.symptoms[k]?.takeIf { it.isNotEmpty() }?.let { "${com.grabermusik.fitness.ui.fmtDate(k)}: ${it.joinToString(", ")}" } }.joinToString("\n") }
         add("Aus deinen Daten gelernt") { Coach.train(d, if (has("schlaf")) "Schlafwert" else "Tagesform")?.effects?.sortedByDescending { abs(it.impact) }?.take(5)?.joinToString("\n") { "${it.name}: ${if (it.impact >= 0) "+" else "−"}${abs(it.impact).roundToInt()} Punkte ${it.unit.let { "" }}".trim() } }
         add("Empfehlungen der App") { Coach.recommendations(d).take(3).joinToString("\n") { "${it.title}: ${it.text}" } }

@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 
 /** Alles, was du gemacht oder eingetragen hast, in einer Liste – neuestes zuerst. */
 object Timeline {
-    enum class Kind(val filter: String) { TRAINING("Training"), SCHLAF("Schlaf"), KOERPER("Körper"), TAGEBUCH("Tagebuch"), BESCHWERDEN("Tagebuch") }
+    enum class Kind(val filter: String) { TRAINING("Training"), SCHLAF("Schlaf"), KOERPER("Körper"), TAGEBUCH("Tagebuch"), BESCHWERDEN("Tagebuch"), STIMMUNG("Tagebuch") }
     data class Entry(val date: String, val min: Int?, val kind: Kind, val title: String, val sub: String, val value: String = "", val unit: String = "", val route: String? = null)
     val FILTERS = listOf("Alles", "Training", "Schlaf", "Körper", "Tagebuch")
 
@@ -37,13 +37,14 @@ object Timeline {
             out += Entry(k, 7 * 60, Kind.KOERPER, "Gewogen", before?.let { p -> (v - p).let { df -> if (kotlin.math.abs(df) < 0.05) "unverändert" else "${if (df > 0) "+" else "−"}${kotlin.math.abs(df).de(1)} kg zur letzten Messung" } } ?: "erste Messung", v.de(1), "kg", "koerper") }
         d.labs.filter { inside(it.date) }.forEach { out += Entry(it.date, null, Kind.KOERPER, it.key, "Laborwert", it.value.de(1) + (it.value2?.let { v -> "/${v.de(0)}" } ?: ""), "", "labor") }
         d.journal.filter { inside(it.key) && it.value.isNotEmpty() }.forEach { (k, v) -> out += Entry(k, null, Kind.TAGEBUCH, v.joinToString(", "), "Tagebuch", route = "tagebuch") }
+        d.moods.filter { inside(it.date) }.forEach { m -> out += Entry(m.date, at(m.time).let { it.hour * 60 + it.minute }, Kind.STIMMUNG, "Stimmung: ${Mood.name(m.level)}", (listOf(Mood.clock(m.time)) + m.feelings + m.tags).joinToString(" · "), route = "stimmung") }
         d.findings.filter { inside(it.date) }.forEach { out += Entry(it.date, null, Kind.KOERPER, it.title.ifBlank { it.area }.ifBlank { "Befund" }, "Befund", route = "befund:${it.id}") }
         d.symptoms.filter { inside(it.key) && it.value.isNotEmpty() }.forEach { (k, v) -> out += Entry(k, null, Kind.BESCHWERDEN, v.joinToString(", "), "Beschwerden", route = "beschwerden") }
         return out.filter { filter == "Alles" || it.kind.filter == filter }.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.min ?: -1 })
     }
 
     /** Kurzliste für die Startseite: was du getan hast. Nächte stehen schon oben im Kreis, sie würden hier nur Platz nehmen. */
-    fun recent(d: AppData, n: Int, days: Long = 14) = entries(d, LocalDate.now().minusDays(days), LocalDate.now()).filter { it.title != "Nacht" }.take(n)
+    fun recent(d: AppData, n: Int, days: Long = 14) = entries(d, LocalDate.now().minusDays(days), LocalDate.now()).filter { it.title != "Nacht" && it.kind != Kind.STIMMUNG }.take(n)
 
     fun dayName(k: String): String { val x = LocalDate.parse(k); val t = LocalDate.now()
         return when (x) { t -> "Heute"; t.minusDays(1) -> "Gestern"; else -> x.format(java.time.format.DateTimeFormatter.ofPattern(if (x.year == t.year) "EEEE, d. MMMM" else "d. MMMM yyyy", java.util.Locale.GERMANY)) } }
